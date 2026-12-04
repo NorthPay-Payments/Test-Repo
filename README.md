@@ -93,8 +93,8 @@ northpay-tester-agent/
 
 | Role | Name |
 | --- | --- |
-| Product Owner | |
+| Product Owner | Nicholas Taormina |
 | Scrum Master (rotating) | |
-| Tech Lead | |
-| Quality Lead | |
-| AI Practice Lead | |
+| Tech Lead | Ryan Fagan |
+| Quality Lead | Gueris Arriaza |
+| AI Practice Lead | Work on as whole group |
