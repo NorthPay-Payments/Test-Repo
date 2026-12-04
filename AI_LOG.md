@@ -1,20 +1,8 @@
-AI usage log.
+# AI Usage Log: Team 3 (Tester Agent)
 
-Template:
+This log records every use of an AI tool on the project, as the CSCI-665 capstone brief requires (Section 9). It feeds the AI-Assisted Development Report.
 
-| Field                            | Your entry (example from a Track A student)|
-|------------                      |-----|
-| Entry # / date                   |   4 / Oct 21, 7:40 pm  |
-| Tool, model, mode                | GitHub Copilot, agent mode (auto model)|
-| Slice                            | Slice 3: domain rule validate_schedule()|
-| Development stage                | Building the agent |
-| Prompt (verbatim or summarized)  | Pasted the contract and three boundary examples (44, 45, 46 minutes) from requirements.md. Asked for the function and tests only, no new dependencies, only files in /src/orders.  |
-| What the AI produced     | The function and four tests. It called datetime.now() directly and also added a helper module I did not request. |
-| What I verified | Ran pytest (all passed, but tests used the real clock). Read the full diff. Mutation check: changed 45 to 44 in the rule and a test failed, as expected. |
-| What I changed and why | Injected a clock parameter so tests are deterministic. Deleted the unrequested helper module (scope creep).|
-| Outcome | Modified, then accepted. Committed as “Add 45-minute lead-time rule (AI-assisted, clock injected)”.|
-
-*** Start of Entries ***
+---
 
 | Field | Nicholas Taormina |
 |---|---|
