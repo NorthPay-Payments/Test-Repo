@@ -10,10 +10,11 @@ Creates (all synthetic):
 
 from __future__ import annotations
 
+# subprocess is intended: the agent must run real tools (git, pytest).
 import argparse
 import json
 import shutil
-import subprocess
+import subprocess  # nosec B404
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -36,8 +37,8 @@ def _git(repo: Path, *args: str) -> str:
         "git", "-c", "user.name=Demo Builder", "-c", "user.email=builder@northpay.invalid",
         "-c", "init.defaultBranch=main", "-c", "commit.gpgsign=false", *args,
     ]
-    # Fixed argv, no shell; git comes from PATH.
-    return subprocess.run(
+    # Fixed argv, no shell, no untrusted input; git comes from PATH.
+    return subprocess.run(  # nosec B603
         argv,
         cwd=repo, check=True, capture_output=True, text=True,
     ).stdout.strip()

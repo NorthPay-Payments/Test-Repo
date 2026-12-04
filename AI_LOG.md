@@ -105,3 +105,18 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Searched the backlog for "week" afterwards: no matches. Sprint numbers and all stories are unchanged. |
 | What I changed and why | Nothing beyond the request. Dates belong in the project plan, which the team will align to our own calendar, so the backlog stays organised by sprint only. |
 | Outcome | Accepted. |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 8 / Dec 4, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Sprint 0 – CI pipeline (`.github/workflows/ci.yml`) |
+| Development stage | Tools and environments; security |
+| Prompt (verbatim or summarized) | Shared the GitHub email "Run failed: tester-ci - docs/backlog-draft". |
+| What the AI produced | Read the run through the GitHub API. Install and Ruff passed, pytest failed with exit code 4 (`conftest.py` cannot import from the still-empty `config.py`), and **Bandit and gitleaks were skipped** because an earlier step failed. Changed CI so both security steps run even when tests fail (`if: !cancelled()`; Bandit only if install succeeded). Updated `actions/checkout` and `actions/setup-python` from v4/v5 to v7 (Node 24) to clear the Node 20 deprecation warning. |
+| What I verified | Ran Bandit and gitleaks locally before pushing. gitleaks found no leaks. Bandit failed on 2 low-severity findings in `demo.py` (B404 importing subprocess, B603 calling it), so the new step would have gone red. Checked that v7 of both actions declares `node24`. The workflow YAML parses. |
+| What I changed and why | Marked the 2 Bandit findings `# nosec` with a reason on the line above, because the agent must run real tools (brief §5) and the call uses a fixed command with no shell. Suppressing those 2 lines is narrower than raising Bandit's severity threshold for all code. The AI's first attempt put each reason after `nosec`, which Bandit misread as test IDs, and a comment inside the import block, which Ruff rejected (I001); both fixed. pytest stays red on purpose until S0.4 and S0.1 are built, so the failure isn't hidden. |
+| Outcome | Modified, then accepted. |
