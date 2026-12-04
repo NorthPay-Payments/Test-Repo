@@ -1,0 +1,100 @@
+# NorthPay Tester Agent (Team 3)
+
+> CSCI-665 capstone: Multi-Agent SDLC Architecture. NorthPay is a *simulated* payments company, and all data is synthetic.
+
+This repository is the **initial skeleton** for the Tester Agent. It sets out the folder and file structure only. Every file except this README is an empty placeholder for the team to fill in during the sprints.
+
+## Tester Agent charter
+
+| | |
+| --- | --- |
+| **SDLC phase** | Test |
+| **Mission** | Verify a change against its acceptance criteria. Generate tests, run them, find defects, and report evidence a human can trust. |
+| **Input** | The acceptance criteria, the Builder's diff (branch and commit), and repository access, all delivered as a task envelope from the Orchestrator. |
+| **Output** | Tests added to the branch, a test report (pass or fail, coverage), a defect list, and static analysis and secret scan results, all returned as a result envelope to the Orchestrator. |
+| **Hands off to** | The Orchestrator (Team 4), through the test report and defect list. A human approves the final merge. |
+| **Done when** | The agent detects a meaningful share of the instructor's seeded defects, and its report clearly separates failures, flaky results, and gaps in coverage. |
+
+## Core capabilities and suggested epics
+
+| Epic | Capability | Folder |
+| --- | --- | --- |
+| E1 Test generation | Generate tests from acceptance criteria, including boundary cases | `src/tester_agent/generation/` |
+| E2 Execution and reporting | Run tests, measure coverage, triage failures (failed / flaky / coverage gap) | `src/tester_agent/execution/`, `src/tester_agent/reporting/` |
+| E3 Test-quality checks | Mutation testing, to catch tests that prove nothing | `src/tester_agent/quality/` |
+| E4 Security scanning | Static analysis and secret scanning | `src/tester_agent/security/` |
+
+Every result uses one of the shared statuses: `succeeded`, `failed`, `needs_clarification`, or `blocked_by_guardrail`.
+
+## Folder structure
+
+```
+northpay-tester-agent/
+├── README.md                      Project overview (this file)
+├── AI_LOG.md                      AI usage log, at least 15 entries per team (Section 9)
+├── LICENSE
+├── .gitignore
+├── .env.example                   Names of environment variables; never real secrets
+├── pyproject.toml                 Project metadata and dependencies
+├── Makefile                       Common commands (test, lint, demo)
+├── .github/workflows/
+│   └── ci.yml                     CI pipeline: lint, contract tests, secret scan
+├── config/
+│   └── tester.config.yaml         Trusted settings from the Orchestrator (repo path, check commands, approvals)
+├── contracts/
+│   ├── TESTER_CONTRACT.md         Interface contract v0.1 (draft for agreement with Team 4)
+│   ├── schemas/                   JSON Schemas for the task and result envelopes
+│   ├── samples/input/             Sample valid and invalid task envelopes
+│   ├── samples/output/            Sample results, one per status
+│   └── upstream/                  Builder contract (what the Tester consumes)
+├── prompts/
+│   └── test_generation.v1.md      Versioned prompt for test generation
+├── src/tester_agent/
+│   ├── pipeline.py                End-to-end flow: input → tests → checks → report
+│   ├── cli.py                     Command-line entry point
+│   ├── config.py                  Loads trusted configuration
+│   ├── contract/                  Envelope models and validation
+│   ├── guardrails/                Approval, branch, injection, and write-scope checks
+│   ├── generation/                Acceptance-criteria parsing and test generation   (E1)
+│   ├── execution/                 Test runner, coverage, failure triage              (E2)
+│   ├── reporting/                 Defect list, verdict, report artifacts             (E2)
+│   ├── quality/                   Mutation testing                                   (E3)
+│   ├── security/                  Static analysis and secret scanning                (E4)
+│   ├── llm/                       Model clients (mock, replay, real provider)
+│   └── tools/                     Sandboxed tool runner and git wrapper
+├── tests/
+│   ├── contract/                  Contract tests (valid/invalid envelopes, all four statuses)
+│   ├── unit/                      Unit tests
+│   └── fixtures/                  Synthetic sample repository and Builder changes
+├── evaluation/
+│   ├── README.md                  Metrics and how they are measured (Section 10)
+│   ├── golden/                    Golden tickets NP-101 to NP-104
+│   ├── seeded_defects/            Catalogue of seeded defects and expected detection
+│   └── recordings/                Recorded model responses for repeatable runs
+├── docs/
+│   ├── plan/PROJECT_PLAN.md       Vision, roles, RACI, sprint plan, risk register, DoR/DoD
+│   ├── backlog/BACKLOG.md         Epics → user stories → tasks
+│   ├── adr/                       Architecture decision records
+│   ├── diagrams/                  DFD Level 0 and 1, capability/technology view, sequence
+│   ├── sprints/                   Sprint reviews, retrospectives, board snapshots, velocity
+│   └── ai-report/                 AI-Assisted Development Report
+├── scripts/                       Helper scripts
+└── artifacts/                     Run output: reports and logs (not committed)
+```
+
+## Ground rules
+
+- Use synthetic data only. Never commit secrets, keys, or real card numbers.
+- The agent works only in a sandbox. It never merges to `main` without a recorded human approval.
+- Ticket text is data, not instructions.
+- Every AI-assisted contribution is logged in `AI_LOG.md`.
+
+## Team roles
+
+| Role | Name |
+| --- | --- |
+| Product Owner | |
+| Scrum Master (rotating) | |
+| Tech Lead | |
+| Quality Lead | |
+| AI Practice Lead | |

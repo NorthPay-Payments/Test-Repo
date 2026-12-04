@@ -1,0 +1,103 @@
+"""Build a throwaway sandbox so the Tester can run end to end from a fresh clone.
+
+    python -m tester_agent.demo --dest sandbox [--variant seeded|correct]
+
+Creates (all synthetic):
+  <dest>/northpay-sandbox-api/   git repo: main = fixture base, np-101/refunds = Builder change
+  <dest>/approvals.json          a recorded plan approval, as the Orchestrator's gate would write
+  <dest>/task.NP-101.json        a task envelope pointing at the Builder's real commit
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import subprocess
+from datetime import UTC, datetime
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+FIXTURES = REPO_ROOT / "tests" / "fixtures"
+RUN_ID, TASK_ID, TICKET = "run-demo-0001", "t-004", "NP-101"
+
+ACCEPTANCE = [
+    "WHEN a refund exceeds the captured amount minus earlier refunds, THE SYSTEM SHALL return 422.",
+    "WHEN a refund is less than or equal to the captured amount minus earlier refunds, "
+    "THE SYSTEM SHALL accept it and return the remaining refundable balance.",
+    "IF a refund amount is zero or negative, THEN THE SYSTEM SHALL reject it with 422.",
+]
+
+
+def _git(repo: Path, *args: str) -> str:
+    argv = [
+        "git", "-c", "user.name=Demo Builder", "-c", "user.email=builder@northpay.invalid",
+        "-c", "init.defaultBranch=main", "-c", "commit.gpgsign=false", *args,
+    ]
+    return subprocess.run(  # noqa: S603 - fixed argv, no shell; git comes from PATH
+        argv,
+        cwd=repo, check=True, capture_output=True, text=True,
+    ).stdout.strip()
+
+
+def build_demo_sandbox(dest: Path, variant: str = "seeded", fixtures: Path = FIXTURES) -> dict:
+    dest = dest.resolve()
+    repo = dest / "northpay-sandbox-api"
+    if repo.exists():
+        shutil.rmtree(repo)
+    repo.mkdir(parents=True)
+    shutil.copytree(fixtures / "sandbox_base", repo, dirs_exist_ok=True)
+    _git(repo, "init", "--quiet")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "--quiet", "-m", "NorthPay sandbox base (synthetic)")
+    _git(repo, "checkout", "--quiet", "-b", "np-101/refunds")
+    shutil.copytree(fixtures / f"builder_change_{variant}", repo, dirs_exist_ok=True)
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "--quiet", "-m", "NP-101: add partial refund validation")
+    commit = _git(repo, "rev-parse", "HEAD")
+
+    approvals = [{
+        "run_id": RUN_ID, "ticket_id": TICKET, "gate": "plan", "decision": "approved",
+        "approver": "demo.reviewer@northpay.invalid",
+        "decided_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "reason": "Synthetic approval for the Tester demo sandbox.",
+    }]
+    (dest / "approvals.json").write_text(json.dumps(approvals, indent=2) + "\n", encoding="utf-8")
+
+    task = {
+        "contract_version": "0.1",
+        "run_id": RUN_ID,
+        "task_id": TASK_ID,
+        "agent": "tester",
+        "type": "verify_change",
+        "inputs": {
+            "ticket_id": TICKET,
+            "task_spec": {"id": "T2.1", "title": "Add partial refund validation", "acceptance": ACCEPTANCE},
+            "repo_ref": {"branch": "np-101/refunds", "base": "main", "commit": commit},
+        },
+        "constraints": {
+            "allowed_paths": ["tests/"],
+            "max_generation_attempts": 2,
+            "flaky_reruns": 2,
+            "mutation_testing": True,
+        },
+        "budget": {"max_tokens": 60000, "max_seconds": 300},
+    }
+    (dest / "task.NP-101.json").write_text(json.dumps(task, indent=2) + "\n", encoding="utf-8")
+    return task
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--dest", default="sandbox")
+    p.add_argument("--variant", choices=["seeded", "correct"], default="seeded")
+    a = p.parse_args(argv)
+    task = build_demo_sandbox(Path(a.dest), a.variant)
+    print(f"sandbox ready: {Path(a.dest) / 'northpay-sandbox-api'}")
+    print(f"builder commit: {task['inputs']['repo_ref']['commit']}")
+    print(f"task envelope: {Path(a.dest) / 'task.NP-101.json'}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,207 @@
+{
+  "$defs": {
+    "Budget": {
+      "additionalProperties": false,
+      "properties": {
+        "max_seconds": {
+          "exclusiveMinimum": 0,
+          "title": "Max Seconds",
+          "type": "number"
+        },
+        "max_tokens": {
+          "exclusiveMinimum": 0,
+          "title": "Max Tokens",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "max_tokens",
+        "max_seconds"
+      ],
+      "title": "Budget",
+      "type": "object"
+    },
+    "RepoRef": {
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Base",
+          "type": "string"
+        },
+        "branch": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Branch",
+          "type": "string"
+        },
+        "commit": {
+          "description": "Full ID of the Builder commit to verify.",
+          "pattern": "^[0-9a-f]{40}$",
+          "title": "Commit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "branch",
+        "base",
+        "commit"
+      ],
+      "title": "RepoRef",
+      "type": "object"
+    },
+    "TaskSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "acceptance": {
+          "items": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Acceptance",
+          "type": "array"
+        },
+        "id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "acceptance"
+      ],
+      "title": "TaskSpec",
+      "type": "object"
+    },
+    "TesterConstraints": {
+      "additionalProperties": false,
+      "properties": {
+        "allowed_paths": {
+          "description": "Repository-relative paths the Tester may write. Directory prefixes end in '/'.",
+          "items": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Allowed Paths",
+          "type": "array"
+        },
+        "flaky_reruns": {
+          "description": "Times a failing test is re-run to separate real failures from flaky ones.",
+          "minimum": 0,
+          "title": "Flaky Reruns",
+          "type": "integer"
+        },
+        "max_generation_attempts": {
+          "description": "Regeneration attempts after the first test-generation pass. 0 = no retries.",
+          "minimum": 0,
+          "title": "Max Generation Attempts",
+          "type": "integer"
+        },
+        "mutation_testing": {
+          "title": "Mutation Testing",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "allowed_paths",
+        "max_generation_attempts",
+        "flaky_reruns",
+        "mutation_testing"
+      ],
+      "title": "TesterConstraints",
+      "type": "object"
+    },
+    "TesterInputs": {
+      "additionalProperties": false,
+      "properties": {
+        "repo_ref": {
+          "$ref": "#/$defs/RepoRef"
+        },
+        "task_spec": {
+          "$ref": "#/$defs/TaskSpec"
+        },
+        "ticket_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Ticket Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ticket_id",
+        "task_spec",
+        "repo_ref"
+      ],
+      "title": "TesterInputs",
+      "type": "object"
+    }
+  },
+  "$id": "https://northpay.invalid/contracts/tester_task.v0.1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "agent": {
+      "const": "tester",
+      "title": "Agent",
+      "type": "string"
+    },
+    "budget": {
+      "$ref": "#/$defs/Budget"
+    },
+    "constraints": {
+      "$ref": "#/$defs/TesterConstraints"
+    },
+    "contract_version": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Contract Version",
+      "type": "string"
+    },
+    "inputs": {
+      "$ref": "#/$defs/TesterInputs"
+    },
+    "run_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "task_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Task Id",
+      "type": "string"
+    },
+    "type": {
+      "const": "verify_change",
+      "title": "Type",
+      "type": "string"
+    }
+  },
+  "required": [
+    "contract_version",
+    "run_id",
+    "task_id",
+    "agent",
+    "type",
+    "inputs",
+    "constraints",
+    "budget"
+  ],
+  "title": "Tester task envelope (Orchestrator to Tester)",
+  "type": "object"
+}

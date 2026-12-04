@@ -1,0 +1,10 @@
+# The Tester's own secret-scanner tests need synthetic "secrets" as test vectors.
+# They are allow-listed here by path only; everything else uses the default rules.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Synthetic test vectors for the Tester's secret scanner (no real credentials)"
+paths = [
+  '''tests/unit/test_secret_scan\.py''',
+]

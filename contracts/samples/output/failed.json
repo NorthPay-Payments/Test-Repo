@@ -1,0 +1,29 @@
+{
+  "contract_version": "0.1",
+  "run_id": "run-0007",
+  "task_id": "t-004",
+  "agent": "tester",
+  "status": "failed",
+  "outputs": {
+    "branch": "np-101/refunds",
+    "commit": null,
+    "verdict": null,
+    "summary": "The branch head is not the commit the Builder reported.",
+    "tests_added": [],
+    "coverage": null,
+    "defects": [],
+    "assumptions": []
+  },
+  "artifacts": [],
+  "metrics": {
+    "generation_attempts": 0,
+    "tokens": 0,
+    "seconds": 0.1
+  },
+  "errors": [
+    {
+      "code": "commit_mismatch",
+      "message": "branch np-101/refunds is at 1111111111111111111111111111111111111111, expected 0123456789abcdef0123456789abcdef01234567"
+    }
+  ]
+}

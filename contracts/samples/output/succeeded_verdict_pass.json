@@ -1,0 +1,58 @@
+{
+  "contract_version": "0.1",
+  "run_id": "run-0007",
+  "task_id": "t-004",
+  "agent": "tester",
+  "status": "succeeded",
+  "outputs": {
+    "branch": "np-101/refunds",
+    "commit": "fedcba9876543210fedcba9876543210fedcba98",
+    "verdict": "pass",
+    "summary": "Verdict pass: all required checks passed. 0 defect(s), 1 test file(s) added.",
+    "tests_added": [
+      "tests/generated/test_np101_refund_boundaries.py"
+    ],
+    "coverage": {
+      "line_percent": 100.0,
+      "changed_lines_percent": 100.0
+    },
+    "defects": [],
+    "assumptions": []
+  },
+  "artifacts": [
+    {
+      "type": "test_report",
+      "uri": "artifacts/run-0007/t-004/test_report.json"
+    },
+    {
+      "type": "defect_list",
+      "uri": "artifacts/run-0007/t-004/defects.json"
+    },
+    {
+      "type": "coverage_report",
+      "uri": "artifacts/run-0007/t-004/coverage.json"
+    },
+    {
+      "type": "mutation_report",
+      "uri": "artifacts/run-0007/t-004/mutation.json"
+    },
+    {
+      "type": "static_analysis",
+      "uri": "artifacts/run-0007/t-004/static_analysis.json"
+    },
+    {
+      "type": "secret_scan",
+      "uri": "artifacts/run-0007/t-004/secret_scan.json"
+    },
+    {
+      "type": "summary",
+      "uri": "artifacts/run-0007/t-004/summary.md"
+    }
+  ],
+  "metrics": {
+    "generation_attempts": 1,
+    "tokens": 0,
+    "seconds": 3.2
+  },
+  "errors": []
+}

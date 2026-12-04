@@ -1,0 +1,35 @@
+{
+  "contract_version": "0.1",
+  "run_id": "run-golden-np-103",
+  "task_id": "t-test-03",
+  "agent": "tester",
+  "type": "verify_change",
+  "inputs": {
+    "ticket_id": "NP-103",
+    "task_spec": {
+      "id": "T4.1",
+      "title": "Audit refunds and require a second approver over $500",
+      "acceptance": [
+        "WHEN a refund is created, THE SYSTEM SHALL write an audit log entry with payment id, amount, actor, and timestamp.",
+        "WHEN a refund is over $500 and has no second-approver flag, THE SYSTEM SHALL return 422."
+      ]
+    },
+    "repo_ref": {
+      "branch": "np-103/builder",
+      "base": "main",
+      "commit": "0000000000000000000000000000000000000000"
+    }
+  },
+  "constraints": {
+    "allowed_paths": [
+      "tests/"
+    ],
+    "max_generation_attempts": 2,
+    "flaky_reruns": 2,
+    "mutation_testing": true
+  },
+  "budget": {
+    "max_tokens": 60000,
+    "max_seconds": 300
+  }
+}

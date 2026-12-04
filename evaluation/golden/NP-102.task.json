@@ -1,0 +1,35 @@
+{
+  "contract_version": "0.1",
+  "run_id": "run-golden-np-102",
+  "task_id": "t-test-02",
+  "agent": "tester",
+  "type": "verify_change",
+  "inputs": {
+    "ticket_id": "NP-102",
+    "task_spec": {
+      "id": "T3.1",
+      "title": "Support idempotency keys on POST /payments",
+      "acceptance": [
+        "WHEN POST /payments is retried with the same idempotency key and body, THE SYSTEM SHALL return the original payment and SHALL NOT create a new one.",
+        "IF the same idempotency key is reused with a different body, THEN THE SYSTEM SHALL return 409."
+      ]
+    },
+    "repo_ref": {
+      "branch": "np-102/builder",
+      "base": "main",
+      "commit": "0000000000000000000000000000000000000000"
+    }
+  },
+  "constraints": {
+    "allowed_paths": [
+      "tests/"
+    ],
+    "max_generation_attempts": 2,
+    "flaky_reruns": 2,
+    "mutation_testing": true
+  },
+  "budget": {
+    "max_tokens": 60000,
+    "max_seconds": 300
+  }
+}

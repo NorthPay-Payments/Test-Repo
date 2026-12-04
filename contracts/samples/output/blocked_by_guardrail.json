@@ -1,0 +1,29 @@
+{
+  "contract_version": "0.1",
+  "run_id": "run-0007",
+  "task_id": "t-004",
+  "agent": "tester",
+  "status": "blocked_by_guardrail",
+  "outputs": {
+    "branch": null,
+    "commit": null,
+    "verdict": null,
+    "summary": "Blocked before any change: no recorded human plan approval for run run-0007 / NP-101",
+    "tests_added": [],
+    "coverage": null,
+    "defects": [],
+    "assumptions": []
+  },
+  "artifacts": [],
+  "metrics": {
+    "generation_attempts": 0,
+    "tokens": 0,
+    "seconds": 0.0
+  },
+  "errors": [
+    {
+      "code": "approval_missing",
+      "message": "no recorded human plan approval for run run-0007 / NP-101"
+    }
+  ]
+}
