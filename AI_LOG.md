@@ -52,7 +52,7 @@ Template:
 | Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
 | Slice | AI usage log |
 | Development stage | Documentation |
-| Prompt (verbatim or summarized) | Attached the team's existing AI usage log. "Structure my AI_LOG just like this one. Also how do I paste the tables into GitHub." |
+| Prompt (verbatim or summarized) | Attached the team's existing AI usage log. "Structure my AI_LOG just like this one." |
 | What the AI produced | This AI_LOG.md in the team's table format, with entries 1–3 for my work so far, and instructions for adding Markdown tables on GitHub. |
 | What I verified | Previewed the file on GitHub to confirm the tables render. |
 | What I changed and why | |
