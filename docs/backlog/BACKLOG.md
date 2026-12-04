@@ -9,7 +9,6 @@
 - Acceptance criteria use **EARS**: `THE SYSTEM SHALL…` (always), `WHEN… THE SYSTEM SHALL…` (event), `IF… THEN THE SYSTEM SHALL…` (unwanted), `WHILE… THE SYSTEM SHALL…` (state), `WHERE… THE SYSTEM SHALL…` (option).
 - "THE SYSTEM" means the Tester Agent.
 - Tests named in tasks already exist in `tests/` and currently fail because `src/tester_agent/` is empty. A task is done when its tests pass (Definition of Done, brief §7.5).
-- Sprint dates follow brief §7.3: Sprint 1 (weeks 6–7) Design, Sprint 2 (weeks 8–9) Build agents.
 
 ---
 
@@ -28,7 +27,7 @@ Sprints 3–4 stories (E3 benchmark, E5, integration with Team 4) are listed at 
 
 ---
 
-## Sprint 1: Design (weeks 6–7)
+## Sprint 1: Design
 
 **Sprint goal:** freeze the contract with Team 4 and get a walking skeleton that accepts an envelope and returns a valid result.
 
@@ -112,7 +111,7 @@ Sprints 3–4 stories (E3 benchmark, E5, integration with Team 4) are listed at 
 
 ---
 
-## Sprint 2: Build the agent (weeks 8–9)
+## Sprint 2: Build the agent
 
 **Sprint goal:** the Tester passes all contract tests on mock inputs and handles golden ticket NP-101 (brief §7.3).
 
@@ -244,7 +243,7 @@ Sprints 3–4 stories (E3 benchmark, E5, integration with Team 4) are listed at 
 
 ### S2.4 Golden ticket NP-101 end to end (3 pts) · E2
 
-*As the Product Owner, I want the Tester to run on NP-101 standalone so that we meet the Sprint 2 exit criterion and the Week 12 milestone.*
+*As the Product Owner, I want the Tester to run on NP-101 standalone so that we meet the Sprint 2 exit criterion and the prototype milestone demo.*
 
 **Acceptance criteria**
 - WHEN run on the correct NP-101 Builder change, THE SYSTEM SHALL return `succeeded` with verdict `pass` and mutation evidence.
