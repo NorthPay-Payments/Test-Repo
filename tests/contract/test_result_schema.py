@@ -25,7 +25,7 @@ def _schema(name: str) -> dict:
 def test_committed_schemas_match_models():
     res = subprocess.run(
         [sys.executable, str(ROOT / "scripts" / "export_schemas.py"), "--check"],
-        capture_output=True, text=True,
+        check=False, capture_output=True, text=True,
     )
     assert res.returncode == 0, res.stderr
 

@@ -23,8 +23,10 @@ RUN_ID, TASK_ID, TICKET = "run-demo-0001", "t-004", "NP-101"
 
 ACCEPTANCE = [
     "WHEN a refund exceeds the captured amount minus earlier refunds, THE SYSTEM SHALL return 422.",
-    "WHEN a refund is less than or equal to the captured amount minus earlier refunds, "
-    "THE SYSTEM SHALL accept it and return the remaining refundable balance.",
+    (
+        "WHEN a refund is less than or equal to the captured amount minus earlier refunds, "
+        "THE SYSTEM SHALL accept it and return the remaining refundable balance."
+    ),
     "IF a refund amount is zero or negative, THEN THE SYSTEM SHALL reject it with 422.",
 ]
 
@@ -34,7 +36,8 @@ def _git(repo: Path, *args: str) -> str:
         "git", "-c", "user.name=Demo Builder", "-c", "user.email=builder@northpay.invalid",
         "-c", "init.defaultBranch=main", "-c", "commit.gpgsign=false", *args,
     ]
-    return subprocess.run(  # noqa: S603 - fixed argv, no shell; git comes from PATH
+    # Fixed argv, no shell; git comes from PATH.
+    return subprocess.run(
         argv,
         cwd=repo, check=True, capture_output=True, text=True,
     ).stdout.strip()
