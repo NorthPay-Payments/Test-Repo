@@ -75,3 +75,18 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | `ruff check src tests` passes. `gitleaks git --redact .` found no leaks. ADR-0003's variable names match `.env.example`. The quoted Team 1 figures (15/15 vs 14/15, 4.41 vs 3.46, ~6 s vs 1.5–5 min) match their ADR 0011. |
 | What I changed and why | The provider decision was mine: I chose Gemini + Ollama to match Team 1. Their numbers measure planning, not test generation, so the ADR labels them as context only and leaves our own columns as "measure in Sprint 2". |
 | Outcome | Accepted. Follow-up: measure Gemini vs Ollama on NP-101 to NP-103 in Sprint 2, and put a Gemini key in `.env` (never commit it). |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 6 / Dec 4, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Sprint 0 – Product backlog (`docs/backlog/BACKLOG.md`) |
+| Development stage | Project planning |
+| Prompt (verbatim or summarized) | "what next? do we need EARS criteria stories?", then "yes" to drafting the backlog with EARS stories for Sprints 1–2 as a PR for the Product Owner to review. |
+| What the AI produced | A draft backlog: vision, epics E0–E5 with goals and success measures, 15 user stories for Sprints 1–2 in "As a… I want… so that…" form with EARS acceptance criteria and proposed points, tasks under each story that name the existing tests they must pass, later-sprint items L1–L7, and 3 open questions for the PO. |
+| What I verified | Cross-checked every test name in the backlog against `tests/`. All exist, and all 72 agent tests are mapped to a story. Criteria wording checked against the brief (§7.2, §7.3, §7.5, Appendix A) and ADR-0004/0005. |
+| What I changed and why | Marked as a DRAFT: points are proposals for planning poker, task owners are blank, and the PO (Nicholas) owns priorities. Flagged that Sprint 2 at 41 pts is likely over capacity, with a suggested cut. |
+| Outcome | Pending PO review (submitted as a pull request). |
