@@ -90,3 +90,18 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Cross-checked every test name in the backlog against `tests/`. All exist, and all 72 agent tests are mapped to a story. Criteria wording checked against the brief (§7.2, §7.3, §7.5, Appendix A) and ADR-0004/0005. |
 | What I changed and why | Marked as a DRAFT: points are proposals for planning poker, task owners are blank, and the PO (Nicholas) owns priorities. Flagged that Sprint 2 at 41 pts is likely over capacity, with a suggested cut. |
 | Outcome | Pending PO review (submitted as a pull request). |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 7 / Dec 4, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Sprint 0 – Product backlog (`docs/backlog/BACKLOG.md`) |
+| Development stage | Project planning |
+| Prompt (verbatim or summarized) | "remove the weeks timeline" |
+| What the AI produced | Removed the week references from the backlog: the "Sprint dates follow brief §7.3" line, "(weeks 6–7)" and "(weeks 8–9)" from the sprint headings, and "the Week 12 milestone" in story S2.4 (now "the prototype milestone demo"). Committed and pushed to `docs/backlog-draft`. |
+| What I verified | Searched the backlog for "week" afterwards: no matches. Sprint numbers and all stories are unchanged. |
+| What I changed and why | Nothing beyond the request. Dates belong in the project plan, which the team will align to our own calendar, so the backlog stays organised by sprint only. |
+| Outcome | Accepted. |
