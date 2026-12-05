@@ -109,22 +109,22 @@ Tester-only settings (`flaky_reruns`, `mutation_testing`, coverage threshold) co
 
 ## 5. Statuses
 
-Team 4 routes on `status` only. A `succeeded` Tester result goes to the **merge** gate; anything else sends the Tester's defects back to the Builder as `repair_context`. So the Tester folds its verdict into the status (ADR-0005):
+Team 4 routes on `status` and the first error code. A `succeeded` Tester result goes to the **merge** gate; `failed` with `defects_found` sends the Tester's defects back to the Builder as `repair_context`; `failed` with any other code stops the run; `needs_clarification` goes to a human (agreed with Team 4 on 2026-12-05, see §6 question 1; until implemented, every non-`succeeded` result retries the Builder). So the Tester folds its verdict into the status (ADR-0005):
 
 | Situation | `status` | First error code | Defects |
 | --- | --- | --- | --- |
 | Every required check ran and passed (verdict **pass**) | `succeeded` | none | none blocking (`low` test-quality notes allowed) |
 | At least one blocking defect (verdict **fail**) | `failed` | `defects_found` | ≥ 1 |
-| Flaky tests, a required check did not run, or a criterion has no test (verdict **inconclusive**) | `needs_clarification` | `inconclusive` | as found |
+| Flaky tests, a required check did not run, a criterion has no test, or changed-line coverage below 80 % (verdict **inconclusive**) | `needs_clarification` | `inconclusive` | as found |
 | An acceptance criterion cannot be tested as written | `needs_clarification` | `untestable_criterion` | none |
 | The Tester itself could not work (commit mismatch, tool crash, budget, invalid model output) | `failed` | e.g. `commit_mismatch`, `test_generation_failed`, `budget_exceeded` | none |
 | Approval missing, protected branch, no test write scope, suspected prompt injection | `blocked_by_guardrail` | e.g. `approval_missing`, `protected_branch`, `no_test_write_scope`, `suspected_prompt_injection` | none |
 
-**Rules:** a check that did not run is never reported as passed. A `succeeded` result never carries a `critical` or `high` defect. A `failed` result with defects always has `defects_found` as its first error code, so Team 4 can tell "the change has bugs" from "the Tester broke".
+**Rules:** a check that did not run is never reported as passed. A `succeeded` result never carries a `critical` or `high` defect, nor a Bandit finding of Medium or High severity on a line the change added (it keeps Bandit's severity but blocks; S4.2). A `failed` result with defects always has `defects_found` as its first error code, so Team 4 can tell "the change has bugs" from "the Tester broke".
 
 ## 6. Open questions for Team 4
 
-1. **Inconclusive and Tester failures:** today any non-`succeeded` result retries the Builder. Can `needs_clarification` from the Tester go to a human, and can a `failed` result without `defects_found` skip the Builder retry?
+1. **Inconclusive and Tester failures:** ~~today any non-`succeeded` result retries the Builder~~ **Agreed 2026-12-05 (Kiefer):** the manager routes on `status` and `errors[0].code`: `failed` + `defects_found` retries the Builder with `outputs.defects`; `failed` with any other code stops the run; `needs_clarification` goes to a human; only `succeeded` reaches the merge gate. Implementation pending.
 2. **Artifacts:** ~~where should the Tester write them?~~ **Agreed 2026-12-04 (ADR-0007):** Team 4 adds `artifacts_dir` to `make_config()`. Implementation pending.
 3. **Generated tests:** ~~who commits them?~~ **Agreed 2026-12-04 (ADR-0007):** the Tester returns a `generated_tests` patch; after a `succeeded` Tester result, Team 4 applies it to the prepared repo with the same scope and secret checks as the Builder's patch, and commits it before the merge gate. Implementation pending.
 4. **Budget:** ~~4,000 tokens and 60 seconds~~ **Agreed 2026-12-04 (ADR-0007):** 20,000 tokens and 120 seconds for the Tester, sized to Target_Repo. Implementation pending; until then the budget is 4,000 / 60 and the Tester skips best-effort checks first.
