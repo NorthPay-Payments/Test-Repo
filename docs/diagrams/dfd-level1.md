@@ -74,7 +74,7 @@ Which parts of F2 and F3 each process reads: 2 reads approval, `base_commit` and
 | 5 | Security scans | `security/static_analysis.py`, `security/secret_scan.py` | S4.1, S4.2, S4.3 | Bandit Medium/High on added lines, secrets, card numbers (blocking) |
 | 6 | Mutation testing | `quality/mutation.py` | S3.1 | Survived mutants (low-severity notes); skipped first when the budget runs short (ADR-0007) |
 | 7 | Verdict and report | `reporting/report.py` | S2.3 | Verdict pass / fail / inconclusive, folded into `status` (ADR-0005) |
-| — | Runs 1–7 in order, budget guard | `pipeline.py` (called by `adapter.py` for Team 4, `cli.py` standalone) | S0.5, S0.6, S0.8 | — |
+| — | Runs 1–7 in order, budget guard, step log (F8) | `pipeline.py` (called by `adapter.py` for Team 4, `cli.py` standalone), `step_logger.py` | S0.5, S0.6, S0.8 | — |
 
 ## Balance check against Level 0
 
