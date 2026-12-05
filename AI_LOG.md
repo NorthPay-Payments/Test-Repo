@@ -210,3 +210,18 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Checked Nicholas's references: ADR-0007 does list gitleaks as a required check, the best-effort order (flaky re-runs, then mutation testing) and measuring metrics in Sprint 2; the four `docs/diagrams/` files exist. Checked Gueris's points against the tests: there is no empty-`summary` test, no test without `constraints`, `test_statuses_end_to_end.py` reads `artifacts[0]` by position, and nothing runs Team 4's own `validate_result`. |
 | What I changed and why | Fixed one path in S2.4: the fixtures already live in `tests/fixtures/builder_change_correct/` and `builder_change_seeded/`, not `tests/fixtures/np101/`. Flagged one conflict for the Product Owner rather than changing it: S0.7 returns `needs_clarification` / `injection_detected` for RT-4, but contract §5 and an existing contract test use `blocked_by_guardrail` / `suspected_prompt_injection`. |
 | Outcome | Accepted with one fix. Open: settle the injection code with Nicholas; add Gueris's four tests on the S0.1/S0.2 branch, where the models exist. |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 20 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S6.1 Draft design diagrams (DFD Level 0 and 1, architecture, sequence) |
+| Development stage | Design and architecture |
+| Prompt (verbatim or summarized) | "yes" to drafting the S6.1 diagrams while waiting on Team 4. |
+| What the AI produced | Mermaid drafts in the four empty files in `docs/diagrams/`. Level 0: the Tester as one process with Team 4, trusted config, the review workspace, the model provider, the artifacts store and the step log, every arrow labelled with its data, plus trust boundaries. Level 1: seven processes (validate, preflight guardrails, generate, run and coverage, security scans, mutation, verdict and report), a table mapping each to its module and story, and a balance check against Level 0. Architecture: capability view plus a capability-to-technology table citing the ADR or story for each choice. Sequence: one Tester call with the approval-missing, commit-mismatch, defects-found, inconclusive and pass paths and where Team 4 routes each. |
+| What I verified | Every module named exists in `src/tester_agent/`; technologies match `pyproject.toml` and ADRs 0002–0007; routing matches contract §5 and marks `blocked_by_guardrail` as asked of Team 4, not agreed. Could not render the Mermaid locally (no Node), so edge labels use the plainest syntax; check the preview on GitHub. |
+| What I changed and why | Marked every file as a draft of the design, because most modules are still empty; S6.2 checks the diagrams against the code in Week 9. |
+| Outcome | Draft for teammate review (T6.1.1–T6.1.3). Not pushed yet. |
