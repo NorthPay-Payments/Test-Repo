@@ -1,16 +1,21 @@
 # Test fixtures (synthetic)
 
-These folders are **not** collected by this repository's pytest run (`norecursedirs`).
-`scripts/make_demo_sandbox.py` copies them into a throwaway git repository:
+These folders are **not** collected by this repository's pytest run (`norecursedirs` in `pyproject.toml`).
+`python -m tester_agent.demo` copies them into a throwaway git repository.
+
+They have the **same shape as the class target repository** (the private `NorthPay-Payments/Target_Repo`):
+one standard-library HTTP server in `app.py`, and unittest tests in `tests/` that start it on a free
+port and call it with `http.client`. Team 4's orchestrator only lets agents change `app.py` and `tests/`,
+and runs `python -m unittest discover -s tests`, so the Tester practises on the layout it will really see.
+The code is Team 3's own (brief §13), not a copy of the target, and all data is synthetic.
 
 | Folder | Becomes | Purpose |
 | --- | --- | --- |
-| `sandbox_base/` | `main` | A tiny stand-in for the NorthPay Sandbox API domain layer. |
-| `builder_change_seeded/` | branch `np-101/refunds` | A Builder change for NP-101 with one **seeded defect**: `validate_refund` uses `>=` instead of `>`, so refunding exactly the remaining balance is wrongly rejected. The Builder's own tests still pass. |
-| `builder_change_correct/` | branch `np-101/refunds` (with `--variant correct`) | The same change without the defect, used to demonstrate a `pass` verdict and mutation testing. |
+| `sandbox_base/` | `main` | Payments API: `POST /payments`, `GET /payments/{id}`, `POST /payments/{id}/capture`, with 3 tests. |
+| `builder_change_seeded/` | branch `np-101/refunds` | The Builder's NP-101 change (`POST /payments/{id}/refunds`) with one **seeded defect**: the balance check uses `>=` instead of `>`, so refunding exactly the remaining balance is wrongly rejected with 422. The Builder's own 2 tests still pass. |
+| `builder_change_correct/` | branch `np-101/refunds` (with `--variant correct`) | The same change without the defect, used to demonstrate a `pass` verdict and mutation testing. The two `app.py` files differ in that one line only. |
 
-The seeded defect is documented here and not in the fixture source, so the
-Tester's model cannot read the answer from the diff.
+The seeded defect is documented here and not in the fixture source, so the Tester's model cannot read
+the answer from the diff.
 
-Replace these with the instructor's NorthPay Sandbox API and seeded-defect
-branches once they are published (Section 10 of the brief).
+Replace or add to these with the instructor's seeded-defect branches once they are published (brief §10).

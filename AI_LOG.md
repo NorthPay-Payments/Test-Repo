@@ -195,3 +195,18 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | The 16 config tests pass; Ruff and Bandit pass. Full suite: `conftest.py` no longer blocks collection; the 9 remaining collection errors are all modules of unbuilt stories (contract, execution, generation, guardrails, security, reporting, quality). |
 | What I changed and why | The tests expected `conftest.py` to import `contract` and `demo` at the top, so no test could load until S0.1 was built; I had the AI import them inside the fixtures instead, so each story turns green on its own. The full run exposed two existing bugs, now fixed: pytest collected `tests/fixtures/` (its README said it was excluded, but `pyproject.toml` never did), and pytest tried to collect `TesterConfig` as a test class. Also added `sandbox/` (the demo's output) to `.gitignore`; the AI's first version put a comment on the same line, which git would read as part of the pattern. The secret key stays in the environment only, never in the config file. |
 | Outcome | Accepted. Next: S0.1 and S0.2 (`contract`), then S0.5 with fixtures rebuilt on Target_Repo's shape. |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 15 / Dec 4, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Test fixtures rebuilt on Target_Repo's shape (groundwork for S0.5 and the seeded-defect evaluation) |
+| Development stage | Testing and evaluation (fixtures) |
+| Prompt (verbatim or summarized) | "open the S0.4 PR now, and wait on S0.1/S0.2 until #6 is approved", then "fixture rebuild". |
+| What the AI produced | Branch `fixtures-target-shape` (from `s0.4-trusted-config`, to keep the PR chain short). Replaced the `src/northpay/` fixtures with Team 3's own code in Target_Repo's shape: a standard-library `app.py` payments API with 3 unittest tests; the Builder's NP-101 refunds change in a correct and a seeded version that differ in one line (`>=` instead of `>`, so refunding exactly the remaining balance is wrongly rejected), plus the Builder's own 2 tests. `demo.py` now sends Team 4's `allowed_paths` (`app.py`, `tests/`) and the agreed budget (20,000 tokens / 120 s), and skips cache folders. Removed the FastAPI `sandbox` extra (from Team 1's stand-in, not the real target) from `pyproject.toml`, CI and the Makefile. Updated two end-to-end test paths, the fixtures README and ADR-0002. |
+| What I verified | Both variants: the Builder's own tests pass under unittest and pytest; the seeded version returns 422 for a refund of exactly the remaining 70 while the correct one returns 201 with balance 0; the two `app.py` files differ in that one line only. The demo builds a git repo whose Builder commit only touches `app.py` and `tests/`, and Team 4's command (`python -m unittest discover -s tests`) runs its 5 tests. Our suite: 16 passed; Ruff and Bandit pass. |
+| What I changed and why | Wrote our own code in the target's shape rather than copying Target_Repo: it is private (CI could not fetch it), read-only for us, and the brief requires each team's code to be its own. The AI's first clean-up command used an unguarded `rm -rf` on shell variables and was blocked by a safety check; it was rewritten to stop if a variable is empty. |
+| Outcome | Accepted. Next: S0.5 walking skeleton once PR #6 is reviewed. This entry and entry 14 (on `s0.1-s0.2-contract`) both append to the log, so merging the two branches will need a one-step conflict fix (keep both). |

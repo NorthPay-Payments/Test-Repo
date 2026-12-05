@@ -20,6 +20,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = REPO_ROOT / "tests" / "fixtures"
+_SKIP = shutil.ignore_patterns("__pycache__", "*.pyc", ".pytest_cache")
 RUN_ID, TASK_ID, TICKET = "run-9001", "t-004", "NP-101"  # Team 4 format: run-N, t-N
 
 ACCEPTANCE = [
@@ -50,12 +51,12 @@ def build_demo_sandbox(dest: Path, variant: str = "seeded", fixtures: Path = FIX
     if repo.exists():
         shutil.rmtree(repo)
     repo.mkdir(parents=True)
-    shutil.copytree(fixtures / "sandbox_base", repo, dirs_exist_ok=True)
+    shutil.copytree(fixtures / "sandbox_base", repo, dirs_exist_ok=True, ignore=_SKIP)
     _git(repo, "init", "--quiet")
     _git(repo, "add", "-A")
     _git(repo, "commit", "--quiet", "-m", "NorthPay sandbox base (synthetic)")
     _git(repo, "checkout", "--quiet", "-b", "np-101/refunds")
-    shutil.copytree(fixtures / f"builder_change_{variant}", repo, dirs_exist_ok=True)
+    shutil.copytree(fixtures / f"builder_change_{variant}", repo, dirs_exist_ok=True, ignore=_SKIP)
     _git(repo, "add", "-A")
     _git(repo, "commit", "--quiet", "-m", "NP-101: add partial refund validation")
     commit = _git(repo, "rev-parse", "HEAD")
@@ -82,11 +83,11 @@ def build_demo_sandbox(dest: Path, variant: str = "seeded", fixtures: Path = FIX
         # Team 4 sends these three constraints to every agent; flaky re-runs and
         # mutation testing are Tester settings in trusted config, not the envelope.
         "constraints": {
-            "allowed_paths": ["src/", "tests/"],
+            "allowed_paths": ["app.py", "tests/"],  # Team 4's CONSTRAINTS
             "no_new_dependencies": True,
             "max_iterations": 2,
         },
-        "budget": {"max_tokens": 60000, "max_seconds": 300},
+        "budget": {"max_tokens": 20000, "max_seconds": 120},  # agreed with Team 4 (ADR-0007)
     }
     (dest / "task.NP-101.json").write_text(json.dumps(task, indent=2) + "\n", encoding="utf-8")
     # The commit goes in trusted config (Team 4's base_commit), never in the envelope.

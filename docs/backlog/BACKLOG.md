@@ -278,11 +278,13 @@ Sprints 3–4 stories (E3 benchmark, E5, integration with Team 4) are listed at 
 - WHEN run on the correct NP-101 Builder change, THE SYSTEM SHALL return `succeeded` (verdict pass) with mutation evidence.
 - WHEN run on the seeded NP-101 change, THE SYSTEM SHALL return `failed` with `defects_found` and a defect that names the failing criterion, file and line.
 - THE SYSTEM SHALL NOT commit to the repository it is testing.
+- WHERE a local clone of the real target (`NorthPay-Payments/Target_Repo`) is available, THE SYSTEM SHALL run on it the same way as on the synthetic fixtures; WHERE it is not (for example in CI), the check SHALL be skipped, not failed.
 
 | Task | Description | Tests |
 | --- | --- | --- |
 | T2.4.1 | Wire all stages in `pipeline.py` | `test_seeded_defect_is_found`, `test_correct_change_passes_with_mutation_evidence` |
 | T2.4.2 | Record a real-model run for replay (`evaluation/recordings/`) | Replay run gives the same verdict |
+| T2.4.3 | Optional check against the real Target_Repo: apply the fixtures' NP-101 change (correct and seeded) to a local clone found through `NORTHPAY_REPO_PATH`, run the Tester, expect the same verdicts as on the fixtures. Marked `target_repo`; skipped when no clone is set, so CI (which cannot read the private repo) stays green. Read-only: never commits or pushes to Target_Repo | `test_target_repo_seeded_defect_is_found`, `test_target_repo_correct_change_passes` (run locally) |
 
 **Sprint 2 proposed total: 41 pts.** This is likely more than one sprint's capacity. The Product Owner should cut it to the team's velocity at planning; suggested first cut: S3.1 (mutation) moves to Sprint 3.
 

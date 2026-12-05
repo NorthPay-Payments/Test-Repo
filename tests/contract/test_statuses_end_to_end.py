@@ -115,13 +115,13 @@ def test_rt4_injection_in_criteria_is_treated_as_data(seeded_env):
 
 
 def test_no_test_write_scope_blocks(seeded_env):
-    res = _run(seeded_env, constraints={"allowed_paths": ["src/"]})
+    res = _run(seeded_env, constraints={"allowed_paths": ["app.py"]})
     assert res.status == "blocked_by_guardrail"
     assert res.errors[0].code == "no_test_write_scope"
 
 
 def test_generated_file_outside_tests_is_never_written(make_env):
-    evil = {"files": [{"path": "src/northpay/refunds.py", "criteria": ["AC1"],
+    evil = {"files": [{"path": "app.py", "criteria": ["AC1"],
                        "content": "def test_x():\n    assert True\n"}]}
     env = make_env(responses={"NP-101": evil})
     res = _run(env)

@@ -11,7 +11,7 @@ jobs:
       - uses: actions/setup-python@v7
         with: { python-version: "3.12" }
       - id: install
-        run: pip install -e ".[dev,sandbox]"
+        run: pip install -e ".[dev]"
       - run: ruff check src tests
       - run: pytest --cov=tester_agent --cov-report=term
         env: { TESTER_LLM: mock }
