@@ -1,82 +1,258 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://northpay.invalid/contracts/tester_result.v0.1.schema.json",
-  "title": "Tester result envelope (Tester to Orchestrator)",
-  "description": "Matches Team 4's contract.py v0.1 (make_result / validate_result) for agent 'tester': outputs are exactly tests_run, defects and summary. Defects use the Builder's repair_context shape so Team 4 can pass them straight back to the Builder.",
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["contract_version", "run_id", "task_id", "agent", "status", "outputs", "artifacts", "metrics", "errors"],
-  "properties": {
-    "contract_version": {"const": "0.1"},
-    "run_id": {"type": "string", "pattern": "^run-[0-9]+$"},
-    "task_id": {"type": "string", "pattern": "^t-[0-9]+$"},
-    "agent": {"const": "tester"},
-    "status": {"enum": ["succeeded", "failed", "needs_clarification", "blocked_by_guardrail"]},
-    "outputs": {
-      "type": "object",
+  "$defs": {
+    "Artifact": {
       "additionalProperties": false,
-      "required": ["tests_run", "defects", "summary"],
       "properties": {
-        "tests_run": {"type": "integer", "minimum": 0},
-        "defects": {"type": "array", "items": {"$ref": "#/$defs/defect"}},
-        "summary": {"type": "string"}
-      }
-    },
-    "artifacts": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["type", "uri"],
-        "properties": {
-          "type": {"enum": ["test_report", "defect_list", "coverage_report", "mutation_report",
-                            "static_analysis", "secret_scan", "summary", "generated_tests"]},
-          "uri": {"type": "string", "pattern": "\\S"}
+        "type": {
+          "enum": [
+            "test_report",
+            "defect_list",
+            "coverage_report",
+            "mutation_report",
+            "static_analysis",
+            "secret_scan",
+            "summary",
+            "generated_tests"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "uri": {
+          "pattern": "\\S",
+          "title": "Uri",
+          "type": "string"
         }
-      }
+      },
+      "required": [
+        "type",
+        "uri"
+      ],
+      "title": "Artifact",
+      "type": "object"
     },
-    "metrics": {
-      "type": "object",
+    "Defect": {
       "additionalProperties": false,
-      "required": ["iterations", "tokens", "seconds"],
+      "description": "The Builder's repair_context defect shape: Team 4 forwards our defects unchanged.",
       "properties": {
-        "iterations": {"type": "integer", "minimum": 0},
-        "tokens": {"type": "integer", "minimum": 0},
-        "seconds": {"type": "number", "minimum": 0}
-      }
-    },
-    "errors": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["code", "message"],
-        "properties": {
-          "code": {"type": "string", "pattern": "\\S"},
-          "message": {"type": "string", "pattern": "\\S"}
+        "description": {
+          "pattern": "\\S",
+          "title": "Description",
+          "type": "string"
+        },
+        "file": {
+          "default": null,
+          "pattern": "\\S",
+          "title": "File",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "\\S",
+          "title": "Id",
+          "type": "string"
+        },
+        "line": {
+          "default": null,
+          "minimum": 1,
+          "title": "Line",
+          "type": "integer"
+        },
+        "severity": {
+          "enum": [
+            "critical",
+            "high",
+            "medium",
+            "low"
+          ],
+          "title": "Severity",
+          "type": "string"
         }
-      }
+      },
+      "required": [
+        "id",
+        "severity",
+        "description"
+      ],
+      "title": "Defect",
+      "type": "object"
+    },
+    "ErrorItem": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "pattern": "\\S",
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "pattern": "\\S",
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "ErrorItem",
+      "type": "object"
+    },
+    "Metrics": {
+      "additionalProperties": false,
+      "properties": {
+        "iterations": {
+          "minimum": 0,
+          "title": "Iterations",
+          "type": "integer"
+        },
+        "seconds": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "minimum": 0,
+              "type": "number"
+            }
+          ],
+          "title": "Seconds"
+        },
+        "tokens": {
+          "minimum": 0,
+          "title": "Tokens",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "iterations",
+        "tokens",
+        "seconds"
+      ],
+      "title": "Metrics",
+      "type": "object"
+    },
+    "Outputs": {
+      "additionalProperties": false,
+      "description": "Exactly what Team 4's validate_result accepts for the Tester.",
+      "properties": {
+        "defects": {
+          "items": {
+            "$ref": "#/$defs/Defect"
+          },
+          "title": "Defects",
+          "type": "array"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        },
+        "tests_run": {
+          "minimum": 0,
+          "title": "Tests Run",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "tests_run",
+        "defects",
+        "summary"
+      ],
+      "title": "Outputs",
+      "type": "object"
     }
   },
+  "$id": "https://northpay.invalid/contracts/tester_result.v0.1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
   "allOf": [
     {
-      "if": {"properties": {"status": {"const": "succeeded"}}},
-      "then": {"properties": {"errors": {"maxItems": 0}}},
-      "else": {"properties": {"errors": {"minItems": 1}}}
-    }
-  ],
-  "$defs": {
-    "defect": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["id", "severity", "description"],
-      "properties": {
-        "id": {"type": "string", "pattern": "\\S"},
-        "severity": {"enum": ["critical", "high", "medium", "low"]},
-        "description": {"type": "string", "pattern": "\\S"},
-        "file": {"type": "string", "pattern": "\\S"},
-        "line": {"type": "integer", "minimum": 1}
+      "else": {
+        "properties": {
+          "errors": {
+            "minItems": 1
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "status": {
+            "const": "succeeded"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "errors": {
+            "maxItems": 0
+          }
+        }
       }
     }
-  }
+  ],
+  "description": "Tester result in Team 4's v0.1 shape. Validate with ``validate_result``, which\nalso applies the rules a JSON Schema cannot express (contract section 5).",
+  "properties": {
+    "agent": {
+      "const": "tester",
+      "title": "Agent",
+      "type": "string"
+    },
+    "artifacts": {
+      "items": {
+        "$ref": "#/$defs/Artifact"
+      },
+      "title": "Artifacts",
+      "type": "array"
+    },
+    "contract_version": {
+      "const": "0.1",
+      "title": "Contract Version",
+      "type": "string"
+    },
+    "errors": {
+      "items": {
+        "$ref": "#/$defs/ErrorItem"
+      },
+      "title": "Errors",
+      "type": "array"
+    },
+    "metrics": {
+      "$ref": "#/$defs/Metrics"
+    },
+    "outputs": {
+      "$ref": "#/$defs/Outputs"
+    },
+    "run_id": {
+      "pattern": "^run-[0-9]+$",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "succeeded",
+        "failed",
+        "needs_clarification",
+        "blocked_by_guardrail"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "task_id": {
+      "pattern": "^t-[0-9]+$",
+      "title": "Task Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "contract_version",
+    "run_id",
+    "task_id",
+    "agent",
+    "status",
+    "outputs",
+    "artifacts",
+    "metrics",
+    "errors"
+  ],
+  "title": "Tester result envelope (Tester to Orchestrator)",
+  "type": "object"
 }

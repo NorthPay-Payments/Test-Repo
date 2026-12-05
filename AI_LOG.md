@@ -195,3 +195,18 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | The 16 config tests pass; Ruff and Bandit pass. Full suite: `conftest.py` no longer blocks collection; the 9 remaining collection errors are all modules of unbuilt stories (contract, execution, generation, guardrails, security, reporting, quality). |
 | What I changed and why | The tests expected `conftest.py` to import `contract` and `demo` at the top, so no test could load until S0.1 was built; I had the AI import them inside the fixtures instead, so each story turns green on its own. The full run exposed two existing bugs, now fixed: pytest collected `tests/fixtures/` (its README said it was excluded, but `pyproject.toml` never did), and pytest tried to collect `TesterConfig` as a test class. Also added `sandbox/` (the demo's output) to `.gitignore`; the AI's first version put a comment on the same line, which git would read as part of the pattern. The secret key stays in the environment only, never in the config file. |
 | Outcome | Accepted. Next: S0.1 and S0.2 (`contract`), then S0.5 with fixtures rebuilt on Target_Repo's shape. |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 14 / Dec 4, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S0.1 Validate task envelopes and S0.2 Return contract-valid result envelopes (`tester_agent/contract`, `cli.py validate`) |
+| Development stage | Building the agent; testing (contract tests) |
+| Prompt (verbatim or summarized) | "what now while i wait for them to approve?", then "yes" to S0.1 and S0.2 on a new branch from `s0.4-trusted-config`. |
+| What the AI produced | Branch `s0.1-s0.2-contract`. Pydantic models for Team 4's v0.1 task and result envelopes (strict: no bool or float for integers, no unknown fields, non-blank text, safe relative paths); `parse_task` with codes `invalid_json`, `not_an_object`, `unsupported_version`, `invalid_envelope`, echoing only well-formed `run_id`/`task_id`; `validate_result(result, artifacts_required=True)` enforcing the status rules (ADR-0005), no blocking defect on success, `defects_found` first, and the ADR-0007 fallback; `tester-agent validate` with exit codes 0/1/2. Regenerated both JSON Schemas from the models with `scripts/export_schemas.py`. |
+| What I verified | `test_envelope_validation.py` and `test_result_schema.py` pass (53 tests), plus the 16 config tests: 69 passed. Ruff and Bandit pass. Before replacing the hand-written schemas, compared old schema, new schema and Python on all samples plus 23 edge cases (42 in all). The first comparison found 2 differences: the generated schema had lost the "greater than 0" and "at least 0" limits on seconds fields (a limit on a number-or-decimal field is dropped from the JSON Schema), while Python still enforced them. Fixed by putting the limit on each number type; the re-run found 0 differences. The CLI accepts the valid sample (exit 0) and rejects path traversal (exit 2). |
+| What I changed and why | Kept the schemas generated rather than hand-written, so the published schema can never drift from the code; the comparison step is what made that safe. Only well-formed IDs are echoed in a rejection, so a malformed `run_id` is never copied into a result Team 4 would then reject. 7 test files still cannot load; all wait on later stories (pipeline, execution, generation, guardrails, security, reporting, quality). |
+| Outcome | Accepted. Next: S0.5 walking skeleton, with fixtures rebuilt on Target_Repo's shape. |
