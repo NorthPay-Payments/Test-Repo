@@ -289,7 +289,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 19 / Dec 5, 2026 |
+| Entry # / date | 20 / Dec 5, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | Quality Lead's PR #7 review (S0.4 config) |
 | Development stage | Testing; building the agent |
@@ -301,9 +301,24 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 ---
 
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 21 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S6.1 Draft design diagrams (DFD Level 0 and 1, architecture, sequence) |
+| Development stage | Design and architecture |
+| Prompt (verbatim or summarized) | "yes" to drafting the S6.1 diagrams while waiting on Team 4. |
+| What the AI produced | Mermaid drafts in the four empty files in `docs/diagrams/`. Level 0: the Tester as one process with Team 4, trusted config, the review workspace, the model provider, the artifacts store and the step log, every arrow labelled with its data, plus trust boundaries. Level 1: seven processes (validate, preflight guardrails, generate, run and coverage, security scans, mutation, verdict and report), a table mapping each to its module and story, and a balance check against Level 0. Architecture: capability view plus a capability-to-technology table citing the ADR or story for each choice. Sequence: one Tester call with the approval-missing, commit-mismatch, defects-found, inconclusive and pass paths and where Team 4 routes each. |
+| What I verified | Every module named exists in `src/tester_agent/`; technologies match `pyproject.toml` and ADRs 0002–0007; routing matches contract §5 and marks `blocked_by_guardrail` as asked of Team 4, not agreed. Could not render the Mermaid locally (no Node), so edge labels use the plainest syntax; check the preview on GitHub. |
+| What I changed and why | Marked every file as a draft of the design, because most modules are still empty; S6.2 checks the diagrams against the code in Week 9. |
+| Outcome | Draft for teammate review (T6.1.1–T6.1.3). Not pushed yet. |
+
+---
+
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 20 / Dec 5, 2026 |
+| Entry # / date | 22 / Dec 5, 2026 |
 | Tool, model, mode | ChatGPT (GPT-6.2), chat assistant |
 | Slice | S0.5 – Walking skeleton (T0.5.4) |
 | Development stage | Implementation and unit testing |
@@ -317,7 +332,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 21 / Dec 5, 2026 |
+| Entry # / date | 23 / Dec 5, 2026 |
 | Tool, model, mode | Codex (GPT-6), coding assistant |
 | Slice | S0.5 walking skeleton: pipeline test warning |
 | Development stage | Investigation and targeted fix |
@@ -332,7 +347,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 21 / Dec 5, 2026 |
+| Entry # / date | 24 / Dec 5, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | Routing of `blocked_by_guardrail` with Team 4 (contract §5–6, ADR-0005) |
 | Development stage | Design and architecture (contract) |
@@ -346,7 +361,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 22 / Dec 5, 2026 |
+| Entry # / date | 25 / Dec 5, 2026 |
 | Tool, model, mode | Codex (GPT-6), coding assistant |
 | Slice | S0.5 pipeline step logging integration |
 | Development stage | Test-driven implementation and verification |
@@ -360,7 +375,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 23 / Dec 5, 2026 |
+| Entry # / date | 26 / Dec 5, 2026 |
 | Tool, model, mode | Codex (GPT-6), coding assistant |
 | Slice | S0.5 MockLLM pipeline integration |
 | Development stage | Test-driven implementation and verification |
@@ -374,7 +389,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 24 / Dec 5, 2026 |
+| Entry # / date | 27 / Dec 5, 2026 |
 | Tool, model, mode | Codex (GPT-6), coding assistant |
 | Slice | T0.5.3 CLI run command |
 | Development stage | Test-driven implementation and verification |
@@ -389,7 +404,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 25 / Dec 5, 2026 |
+| Entry # / date | 28 / Dec 5, 2026 |
 | Tool, model, mode | Codex (GPT-6), coding assistant |
 | Slice | S0.5 final review and AI log cleanup |
 | Development stage | Review and verification |
@@ -403,7 +418,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 26 / Dec 5, 2026 |
+| Entry # / date | 29 / Dec 5, 2026 |
 | Tool, model, mode | Codex (GPT-6), coding assistant |
 | Slice | S0.5 stub result and PR #8 merge follow-up |
 | Development stage | Test-driven implementation and verification |
@@ -418,7 +433,66 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
+| Entry # / date | 30 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Merging Sprint 1 branches: AI log numbering and the Target_Repo test row |
+| Development stage | Project management (branches and PRs) |
+| Prompt (verbatim or summarized) | After PRs #6, #7, #9 and #8 were merged: "next?", then "pr8 merged". |
+| What the AI produced | Merged `main` into the diagrams branch. Rebuilt `AI_LOG.md` so every entry number is unique: entries 19–26 had duplicates because the S0.4 review, S0.5 and the Team 4 routing were logged on parallel branches. Kept `main`'s order, inserted the S6.1 entry, and renumbered 19–29. Added the optional Target_Repo check back to S2.4 as T2.4.4; it had been dropped when the fixtures branch's backlog lost to the Product Owner's revision during PR #8. |
+| What I verified | Every entry from both sides is present exactly once; no conflict markers remain; nothing else in the repo refers to an entry by number. The committed files keep LF line endings. |
+| What I changed and why | Renumbered instead of keeping duplicates, so the log can be cited by entry number in the AI-Assisted Development Report. Used T2.4.4 because the Product Owner's backlog already uses T2.4.3 for the fixtures task. |
+| Outcome | Accepted. Part of the S6.1 diagrams PR. |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
 | Entry # / date | 31 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Project plan: technical risks for the risk register |
+| Development stage | Project planning |
+| Prompt (verbatim or summarized) | "what next", then "yes" to drafting the technical risks for the Product Owner's risk register. |
+| What the AI produced | A draft `docs/plan/PROJECT_PLAN.md` (the file was empty) with 10 technical risks, each with likelihood, impact, mitigation, owner and status: Sprint 2 size, model-provider outages, unsafe generated tests, prompt injection, the 120-second budget, Team 4 changes, the private Target_Repo, flaky concurrency tests, leaked secrets, and different Python versions locally and in CI. Placeholders for the Product Owner's sections and the team and schedule risks. |
+| What I verified | Every mitigation points to an existing ADR, backlog story or test. Checked CI's Python version (3.12) against the local one (3.14) for R10. The brief asks for at least 8 risks. |
+| What I changed and why | Left vision, roles, RACI, the sprint plan and the Definition of Ready and Done to the Product Owner, who owns the plan; only the technical risks are drafted. |
+| Outcome | Draft for the Product Owner. Entry number assumes PRs #10 and #11 merge first. |
+
+---
+
+| Field | Nicholas Taormina |
+|---|---|
+| Entry # / date | 32 / Dec 5, 2026, 3:29 pm |
+| Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
+| Slice | Project plan: complete `docs/plan/PROJECT_PLAN.md` |
+| Development stage | Project planning |
+| Prompt (verbatim or summarized) | Asked whether we need `PROJECT_PLAN.md` or whether it belongs to the Plan team. Then attached Ryan's draft (technical risks R1–R10) with "Here is the draft. Review it and make any necessary edits", followed by "Make it so I can copy and paste into GitHub". |
+| What the AI produced | An answer that every team writes its own project plan (brief §7.1) and that Team 1's plan covers only the Planner. A completed plan: vision and scope with success measures per ticket, roles and RACI, work breakdown, sprint plan with current status, estimation approach, dependencies, Definition of Ready and Done, test levels, ceremonies, tools, and a change log. New team and schedule risks R11–R17, and updates to R1, R4, R5, R6 and R10 after reading Test-Repo, Govern-Repo and the open PRs. The file is in Markdown, ready to paste into GitHub. |
+| What I verified | The AI checked its claims against the repos on Dec 5 (Sprint 1 progress, open PRs, the CI failure, Team 4's budget and routing in Govern-Repo `0f4ac3c`). I then checked the plan myself: all ten sections listed in the brief's §7.1 are present, and the register has 17 risks against the 8 required. The roles table matches the README and PR #12. PRs #10–#13 are still open. The latest CI run on `main` fails at the pytest step, as R11 says. The sprint points match `BACKLOG.md` (Sprint 1 23 points; Sprint 2 32 plus 5 stretch). |
+| What I changed and why | Nothing; The open decisions are listed under Outcome for the team to settle. |
+| Outcome | Accepted as a draft for team review in PR #13. To be settled at Sprint 2 planning: the proposed 70 % seeded-defect detection target, one accountable AI Practice Lead (R17), the Scrum of Scrums representative, and the Scrum Masters for Sprints 3 and 4. |
+
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 33 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S6.1 diagrams: Quality Lead's PR #10 review |
+| Development stage | Design and architecture |
+| Prompt (verbatim or summarized) | "PR10 review" (Gueris requested changes). |
+| What the AI produced | Level 1 DFD: every edge arrow now shows its flow name as well as its number (for example "F1 task envelope"), plus a note on how generated tests reach execution through the workspace. Architecture view: replaced the unlabelled chain of arrows with labelled data flows between capabilities. Sequence diagram: added the prepared repo as a participant; Team 4 now commits the Builder's diff and our `generated_tests` to the prepared repo, not the review workspace it deletes; the guardrail branch returns the matching code (`approval_missing`, `protected_branch`, `no_test_write_scope` or `suspected_prompt_injection`); `artifacts_dir_invalid` added to the stop path; manager failure codes corrected to Team 4's lowercase `agent_timeout`, `agent_error`, `agent_protocol_error`. |
+| What I verified | Checked the sequence against Team 4's `orchestrator.py` at 0f4ac3c (`prepare_repo`, `clone_workspace`, `commit_patch(repo, ...)`, `destroy_workspace(review)`). Mermaid is not rendered locally (no Node); to be checked on GitHub. |
+| What I changed and why | Contract §1 also lists the manager codes in uppercase; left it, because the contract is frozen and the fix is Team 4's naming, not an interface change. Raise it as a one-line correction with Team 4. |
+| Outcome | Accepted; back to the Quality Lead for re-review. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 34 / Dec 5, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S0.6 Team 4 entry point (`adapter.run`) and the plan-approval guardrail |
 | Development stage | Building the agent |
@@ -426,4 +500,18 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What the AI produced | Read Team 4's current Govern-Repo (commit 0f4ac3c) first and found they had implemented everything agreed: `artifacts_dir` in `make_config()`, the 20,000 / 120 Tester budget, routing on status and first error code (`NEEDS_A_HUMAN` for `needs_clarification` and `blocked_by_guardrail`), committing our `generated_tests` patch, and Tester rules in their `validate_result`. Built `adapter.run(task, repo_path, config)` to match their stand-in Tester: maps their config onto `TesterConfig`, returns `failed` / `artifacts_dir_invalid` for a relative, blank or in-repo `artifacts_dir`, returns a plain dict. Added `guardrails/preflight.py` (plan approval: only `PLAN_APPROVAL` for this `run_id` with `approved` true) and called it from the pipeline; standalone runs read the approvals file, now in Team 4's record shape. Moved the S0.6 tests into `test_team4_adapter.py`, added approval, `artifacts_dir`, step-log and rejection tests, and checked every adapter result with Team 4's own validator. Refreshed the pinned `contract.py` to 0f4ac3c and marked the agreed items as implemented in the contract, ADRs 0003/0005/0007 and the backlog. |
 | What I verified | Read Team 4's `orchestrator.py`, `contract.py`, `sandbox.py` and `agents/Tester.py` before writing code; their new `contract.py` still imports only `copy` and `re`. 139 tests pass, including `test_missing_plan_approval_blocks`; Ruff and Bandit are clean. Collection errors went from 7 to 6. The other end-to-end tests still fail because S1.2 and S2.1–S2.4 are not built. Tests write only to temporary folders, never to this repo's `artifacts/`. |
 | What I changed and why | Split `test_team4_entry_point_returns_contract_dict`: its `defects_found` assertion needs the full pipeline, so it moves to a new S2.4 test (`test_team4_entry_point_reports_defects`) and the S0.6 test checks the contract shape with Team 4's validator. Used Team 4's error code `artifacts_dir_invalid` so both sides report the same thing. The approval check rejects a truthy string or a merge-gate record, which their stand-in would not check. |
-| Outcome | Accepted. Not pushed yet. Next: tell Team 4 the import line (T0.6.2). |
+| Outcome | Accepted; opened as PR #11. Next: tell Team 4 the import line (T0.6.2) once it merges. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 35 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S0.6 PR #11 review fixes |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "updates to prs" (Gueris's PR #11 review: the provider check ran before the plan-approval check) |
+| What the AI produced | Moved the LLM provider check in `pipeline.py` after the approval check, so a missing approval returns `blocked_by_guardrail` / `approval_missing` even with an unbuilt provider. Added `test_missing_approval_blocks_before_provider_check`, a summary assertion when `artifacts_dir` is absent, and `test_base_commit_comes_from_team4_config`. Merged main after PR #10 and appended this log's entries without renumbering main's. |
+| What I verified | Ran the suite before and after: 141 passed against 139, and the same 11 failures and 6 collection errors on both (tests for stories not built yet, R11). Ruff clean. Checked that the merged AI_LOG differs from main only by the appended entries. |
+| What I changed and why | Nothing beyond the review points; the reviewer's own reproduction (Gemini, no approval) is now a test. |
+| Outcome | Accepted; pushed to PR #11 for re-review by the Quality Lead. |
