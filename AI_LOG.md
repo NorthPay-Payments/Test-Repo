@@ -210,3 +210,18 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | `test_envelope_validation.py` and `test_result_schema.py` pass (53 tests), plus the 16 config tests: 69 passed. Ruff and Bandit pass. Before replacing the hand-written schemas, compared old schema, new schema and Python on all samples plus 23 edge cases (42 in all). The first comparison found 2 differences: the generated schema had lost the "greater than 0" and "at least 0" limits on seconds fields (a limit on a number-or-decimal field is dropped from the JSON Schema), while Python still enforced them. Fixed by putting the limit on each number type; the re-run found 0 differences. The CLI accepts the valid sample (exit 0) and rejects path traversal (exit 2). |
 | What I changed and why | Kept the schemas generated rather than hand-written, so the published schema can never drift from the code; the comparison step is what made that safe. Only well-formed IDs are echoed in a rejection, so a malformed `run_id` is never copied into a result Team 4 would then reject. 7 test files still cannot load; all wait on later stories (pipeline, execution, generation, guardrails, security, reporting, quality). |
 | Outcome | Accepted. Next: S0.5 walking skeleton, with fixtures rebuilt on Target_Repo's shape. |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 18 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Quality Lead's PR #6 suggestions (S0.1, S0.2) |
+| Development stage | Testing (contract tests) |
+| Prompt (verbatim or summarized) | After Gueris's review: "wait for his reply what now"; the AI proposed doing his four suggestions while waiting on Team 4. |
+| What the AI produced | (1) `summary` must be non-blank in the model and the regenerated schema, with `test_empty_summary_is_rejected`. (2) `test_empty_constraints_are_accepted_without_permissive_defaults`, plus a contract §2 rule that missing constraints fail closed. (3) `test_not_run_checks_are_never_reported_as_passed` finds the test report by type, not `artifacts[0]`. (4) A pinned, unedited copy of Team 4's `contract.py` (commit b59e71e) and `test_team4_compat.py`, which runs every sample through Team 4's own `validate_task` and `validate_result`. |
+| What I verified | Read all 210 lines of Team 4's `contract.py` before using it in tests: it imports only `copy` and `re`, and does no file, network or process access. Confirmed Team 4 accepts `constraints: {}` for the Tester and allows an empty `summary` (their timeout results use `""`), so both of our rules only constrain what we send. 83 contract and config tests pass; Ruff passes; the schema check passes. The other 7 suites still fail to collect, as before, because their modules are not built yet. |
+| What I changed and why | Kept a copy of Team 4's file instead of downloading it at test time, so CI needs no network and a change on their side shows up as a deliberate refresh. Excluded it from Ruff, because it is their code and we must not edit it. The fail-closed defaults (no write scope, no new dependencies, no repairs) are the safest reading of a missing constraint. |
+| Outcome | Accepted. Not pushed yet. |

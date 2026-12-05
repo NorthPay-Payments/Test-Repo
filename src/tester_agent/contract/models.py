@@ -141,7 +141,7 @@ class Outputs(_Strict):
 
     tests_run: Count
     defects: list[Defect]
-    summary: StrictStr
+    summary: NonBlank  # stricter than Team 4: shown at the merge gate, so never empty
 
 
 class Artifact(_Strict):

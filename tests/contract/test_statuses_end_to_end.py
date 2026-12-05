@@ -72,7 +72,7 @@ def test_not_run_checks_are_never_reported_as_passed(correct_env):
     # Mutation testing is switched in trusted config, not in the envelope.
     correct_env.cfg.checks.mutation_testing = False
     res = _run(correct_env)
-    report = json.loads((correct_env.cfg.artifacts.root.parent / res.artifacts[0].uri).read_text())
+    report = _artifact(correct_env, res, "test_report")  # by type, never by position
     mutation = next(c for c in report["checks"] if c["name"] == "mutation")
     assert mutation["status"] == "not_run"
 

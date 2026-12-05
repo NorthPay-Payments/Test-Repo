@@ -143,6 +143,7 @@
           "type": "array"
         },
         "summary": {
+          "pattern": "\\S",
           "title": "Summary",
           "type": "string"
         },
