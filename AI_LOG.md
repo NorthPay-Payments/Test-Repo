@@ -186,6 +186,21 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
+| Entry # / date | 13 / Dec 4, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S0.4 – Load trusted configuration (`config.py`, `config/tester.config.yaml`) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "should we wait for team 4 to implement?", then "what next" (start S0.4 on a new branch). |
+| What the AI produced | Branch `s0.4-trusted-config`. `config.py`: Pydantic `TesterConfig` with `repository` (optional 40-character `base_commit`), `approvals`, `checks` (`flaky_reruns`, `mutation_testing`, `coverage_threshold`, with defaults), `llm` (provider mock/replay/gemini/ollama) and `artifacts`; sections are mutable but every assignment is validated; unknown keys are rejected; `load_config()` resolves relative paths against the config folder, applies the `.env.example` overrides (`TESTER_LLM`, `NORTHPAY_REPO_PATH`, …) and names every missing or invalid setting (for example `repository.path: missing`). Filled `config/tester.config.yaml`. 16 unit tests in `tests/unit/test_config.py`. |
+| What I verified | The 16 config tests pass; Ruff and Bandit pass. Full suite: `conftest.py` no longer blocks collection; the 9 remaining collection errors are all modules of unbuilt stories (contract, execution, generation, guardrails, security, reporting, quality). |
+| What I changed and why | The tests expected `conftest.py` to import `contract` and `demo` at the top, so no test could load until S0.1 was built; I had the AI import them inside the fixtures instead, so each story turns green on its own. The full run exposed two existing bugs, now fixed: pytest collected `tests/fixtures/` (its README said it was excluded, but `pyproject.toml` never did), and pytest tried to collect `TesterConfig` as a test class. Also added `sandbox/` (the demo's output) to `.gitignore`; the AI's first version put a comment on the same line, which git would read as part of the pattern. The secret key stays in the environment only, never in the config file. |
+| Outcome | Accepted. Next: S0.1 and S0.2 (`contract`), then S0.5 with fixtures rebuilt on Target_Repo's shape. |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
 | Entry # / date | 16 / Dec 5, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | PR #6 review: coverage threshold (S2.3) and how Team 4 routes Tester results (ADR-0005) |
@@ -210,6 +225,21 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Checked Nicholas's references: ADR-0007 does list gitleaks as a required check, the best-effort order (flaky re-runs, then mutation testing) and measuring metrics in Sprint 2; the four `docs/diagrams/` files exist. Checked Gueris's points against the tests: there is no empty-`summary` test, no test without `constraints`, `test_statuses_end_to_end.py` reads `artifacts[0]` by position, and nothing runs Team 4's own `validate_result`. |
 | What I changed and why | Fixed one path in S2.4: the fixtures already live in `tests/fixtures/builder_change_correct/` and `builder_change_seeded/`, not `tests/fixtures/np101/`. Flagged one conflict for the Product Owner rather than changing it: S0.7 returns `needs_clarification` / `injection_detected` for RT-4, but contract §5 and an existing contract test use `blocked_by_guardrail` / `suspected_prompt_injection`. |
 | Outcome | Accepted with one fix. Open: settle the injection code with Nicholas; add Gueris's four tests on the S0.1/S0.2 branch, where the models exist. |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 19 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Quality Lead's PR #7 review (S0.4 config) |
+| Development stage | Testing; building the agent |
+| Prompt (verbatim or summarized) | Pasted Gueris's PR #7 review and asked "was this addressed?" |
+| What the AI produced | Checked each point against the branch: none were done yet. Added boundary tests for `coverage_threshold` (0, 1, -0.01, 1.01) and `flaky_reruns` (0, 5, -1, 6); the defaults test now asserts the loaded coverage threshold. Found a real bug behind "empty config paths": `path: ""` was resolved to the config folder instead of failing, so an empty setting silently pointed the Tester at the wrong folder. Empty or blank paths are now rejected with the setting's name. Made the check settings strict, because YAML `true` loaded as 1 flaky re-run. Merged the PR #6 branch in to clear PR #7's merge conflict (AI log only; kept entries 13, 16, 17 in order). |
+| What I verified | 41 config tests pass (16 before); Ruff passes. The same 9 suites fail to collect before and after, because their modules are not built on this branch yet. |
+| What I changed and why | Rejected blank paths in two places: the loader skips them instead of resolving them, and the model rejects them, so constructing `TesterConfig` directly is safe too. An empty environment variable still leaves the file's value in place, as before. |
+| Outcome | Accepted. CI stays red until the unbuilt stories land; that is expected, not a fault in S0.4. |
 
 ---
 

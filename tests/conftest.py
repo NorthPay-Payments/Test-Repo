@@ -15,8 +15,9 @@ from tester_agent.config import (
     RepositoryConfig,
     TesterConfig,
 )
-from tester_agent.contract import parse_task
-from tester_agent.demo import build_demo_sandbox
+
+# contract and demo are imported inside the fixtures that use them, so a test file
+# that needs neither still loads while those stories are unbuilt (S0.4).
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLES = ROOT / "contracts" / "samples"
@@ -32,6 +33,8 @@ class DemoEnv:
 
     def envelope(self, **patch):
         """Task envelope with nested overrides, e.g. envelope(inputs={"repo_ref": {...}})."""
+        from tester_agent.contract import parse_task
+
         data = json.loads(json.dumps(self.task))
         _merge(data, patch)
         return parse_task(data)
@@ -60,6 +63,8 @@ def git(repo: Path, *args: str) -> str:
 
 
 def _make_env(tmp_path: Path, variant: str, responses: Path | None = None) -> DemoEnv:
+    from tester_agent.demo import build_demo_sandbox
+
     task = build_demo_sandbox(tmp_path, variant)
     cfg = TesterConfig(
         repository=RepositoryConfig(path=tmp_path / "northpay-sandbox-api"),
