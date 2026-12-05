@@ -263,3 +263,19 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Ran the five unit tests locally and confirmed all five passed in 0.05 seconds. Ruff passed and Bandit reported zero security findings. The network isolation test passed with socket access blocked. |
 | What I changed and why | Used the proposed implementation without code changes. Ran pytest with --noconftest because the existing ApprovalsConfig import error prevented test collection. No changes were made to the configuration or shared test fixtures. |
 | Outcome | Accepted for local implementation. All targeted tests and quality checks passed. Full integration testing and PR review are pending. |
+
+---
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 20 / Dec 5, 2026 |
+| Tool, model, mode | ChatGPT (GPT-6.2), chat assistant |
+| Slice | S0.5 – Walking skeleton (T0.5.4) |
+| Development stage | Implementation and unit testing |
+| Prompt (verbatim or summarized) | Requested step-by-step guidance implementing structured JSONL logging based on the updated product backlog. |
+| What the AI produced | A StepLogger class that records run_id, task_id, step name and outcome in JSONL format. Two unit tests verifying required fields, valid JSON formatting and preservation of previous log entries. |
+| What I verified | Both logging tests passed. Ran all seven new unit tests together and all passed. Ruff passed and Bandit reported zero security findings. |
+| What I changed and why | Used the proposed implementation without changes. Created a separate logging module to keep the pipeline code organized. Used --noconftest due to the existing configuration import error. Renumbered this entry to 20 after integrating the contract and fixtures branches. |
+| Outcome | Accepted for local implementation. Pipeline integration, full-suite testing and PR review are pending. |
