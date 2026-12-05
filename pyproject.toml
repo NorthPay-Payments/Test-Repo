@@ -23,13 +23,6 @@ dev = [
     "bandit>=1.7",
     "detect-secrets>=1.5",
 ]
-# Needed to run the NorthPay Sandbox API's own test suite (FastAPI + TestClient),
-# which is the target repository the Tester verifies.
-sandbox = [
-    "fastapi>=0.110",
-    "httpx>=0.27",
-    "uvicorn>=0.29",
-]
 
 [project.scripts]
 tester-agent = "tester_agent.cli:main"

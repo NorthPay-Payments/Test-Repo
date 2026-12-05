@@ -3,7 +3,7 @@
 PY ?= python
 
 install:
-	$(PY) -m pip install -e ".[dev,sandbox]"
+	$(PY) -m pip install -e ".[dev]"
 
 lint:
 	ruff check src tests
