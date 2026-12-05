@@ -165,3 +165,18 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | The result schema is still valid; all 6 sample outputs pass; `generated_tests` is accepted and unknown artifact types are still rejected. Checked the cited Team 4 lines (workspace deleted in a `finally` block, `BUDGET`, per-call `max_seconds`) against Govern-Repo commit `b59e71e`. |
 | What I changed and why | The ADR stays **Proposed** until Team 4 answers, because they own the orchestrator. The AI's fallback (no artifacts) conflicts with an existing contract test that requires report artifacts on success; rather than weakening that test, I had the AI add an `artifacts_required` flag to `validate_result` (default keeps the rule), a new fallback test, an empty-artifacts check in the Team 4 entry-point test, and matching criteria in backlog stories S0.2 and S0.6. The AI first filed this under S0.1; `validate_result` belongs to S0.2, so it corrected that. Token figures are labelled as estimates, not measurements. |
 | Outcome | Accepted, pending Team 4's answer. |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 12 / Dec 4, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Cross-team context, PR #6, and Team 4's agreement to ADR-0007 |
+| Development stage | Project planning (process); design and architecture (contract) |
+| Prompt (verbatim or summarized) | "read everything team 4 has done in their github website", "there are other teams and repos that handle stuff", "gh?", "install", then help wording the message to Team 4, "do we have to use gemini", and "team 4 agreed". |
+| What the AI produced | Read Govern-Repo's full history (21 commits, no issues or PRs) and every branch of the other repos. Installed GitHub CLI with winget; after I logged in, found the private **Target_Repo**: the real NorthPay Sandbox API (stdlib `app.py`, unittest tests), which answers contract open question 5 and shows our test fixtures (`src/northpay/`, FastAPI extra) do not match the real target. Found that Team 4's contract was "1.0" on Dec 1 and "0.1" from Dec 2, which explains Team 1's mismatch. Opened PR #6 (replaces #5). Drafted the message to Team 4 and explained the budget and model trade-offs. After Team 4 agreed, marked ADR-0007 Accepted and updated the contract's open questions and ADR-0003's budget line. |
+| What I verified | `gh auth status` shows my account; PR #6 lists Nicholas (nicktaorminaa) and Gueris (garriazaNYIT) as reviewers; its CI fails only on pytest (expected), with Ruff, Bandit and gitleaks passing. Checked that Govern-Repo has no new commits, so Team 4's agreement is not yet implemented. |
+| What I changed and why | I set the rule that we only edit our own repo (Test-Repo); the AI only read and cloned the others. The AI first listed Team 4 gaps that other teams already cover (sandbox, red-team checks, evaluation); I pointed that out and it narrowed the list to the two that block integration. I addressed the message to Team 4's Tech Lead after Kiefer said he works on governance. I kept Gemini (ADR-0003) and the 60,000 token / 300 s request; the AI's estimate that 20,000 / 120 s would fit the small app is noted but not measured. ADR-0007 records the agreement as not yet implemented, so the fallbacks stay in force. |
+| Outcome | Accepted. Follow-ups: rebuild fixtures on Target_Repo's shape (S0.5); check Govern-Repo for the agreed changes; ask the instructor about seeded-defect branches and approved packages. |

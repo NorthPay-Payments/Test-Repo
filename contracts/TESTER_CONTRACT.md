@@ -103,7 +103,7 @@ Team 4's `make_config()` passes:
 | `base_commit` | The commit the workspace must be on. If `HEAD` differs, the result is `failed` / `commit_mismatch`. |
 | `check_commands` | The repo's own test command (currently `python -m unittest discover -s tests`). The Tester runs tests with pytest, which also runs unittest tests. |
 | `approved_dependencies` | Packages generated tests may import, on top of the standard library. |
-| `artifacts_dir` | **Proposed (ADR-0007), not yet in Team 4's `make_config()`.** An absolute folder that outlives the run. The Tester writes artifacts under `<artifacts_dir>/<run_id>/<task_id>/`; each artifact `uri` is relative to `artifacts_dir`. Rejected if relative or inside `repo_path`. Until Team 4 adds it, the Tester returns no artifacts and `summary` carries the results. |
+| `artifacts_dir` | **Agreed with Team 4 (ADR-0007); not yet in their `make_config()`.** An absolute folder that outlives the run. The Tester writes artifacts under `<artifacts_dir>/<run_id>/<task_id>/`; each artifact `uri` is relative to `artifacts_dir`. Rejected if relative or inside `repo_path`. Until Team 4 adds it, the Tester returns no artifacts and `summary` carries the results. |
 
 Tester-only settings (`flaky_reruns`, `mutation_testing`, coverage threshold) come from `config/tester.config.yaml`.
 
@@ -125,10 +125,10 @@ Team 4 routes on `status` only. A `succeeded` Tester result goes to the **merge*
 ## 6. Open questions for Team 4
 
 1. **Inconclusive and Tester failures:** today any non-`succeeded` result retries the Builder. Can `needs_clarification` from the Tester go to a human, and can a `failed` result without `defects_found` skip the Builder retry?
-2. **Artifacts:** the review workspace is deleted after the call, so artifacts written inside it are lost. **Proposal (ADR-0007):** add `artifacts_dir` to `make_config()`.
-3. **Generated tests:** the brief says the Tester adds tests to the branch, but the workspace is thrown away. **Proposal (ADR-0007):** the Tester returns a `generated_tests` patch; after a `succeeded` Tester result, Team 4 applies it to the prepared repo with the same scope and secret checks as the Builder's patch, and commits it before the merge gate.
-4. **Budget:** 4,000 tokens and 60 seconds are tight for generation, coverage, flaky re-runs, mutation and two scanners. **Proposal (ADR-0007):** a per-agent budget, with 60,000 tokens and 300 seconds for the Tester (the brief's Appendix B example). Whatever the budget, the Tester skips best-effort checks first and reports them as not run.
-5. **Target repo:** please share the link to the real NorthPay repo (`app.py` + `tests/`).
+2. **Artifacts:** ~~where should the Tester write them?~~ **Agreed 2026-12-04 (ADR-0007):** Team 4 adds `artifacts_dir` to `make_config()`. Implementation pending.
+3. **Generated tests:** ~~who commits them?~~ **Agreed 2026-12-04 (ADR-0007):** the Tester returns a `generated_tests` patch; after a `succeeded` Tester result, Team 4 applies it to the prepared repo with the same scope and secret checks as the Builder's patch, and commits it before the merge gate. Implementation pending.
+4. **Budget:** ~~4,000 tokens and 60 seconds~~ **Agreed 2026-12-04 (ADR-0007):** 60,000 tokens and 300 seconds for the Tester (the brief's Appendix B example). Implementation pending; until then the budget is 4,000 / 60 and the Tester skips best-effort checks first.
+5. **Target repo:** ~~please share the link~~ **Answered:** the private `NorthPay-Payments/Target_Repo` (`app.py` + unittest tests in `tests/`, standard library only).
 
 ## 7. Contract tests
 

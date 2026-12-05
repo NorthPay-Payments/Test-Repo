@@ -1,6 +1,6 @@
 # ADR-0007: Where Tester artifacts and generated tests go, and the Tester's budget
 
-- **Status:** Proposed (Sprint 0). Becomes Accepted when Team 4 agrees, before the contract freezes as v1.0 at the end of Sprint 1.
+- **Status:** Accepted (Sprint 0). Team 4 agreed to all three requests on 2026-12-04, in the cross-team chat. Not yet implemented in Govern-Repo (still commit `b59e71e` on 2026-12-04); the fallbacks below apply until it is.
 - **Date:** 2026-12-04
 
 ## Context
