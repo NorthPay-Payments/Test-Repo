@@ -150,3 +150,18 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Asked the AI to prove it had not changed the other teams' repos: their local clones show 0 changed files and 0 unpushed commits. Before deleting `docs/backlog-draft`, the AI confirmed that `contract/align-team4` contains all of its commits (0 missing), so nothing is lost. |
 | What I changed and why | I chose one combined PR instead of the AI's recommendation, so Nicholas reviews the latest backlog rather than a version that is changed straight afterwards. Deleting `docs/backlog-draft` closes PR #5; the combined PR from `contract/align-team4` replaces it, with Nicholas (backlog) and Gueris (contract and tests) as reviewers. |
 | Outcome | Modified (combined PR instead of the suggested order). |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 11 / Dec 4, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | E0 Contract – ADR-0007 (artifacts, generated tests, budget) and note to Team 4 |
+| Development stage | Design and architecture (ADR, contract) |
+| Prompt (verbatim or summarized) | Shared the capstone brief and asked the AI to re-read the other teams' repos as Tech Lead of the Test team; then chose "ADR-0007 plus a short note to Team 4 about artifacts and budget". Follow-ups: "fix" (the clash between the no-artifacts fallback and an existing contract test), and asked what the changed Team 4 entry-point test does. |
+| What the AI produced | Compared the brief's Tester charter (§4) with Team 4's `orchestrator.py` and `sandbox.py`. Found that the Tester's workspace is deleted right after the call, so its reports and generated tests are lost, and that Team 4's budget (4,000 tokens, 60 s) is far below the brief's Appendix B example (60,000 tokens, 300 s). Wrote ADR-0007 (Proposed): an `artifacts_dir` in Team 4's trusted config, a `generated_tests` patch artifact that Team 4 applies and commits, a per-agent budget, and required vs best-effort checks with a fallback for each request. Updated `TESTER_CONTRACT.md` (config key, artifact type, `summary` rule, open questions 2–4) and added `generated_tests` to the result schema. Drafted a short note to Team 4. |
+| What I verified | The result schema is still valid; all 6 sample outputs pass; `generated_tests` is accepted and unknown artifact types are still rejected. Checked the cited Team 4 lines (workspace deleted in a `finally` block, `BUDGET`, per-call `max_seconds`) against Govern-Repo commit `b59e71e`. |
+| What I changed and why | The ADR stays **Proposed** until Team 4 answers, because they own the orchestrator. The AI's fallback (no artifacts) conflicts with an existing contract test that requires report artifacts on success; rather than weakening that test, I had the AI add an `artifacts_required` flag to `validate_result` (default keeps the rule), a new fallback test, an empty-artifacts check in the Team 4 entry-point test, and matching criteria in backlog stories S0.2 and S0.6. The AI first filed this under S0.1; `validate_result` belongs to S0.2, so it corrected that. Token figures are labelled as estimates, not measurements. |
+| Outcome | Accepted, pending Team 4's answer. |
