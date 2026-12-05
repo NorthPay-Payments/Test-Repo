@@ -135,3 +135,18 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | All samples and golden envelopes checked against the new schemas: the valid one passes, all 18 invalid ones are rejected, all 6 outputs pass, and an extra `verdict` field or extra defect field is rejected. The demo builds an envelope that passes the schema. Ruff and Bandit pass. Every test named in the backlog exists. The AI tried to run Team 4's own validator on our samples, but that was blocked because it runs code downloaded from another repo; still to do by hand. pytest cannot run yet because `src/tester_agent/` is still empty. |
 | What I changed and why | Decided to adopt Team 4's shape (ADR-0006) instead of asking them to change, because they own the schemas and integration is graded jointly. Reversed our earlier `verdict` decision (ADR-0005), because Team 4 routes on `status` only and a `succeeded` + `verdict: fail` result would have gone to the merge gate. Kept the verdict as an internal concept. Listed 5 open questions for Team 4 in the contract. |
 | Outcome | Accepted, pending Team 4 review of `TESTER_CONTRACT.md`. |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 10 / Dec 4, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Branching and pull-request workflow |
+| Development stage | Project planning (process) |
+| Prompt (verbatim or summarized) | "should i add to main branch", "you didn't edit anything from other repos right?", then questions about why the backlog had its own branch and whether to delete it. |
+| What the AI produced | Advice to merge through pull requests, not by pushing to `main` (Definition of Done §7.5), and not to require status checks on `main` while pytest is expected to fail. It explained that `contract/align-team4` was built on top of `docs/backlog-draft` and holds the newer backlog, and gave three options: merge in order, one combined PR, or move the backlog edits. It recommended merging in order. |
+| What I verified | Asked the AI to prove it had not changed the other teams' repos: their local clones show 0 changed files and 0 unpushed commits. Before deleting `docs/backlog-draft`, the AI confirmed that `contract/align-team4` contains all of its commits (0 missing), so nothing is lost. |
+| What I changed and why | I chose one combined PR instead of the AI's recommendation, so Nicholas reviews the latest backlog rather than a version that is changed straight afterwards. Deleting `docs/backlog-draft` closes PR #5; the combined PR from `contract/align-team4` replaces it, with Nicholas (backlog) and Gueris (contract and tests) as reviewers. |
+| Outcome | Modified (combined PR instead of the suggested order). |
