@@ -1,6 +1,10 @@
 # Tester Agent Interface Contract
 
-**Version: 0.1 (draft for agreement with Team 4).** Aligned with Team 4's `contract.py` and `orchestrator.py` in [Govern-Repo](https://github.com/NorthPay-Payments/Govern-Repo), read on 2026-12-04. Team 4 owns the shared schemas; this document says how the Tester fits them. Freezes as v1.0 at the end of Sprint 1. After that, changes need an RFC, an ADR and every affected team's agreement.
+**Version: 1.0, frozen.** Agreed with Team 4 (Kiefer Villarreiz) on 2026-12-05, at the end of Sprint 1. Aligned with Team 4's `contract.py` and `orchestrator.py` in [Govern-Repo](https://github.com/NorthPay-Payments/Govern-Repo) (commit `0f4ac3c`). Team 4 owns the shared schemas; this document says how the Tester fits them.
+
+**Changing a frozen contract.** Any change to this document needs an RFC, an ADR and the agreement of every affected team, and raises the version (for example to 1.1). The freeze is two-sided: Team 4 also changes the Tester-related parts of its `contract.py` (the task checks, the Tester's outputs and result rules, the statuses, and the `make_config()` keys in section 4) only through the same process. The rest of `contract.py` is Team 4's to change. Our pinned copy of it (`tests/contract/team4_contract.py`) makes any such change show up as a failing test.
+
+**Version numbers.** "1.0" is the version of this document. The `contract_version` field inside every envelope stays `"0.1"`, because it is Team 4's `CONTRACT_VERSION` constant; only Team 4 changes it, through an RFC. The schema file names follow that envelope version.
 
 Machine-readable versions: [`schemas/tester_task.v0.1.schema.json`](schemas/tester_task.v0.1.schema.json) and [`schemas/tester_result.v0.1.schema.json`](schemas/tester_result.v0.1.schema.json). Examples: [`samples/`](samples/).
 

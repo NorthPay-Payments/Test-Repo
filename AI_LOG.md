@@ -427,3 +427,18 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Story points match the backlog (5+5+3+2+3+3+2 = 23). PR numbers and states come from GitHub. Checked S0.3's criteria: it still needs Team 4's v1.0 confirmation, so the review does not count it as done. Ruff passes with the new target version. |
 | What I changed and why | Recorded velocity as "15 merged, 23 pending" instead of 23, because #10, #11 and the freeze are not done. Left capacity and the retro answers blank for the team, rather than inventing them. |
 | Outcome | Draft for the team. Entry number assumes PRs #10, #11 and #13 merge first. |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 34 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S0.3 Freeze the Tester contract at v1.0 with Team 4 |
+| Development stage | Design and architecture (contract) |
+| Prompt (verbatim or summarized) | Asked what "freeze" means, whether other teams must agree, and whether Team 4 must freeze its own contract first; then "kieser agreed". |
+| What the AI produced | Explained that S0.3 needs Team 4's explicit sign-off on the whole document, that only Team 4 must agree (Team 2 only receives our defects in its own shape), and that the freeze should be two-sided: Team 4 changes the Tester-related parts of its `contract.py` only through an RFC and ADR. Drafted the message. After Kiefer agreed, marked `TESTER_CONTRACT.md` as v1.0, frozen, with the change process and the two-sided rule, and noted that the envelope's `contract_version` stays `"0.1"` (Team 4's constant). Marked S0.3 done in the backlog, the Sprint 1 review and the velocity row (18 points done, 23 pending #10 and #11). |
+| What I verified | The freeze text names exactly the parts of Team 4's `contract.py` our pinned-copy tests cover. No envelope field, schema or sample changed, so all contract tests are unaffected. |
+| What I changed and why | Kept the schema file names at v0.1, because they follow the envelope's `contract_version`, not the document version; stated that in the contract so readers are not confused by two version numbers. |
+| Outcome | Accepted. S0.3 done. |

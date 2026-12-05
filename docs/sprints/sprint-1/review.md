@@ -8,13 +8,13 @@ Prepared 2026-12-05 by the Scrum Master (Ryan Fagan).
 | --- | --- | --- | --- |
 | S0.1 Validate task envelopes | 5 | #9 | Done |
 | S0.2 Return contract-valid result envelopes | 5 | #9 | Done |
-| S0.3 Agree and freeze contract v1.0 | 3 | #6 | All questions answered and samples published; waiting for Team 4 to confirm the v1.0 freeze |
+| S0.3 Agree and freeze contract v1.0 | 3 | #6, #14 | Done: frozen as v1.0, agreed with Team 4 (Kiefer) on 2026-12-05 |
 | S0.4 Load trusted configuration | 2 | #7 | Done |
 | S0.5 Walking skeleton | 3 | #8 | Done |
 | S0.6 Team 4 entry point | 3 | #11 | In review |
 | S6.1 Draft design diagrams | 2 | #10 | In review |
 
-**Velocity:** 23 points committed. 15 points merged so far; 23 once #10 and #11 merge and Team 4 confirms the freeze.
+**Velocity:** 23 points committed. 18 points done (including S0.3); 23 once #10 and #11 merge.
 
 ## What we showed
 
@@ -30,6 +30,5 @@ Prepared 2026-12-05 by the Scrum Master (Ryan Fagan).
 
 ## Not done, carried forward
 
-- Team 4's confirmation of the v1.0 freeze (S0.3).
 - Telling Team 4 how to install and import the adapter (T0.6.2), once #11 merges.
 - The project plan beyond the technical risks (#13, owned by the Product Owner).
