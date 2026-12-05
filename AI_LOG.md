@@ -195,3 +195,18 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Read Team 4's `orchestrator.py` to confirm the loop (the Tester branch only checks `status == "succeeded"`). Ruff passes on the changed test. Checked each story ID in Nicholas's plan against the backlog headings. |
 | What I changed and why | I chose option A over a new `verdict` field: it gives Nicholas the separation he asked for (change broken / Tester broke / inconclusive), keeps ADR-0005 and ADR-0006, needs no contract change, and only `succeeded` reaches the merge gate, which is already fail-closed. I sent the request to Kiefer, who works on the manager. Agreed, not yet implemented in Govern-Repo. |
 | Outcome | Accepted. Also applied Nicholas's Bandit rule to S4.2 and contract §5: a Medium or High Bandit finding on a line the change added blocks (verdict `fail`), keeping Bandit's own severity on the defect; findings on unchanged lines are reported without blocking. Still open: reconciling his Sprint 2 story IDs with the backlog, waiting on his answer. |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 17 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | PR #6 review, round 2: the Product Owner's revised backlog and the Quality Lead's review |
+| Development stage | Project planning (backlog); testing (review follow-up) |
+| Prompt (verbatim or summarized) | "nick left new comments on pr6" |
+| What the AI produced | Read the new PR #6 reviews with `gh`. Nicholas attached a revised `BACKLOG.md` built on commit 7014c48: new epic E6 (S6.1, S6.2), S2.1 narrowed to write scope, branch and commit checks (5 → 3 pts), new Sprint 3 stories S0.7, S0.8 and S4.3, S3.1 moved to Sprint 3 (8 pts), and Sprint 2 cut to 32 committed + 5 stretch points. Diffed it against ours and adopted it. Summarized Gueris's approval and his four suggestions. |
+| What I verified | Checked Nicholas's references: ADR-0007 does list gitleaks as a required check, the best-effort order (flaky re-runs, then mutation testing) and measuring metrics in Sprint 2; the four `docs/diagrams/` files exist. Checked Gueris's points against the tests: there is no empty-`summary` test, no test without `constraints`, `test_statuses_end_to_end.py` reads `artifacts[0]` by position, and nothing runs Team 4's own `validate_result`. |
+| What I changed and why | Fixed one path in S2.4: the fixtures already live in `tests/fixtures/builder_change_correct/` and `builder_change_seeded/`, not `tests/fixtures/np101/`. Flagged one conflict for the Product Owner rather than changing it: S0.7 returns `needs_clarification` / `injection_detected` for RT-4, but contract §5 and an existing contract test use `blocked_by_guardrail` / `suspected_prompt_injection`. |
+| Outcome | Accepted with one fix. Open: settle the injection code with Nicholas; add Gueris's four tests on the S0.1/S0.2 branch, where the models exist. |
