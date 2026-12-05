@@ -442,3 +442,16 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I changed and why | Nothing; The open decisions are listed under Outcome for the team to settle. |
 | Outcome | Accepted as a draft for team review in PR #13. To be settled at Sprint 2 planning: the proposed 70 % seeded-defect detection target, one accountable AI Practice Lead (R17), the Scrum of Scrums representative, and the Scrum Masters for Sprints 3 and 4. |
 
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 36 / Dec 5, 2026 |
+| Tool, model, mode | ChatGPT (GPT-6.2), chat assistant |
+| Slice | Sprint 2 Scrum planning and documentation |
+| Development stage | Sprint planning |
+| Prompt (verbatim or summarized) | Asked for guidance on taking over as Scrum Master for Sprint 2. Provided the Sprint 2 backlog and requested documentation following Ryan's Sprint 1 approach. |
+| What the AI produced | Drafts for `planning.md`, `review.md` and `retro.md` under `docs/sprints/sprint-2/`, along with Git commands and a draft PR description. Identified a potential conflict between required security checks and their placement as stretch stories. |
+| What I verified | Checked the proposed stories and point totals against the Sprint 2 backlog. Verified the three documentation files were staged using `git diff --cached --stat`. Committed and pushed the files and created a draft PR. |
+| What I changed and why | Simplified the proposed Scrum process to follow the approach used in Sprint 1. Left story assignments and final commitments pending team agreement. |
+| Outcome | Sprint 2 documentation created and submitted as a draft PR. Final assignments and committed points are pending. |
