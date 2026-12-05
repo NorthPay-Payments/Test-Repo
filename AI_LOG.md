@@ -231,6 +231,36 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
+| Entry # / date | 16 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | PR #6 review: coverage threshold (S2.3) and how Team 4 routes Tester results (ADR-0005) |
+| Development stage | Design and architecture (contract, ADR); project planning (review) |
+| Prompt (verbatim or summarized) | Passed on Nicholas's decision ("Use 80%, and make falling below it inconclusive, not fail"), "can you read his comments on PR6?", asked whether his fail-closed `verdict` proposal would fix the retry loop, then "message for team 4 recomendation A" and "he agreed to option A". |
+| What the AI produced | Read Nicholas's 5 review comments with `gh`. Made low changed-line coverage `inconclusive` instead of `fail` in story S2.3, contract §5 and the unit test (renamed `test_low_coverage_is_inconclusive`, plus `test_coverage_at_threshold_passes`). Found that Team 4's manager retries the Builder on every non-`succeeded` Tester result, so `inconclusive` would still loop. Compared two fixes: (A) Team 4 routes on fields we already send (`status` and `errors[0].code`), or (B) Nicholas's new fail-closed `verdict` field; both fix the loop. Drafted the message to Kiefer for A. After he agreed, updated contract §5 and §6 question 1 and ADR-0005. Also found that Nicholas's Sprint 2 plan uses story IDs that are not in this backlog (S6.2, S0.7, S4.3, and a different S0.6). |
+| What I verified | Read Team 4's `orchestrator.py` to confirm the loop (the Tester branch only checks `status == "succeeded"`). Ruff passes on the changed test. Checked each story ID in Nicholas's plan against the backlog headings. |
+| What I changed and why | I chose option A over a new `verdict` field: it gives Nicholas the separation he asked for (change broken / Tester broke / inconclusive), keeps ADR-0005 and ADR-0006, needs no contract change, and only `succeeded` reaches the merge gate, which is already fail-closed. I sent the request to Kiefer, who works on the manager. Agreed, not yet implemented in Govern-Repo. |
+| Outcome | Accepted. Also applied Nicholas's Bandit rule to S4.2 and contract §5: a Medium or High Bandit finding on a line the change added blocks (verdict `fail`), keeping Bandit's own severity on the defect; findings on unchanged lines are reported without blocking. Still open: reconciling his Sprint 2 story IDs with the backlog, waiting on his answer. |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 17 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | PR #6 review, round 2: the Product Owner's revised backlog and the Quality Lead's review |
+| Development stage | Project planning (backlog); testing (review follow-up) |
+| Prompt (verbatim or summarized) | "nick left new comments on pr6" |
+| What the AI produced | Read the new PR #6 reviews with `gh`. Nicholas attached a revised `BACKLOG.md` built on commit 7014c48: new epic E6 (S6.1, S6.2), S2.1 narrowed to write scope, branch and commit checks (5 → 3 pts), new Sprint 3 stories S0.7, S0.8 and S4.3, S3.1 moved to Sprint 3 (8 pts), and Sprint 2 cut to 32 committed + 5 stretch points. Diffed it against ours and adopted it. Summarized Gueris's approval and his four suggestions. |
+| What I verified | Checked Nicholas's references: ADR-0007 does list gitleaks as a required check, the best-effort order (flaky re-runs, then mutation testing) and measuring metrics in Sprint 2; the four `docs/diagrams/` files exist. Checked Gueris's points against the tests: there is no empty-`summary` test, no test without `constraints`, `test_statuses_end_to_end.py` reads `artifacts[0]` by position, and nothing runs Team 4's own `validate_result`. |
+| What I changed and why | Fixed one path in S2.4: the fixtures already live in `tests/fixtures/builder_change_correct/` and `builder_change_seeded/`, not `tests/fixtures/np101/`. Flagged one conflict for the Product Owner rather than changing it: S0.7 returns `needs_clarification` / `injection_detected` for RT-4, but contract §5 and an existing contract test use `blocked_by_guardrail` / `suspected_prompt_injection`. |
+| Outcome | Accepted with one fix. Open: settle the injection code with Nicholas; add Gueris's four tests on the S0.1/S0.2 branch, where the models exist. |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
 | Entry # / date | 18 / Dec 5, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | Quality Lead's PR #6 suggestions (S0.1, S0.2) |
@@ -240,15 +270,6 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Read all 210 lines of Team 4's `contract.py` before using it in tests: it imports only `copy` and `re`, and does no file, network or process access. Confirmed Team 4 accepts `constraints: {}` for the Tester and allows an empty `summary` (their timeout results use `""`), so both of our rules only constrain what we send. 83 contract and config tests pass; Ruff passes; the schema check passes. The other 7 suites still fail to collect, as before, because their modules are not built yet. |
 | What I changed and why | Kept a copy of Team 4's file instead of downloading it at test time, so CI needs no network and a change on their side shows up as a deliberate refresh. Excluded it from Ruff, because it is their code and we must not edit it. The fail-closed defaults (no write scope, no new dependencies, no repairs) are the safest reading of a missing constraint. |
 | Outcome | Accepted. Not pushed yet. |
-| Entry # / date | 15 / Dec 4, 2026 |
-| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
-| Slice | Test fixtures rebuilt on Target_Repo's shape (groundwork for S0.5 and the seeded-defect evaluation) |
-| Development stage | Testing and evaluation (fixtures) |
-| Prompt (verbatim or summarized) | "open the S0.4 PR now, and wait on S0.1/S0.2 until #6 is approved", then "fixture rebuild". |
-| What the AI produced | Branch `fixtures-target-shape` (from `s0.4-trusted-config`, to keep the PR chain short). Replaced the `src/northpay/` fixtures with Team 3's own code in Target_Repo's shape: a standard-library `app.py` payments API with 3 unittest tests; the Builder's NP-101 refunds change in a correct and a seeded version that differ in one line (`>=` instead of `>`, so refunding exactly the remaining balance is wrongly rejected), plus the Builder's own 2 tests. `demo.py` now sends Team 4's `allowed_paths` (`app.py`, `tests/`) and the agreed budget (20,000 tokens / 120 s), and skips cache folders. Removed the FastAPI `sandbox` extra (from Team 1's stand-in, not the real target) from `pyproject.toml`, CI and the Makefile. Updated two end-to-end test paths, the fixtures README and ADR-0002. |
-| What I verified | Both variants: the Builder's own tests pass under unittest and pytest; the seeded version returns 422 for a refund of exactly the remaining 70 while the correct one returns 201 with balance 0; the two `app.py` files differ in that one line only. The demo builds a git repo whose Builder commit only touches `app.py` and `tests/`, and Team 4's command (`python -m unittest discover -s tests`) runs its 5 tests. Our suite: 16 passed; Ruff and Bandit pass. |
-| What I changed and why | Wrote our own code in the target's shape rather than copying Target_Repo: it is private (CI could not fetch it), read-only for us, and the brief requires each team's code to be its own. The AI's first clean-up command used an unguarded `rm -rf` on shell variables and was blocked by a safety check; it was rewritten to stop if a variable is empty. |
-| Outcome | Accepted. Next: S0.5 walking skeleton once PR #6 is reviewed. This entry and entry 14 (on `s0.1-s0.2-contract`) both append to the log, so merging the two branches will need a one-step conflict fix (keep both). |
 
 ---
 
@@ -279,3 +300,74 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Both logging tests passed. Ran all seven new unit tests together and all passed. Ruff passed and Bandit reported zero security findings. |
 | What I changed and why | Used the proposed implementation without changes. Created a separate logging module to keep the pipeline code organized. Used --noconftest due to the existing configuration import error. Renumbered this entry to 20 after integrating the contract and fixtures branches. |
 | Outcome | Accepted for local implementation. Pipeline integration, full-suite testing and PR review are pending. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 21 / Dec 5, 2026 |
+| Tool, model, mode | Codex (GPT-6), coding assistant |
+| Slice | S0.5 walking skeleton: pipeline test warning |
+| Development stage | Investigation and targeted fix |
+| Prompt (verbatim or summarized) | Inspect the pipeline and test results, investigate the warning, and continue one TDD step at a time. |
+| What the AI produced | Marked TesterAgent as not being a pytest test class, following the existing TesterConfig convention. |
+| What I verified | The pipeline test passed before the change; pytest reported a collection warning because the imported TesterAgent class has a constructor. The targeted test was rerun after the change. |
+| What I changed and why | Added __test__ = False to TesterAgent so pytest does not mistake the application class for a test class. |
+| Outcome | Warning addressed; pipeline logging integration and the CLI run command remain. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 22 / Dec 5, 2026 |
+| Tool, model, mode | Codex (GPT-6), coding assistant |
+| Slice | S0.5 pipeline step logging integration |
+| Development stage | Test-driven implementation and verification |
+| Prompt (verbatim or summarized) | Integrate StepLogger into the pipeline, verify validation and unimplemented checks are logged, and run relevant tests, Ruff and Bandit. |
+| What the AI produced | A pipeline test and integration that writes validation: passed and checks: not_run to steps.jsonl under the configured artifact root, grouped by validated run and task IDs. |
+| What I verified | The new test first failed because the log did not exist; after implementation, 66 relevant tests passed with warnings treated as errors. Bandit reported no findings. Ruff flagged an import ordering issue, which was corrected and checked again. |
+| What I changed and why | Used StepLogger after envelope validation, preserving the existing failed result for unimplemented checks. |
+| Outcome | Pipeline logging is integrated; MockLLM integration and the CLI run command remain. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 23 / Dec 5, 2026 |
+| Tool, model, mode | Codex (GPT-6), coding assistant |
+| Slice | S0.5 MockLLM pipeline integration |
+| Development stage | Test-driven implementation and verification |
+| Prompt (verbatim or summarized) | Integrate MockLLM using trusted configuration; verify an actual call without network access or an API key, preserve unexecuted checks, and run tests, Ruff and Bandit. |
+| What the AI produced | Tests for the mock call and rejection of an unimplemented provider, plus a fixed mock provider probe in the pipeline. Other configured providers raise NotImplementedError rather than silently using the mock. |
+| What I verified | Both new tests failed before implementation. Afterward, 84 relevant tests passed with warnings treated as errors; the mock test removed GEMINI_API_KEY and blocked network connections and DNS. Ruff passed and Bandit reported no findings on the relevant files. |
+| What I changed and why | Selected mock from trusted configuration after envelope validation; discarded the probe response because test generation and checks are not implemented. |
+| Outcome | Mock integration is exercised without reporting checks as successful. Real providers and the CLI run command remain unimplemented. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 24 / Dec 5, 2026 |
+| Tool, model, mode | Codex (GPT-6), coding assistant |
+| Slice | T0.5.3 CLI run command |
+| Development stage | Test-driven implementation and verification |
+| Prompt (verbatim or summarized) | Implement tester-agent run using the trusted config and pipeline, verify the backlog sample offline in mock mode, and run relevant checks. |
+| What the AI produced | A run subcommand with --task and optional --config, JSON result output, and JSON errors using existing CLI exit-code conventions. Exit 0 means a result was returned; its status describes the run. |
+| What I verified | The new CLI tests first failed because run was unavailable. After implementation, 96 relevant tests passed with warnings treated as errors, including schema validation and a mock run with network blocked and no API key. Ruff and Bandit passed on the CLI changes. The installed tester-agent command ran valid_np101_verify.json in mock mode without an API key, returned exit 0 and a failed checks_not_implemented result with zero tests run. |
+| What I changed and why | Kept task validation before pipeline work, loaded trusted settings with the existing loader, and serialized the contract result without claiming the stub checks passed. |
+| Outcome | T0.5.3 implemented for the walking skeleton; real verification and non-mock providers remain unimplemented. |
+
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 25 / Dec 5, 2026 |
+| Tool, model, mode | Codex (GPT-6), coding assistant |
+| Slice | S0.5 final review and AI log cleanup |
+| Development stage | Review and verification |
+| Prompt (verbatim or summarized) | Review S0.5 against the backlog, ADRs, Definition of Done and Team 4 contract; run the full checks, then clean up the AI log and check history for entries 16 and 17. |
+| What the AI produced | Reviewed the branch diff, acceptance criteria, CLI exit behavior and actual stub result against the pinned Team 4 validator; restored entries 16 and 17 from Git history and removed the duplicate entry 15. |
+| What I verified | Full pytest stopped at seven collection errors for unimplemented adapter, generation, execution, guardrail, security and reporting work. The separately runnable S0.5, config and contract tests passed (96); repository-wide Ruff passed and Bandit found no issues, with an existing demo nosec warning. The actual failed stub result passed Team 4's pinned validator. The CLI sample produced a schema-valid result, and mock tests blocked network access without an API key. |
+| What I changed and why | Corrected entry 20 to identify structured logging as S0.5 support rather than a backlog task number; preserved historical entries 16 and 17 from commit c88c8b0. |
+| Outcome | Both S0.5 acceptance criteria were demonstrated. Full-suite collection and the T0.5.1 end-to-end contract test remain blocked by later unimplemented stories; the complete brief Definition of Done was not found locally. No functional code was changed for this review or cleanup. |
