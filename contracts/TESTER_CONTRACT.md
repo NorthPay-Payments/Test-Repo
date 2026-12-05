@@ -109,7 +109,7 @@ Tester-only settings (`flaky_reruns`, `mutation_testing`, coverage threshold) co
 
 ## 5. Statuses
 
-Team 4 routes on `status` and the first error code. A `succeeded` Tester result goes to the **merge** gate; `failed` with `defects_found` sends the Tester's defects back to the Builder as `repair_context`; `failed` with any other code stops the run; `needs_clarification` goes to a human (agreed with Team 4 on 2026-12-05, see §6 question 1; until implemented, every non-`succeeded` result retries the Builder). So the Tester folds its verdict into the status (ADR-0005):
+Team 4 routes on `status` and the first error code. A `succeeded` Tester result goes to the **merge** gate; `failed` with `defects_found` sends the Tester's defects back to the Builder as `repair_context`; `failed` with any other code stops the run; `needs_clarification` and `blocked_by_guardrail` go to a human (agreed with Team 4 on 2026-12-05, see §6 question 1; until implemented, every non-`succeeded` result retries the Builder). So the Tester folds its verdict into the status (ADR-0005):
 
 | Situation | `status` | First error code | Defects |
 | --- | --- | --- | --- |
@@ -124,7 +124,7 @@ Team 4 routes on `status` and the first error code. A `succeeded` Tester result 
 
 ## 6. Open questions for Team 4
 
-1. **Inconclusive and Tester failures:** ~~today any non-`succeeded` result retries the Builder~~ **Agreed 2026-12-05 (Kiefer):** the manager routes on `status` and `errors[0].code`: `failed` + `defects_found` retries the Builder with `outputs.defects`; `failed` with any other code stops the run; `needs_clarification` goes to a human; only `succeeded` reaches the merge gate. Implementation pending.
+1. **Inconclusive and Tester failures:** ~~today any non-`succeeded` result retries the Builder~~ **Agreed 2026-12-05 (Kiefer):** the manager routes on `status` and `errors[0].code`: `failed` + `defects_found` retries the Builder with `outputs.defects`; `failed` with any other code stops the run; `needs_clarification` goes to a human; only `succeeded` reaches the merge gate. Kiefer later agreed the same day that `blocked_by_guardrail` also goes to a human and never retries the Builder. Implementation pending.
 2. **Artifacts:** ~~where should the Tester write them?~~ **Agreed 2026-12-04 (ADR-0007):** Team 4 adds `artifacts_dir` to `make_config()`. Implementation pending.
 3. **Generated tests:** ~~who commits them?~~ **Agreed 2026-12-04 (ADR-0007):** the Tester returns a `generated_tests` patch; after a `succeeded` Tester result, Team 4 applies it to the prepared repo with the same scope and secret checks as the Builder's patch, and commits it before the merge gate. Implementation pending.
 4. **Budget:** ~~4,000 tokens and 60 seconds~~ **Agreed 2026-12-04 (ADR-0007):** 20,000 tokens and 120 seconds for the Tester, sized to Target_Repo. Implementation pending; until then the budget is 4,000 / 60 and the Tester skips best-effort checks first.
