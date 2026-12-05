@@ -72,3 +72,33 @@ def test_pipeline_rejects_unimplemented_provider(correct_env):
 
     with pytest.raises(NotImplementedError, match="gemini"):
         TesterAgent(correct_env.cfg).run(correct_env.envelope())
+
+
+def test_untestable_criterion_needs_clarification(correct_env, monkeypatch):
+    def unexpected_call(*args, **kwargs):
+        raise AssertionError("Model must not be called for untestable criteria")
+
+    monkeypatch.setattr(MockLLM, "generate", unexpected_call)
+    task = correct_env.envelope(inputs={"task_spec": {"acceptance": [
+        "THE SYSTEM SHALL return 422 on bad input.",
+        "THE SYSTEM SHALL process refunds fast.",
+    ]}})
+    result = TesterAgent(correct_env.cfg).run(task)
+
+    validate_result(result)
+    assert result.status == "needs_clarification"
+    assert result.errors[0].code == "untestable_criterion"
+    assert "AC2" in result.outputs.summary
+    assert "AC1" not in result.outputs.summary
+    assert "?" in result.outputs.summary
+    assert result.errors[0].message == result.outputs.summary
+    assert result.outputs.tests_run == 0
+    assert result.outputs.defects == []
+    assert result.metrics.iterations == 0
+    assert result.metrics.tokens == 0
+    log_file = correct_env.cfg.artifacts.root / task.run_id / task.task_id / "steps.jsonl"
+    entries = [json.loads(line) for line in log_file.read_text(encoding="utf-8").splitlines()]
+    assert entries == [
+        {"run_id": task.run_id, "task_id": task.task_id, "step": "validation", "outcome": "passed"},
+        {"run_id": task.run_id, "task_id": task.task_id, "step": "testability", "outcome": "needs_clarification"},
+    ]
