@@ -30,7 +30,7 @@
         "required": ["type", "uri"],
         "properties": {
           "type": {"enum": ["test_report", "defect_list", "coverage_report", "mutation_report",
-                            "static_analysis", "secret_scan", "summary"]},
+                            "static_analysis", "secret_scan", "summary", "generated_tests"]},
           "uri": {"type": "string", "pattern": "\\S"}
         }
       }

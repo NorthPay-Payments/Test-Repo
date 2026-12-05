@@ -88,7 +88,8 @@ Unknown fields anywhere are rejected. The Tester is **stricter** than Team 4's `
 
 - **`outputs` has exactly `tests_run`, `defects` and `summary`.** Team 4 rejects any other key.
 - **Each defect is `id`, `severity` (`critical`/`high`/`medium`/`low`), `description`, and optionally `file` and `line`.** This is the Builder's `repair_context` shape, because Team 4 passes our defects straight to the Builder. The description starts with the category and criterion, for example `[functional][AC2]`, then the evidence.
-- **Artifacts** hold the full detail: `test_report`, `defect_list`, `coverage_report`, `mutation_report`, `static_analysis`, `secret_scan`, `summary`. A `succeeded` result must include `test_report` and `defect_list`.
+- **Artifacts** hold the full detail: `test_report`, `defect_list`, `coverage_report`, `mutation_report`, `static_analysis`, `secret_scan`, `summary`, and `generated_tests` (a unified diff of the Tester's tests, only under `tests/` and `allowed_paths`, for Team 4 to apply and commit; ADR-0007). A `succeeded` result must include `test_report` and `defect_list` once `artifacts_dir` exists (section 4).
+- **`summary`** always states tests run, pass/fail counts, flaky count, changed-line coverage, scan results, and any check that was **not run** (ADR-0007), because Team 4 shows it at the merge gate.
 - **`metrics`** has exactly `iterations` (generation attempts), `tokens` (as reported by the model provider, `0` for the mock) and `seconds`. Never invented.
 - **`errors`** is a list of `{code, message}`. Empty when `succeeded`, non-empty otherwise.
 
@@ -102,6 +103,7 @@ Team 4's `make_config()` passes:
 | `base_commit` | The commit the workspace must be on. If `HEAD` differs, the result is `failed` / `commit_mismatch`. |
 | `check_commands` | The repo's own test command (currently `python -m unittest discover -s tests`). The Tester runs tests with pytest, which also runs unittest tests. |
 | `approved_dependencies` | Packages generated tests may import, on top of the standard library. |
+| `artifacts_dir` | **Proposed (ADR-0007), not yet in Team 4's `make_config()`.** An absolute folder that outlives the run. The Tester writes artifacts under `<artifacts_dir>/<run_id>/<task_id>/`; each artifact `uri` is relative to `artifacts_dir`. Rejected if relative or inside `repo_path`. Until Team 4 adds it, the Tester returns no artifacts and `summary` carries the results. |
 
 Tester-only settings (`flaky_reruns`, `mutation_testing`, coverage threshold) come from `config/tester.config.yaml`.
 
@@ -123,9 +125,9 @@ Team 4 routes on `status` only. A `succeeded` Tester result goes to the **merge*
 ## 6. Open questions for Team 4
 
 1. **Inconclusive and Tester failures:** today any non-`succeeded` result retries the Builder. Can `needs_clarification` from the Tester go to a human, and can a `failed` result without `defects_found` skip the Builder retry?
-2. **Artifacts:** the review workspace is deleted after the call, so artifacts written inside it are lost. Where should the Tester write them?
-3. **Generated tests:** the brief says the Tester adds tests to the branch, but the workspace is thrown away. Should the Tester return its tests as an artifact for the Builder to commit?
-4. **Budget:** `max_seconds: 60` is tight for generation + coverage + mutation. Can the Tester get more, for example 300?
+2. **Artifacts:** the review workspace is deleted after the call, so artifacts written inside it are lost. **Proposal (ADR-0007):** add `artifacts_dir` to `make_config()`.
+3. **Generated tests:** the brief says the Tester adds tests to the branch, but the workspace is thrown away. **Proposal (ADR-0007):** the Tester returns a `generated_tests` patch; after a `succeeded` Tester result, Team 4 applies it to the prepared repo with the same scope and secret checks as the Builder's patch, and commits it before the merge gate.
+4. **Budget:** 4,000 tokens and 60 seconds are tight for generation, coverage, flaky re-runs, mutation and two scanners. **Proposal (ADR-0007):** a per-agent budget, with 60,000 tokens and 300 seconds for the Tester (the brief's Appendix B example). Whatever the budget, the Tester skips best-effort checks first and reports them as not run.
 5. **Target repo:** please share the link to the real NorthPay repo (`app.py` + `tests/`).
 
 ## 7. Contract tests

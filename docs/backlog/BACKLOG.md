@@ -57,6 +57,7 @@ Sprints 3–4 stories (E3 benchmark, E5, integration with Team 4) are listed at 
 **Acceptance criteria**
 - THE SYSTEM SHALL return exactly one of `succeeded`, `failed`, `needs_clarification`, `blocked_by_guardrail`.
 - WHEN status is `succeeded`, THE SYSTEM SHALL return an empty `errors` list, a test report and a defect list.
+- WHERE no artifacts folder is configured (ADR-0007 fallback), THE SYSTEM SHALL accept a `succeeded` result without artifacts, and `validate_result(result, artifacts_required=False)` SHALL pass it.
 - IF status is not `succeeded`, THEN THE SYSTEM SHALL include at least one error.
 - THE SYSTEM SHALL return `outputs` with exactly `tests_run`, `defects` and `summary`.
 - THE SYSTEM SHALL return each defect as `id`, `severity`, `description` and optional `file`, `line` (the Builder's `repair_context` shape).
@@ -66,7 +67,7 @@ Sprints 3–4 stories (E3 benchmark, E5, integration with Team 4) are listed at 
 
 | Task | Description | Tests |
 | --- | --- | --- |
-| T0.2.1 | Result-envelope model with the status/errors rules above | `test_succeeded_requires_empty_errors`, `test_non_success_requires_errors`, `test_success_requires_report_and_defect_list`, `test_outputs_are_exactly_team4_shape`, `test_defects_use_builder_repair_shape`, `test_succeeded_cannot_carry_blocking_defects`, `test_failed_with_defects_says_defects_found`, `test_negative_counts_are_rejected` |
+| T0.2.1 | Result-envelope model with the status/errors rules above | `test_succeeded_requires_empty_errors`, `test_non_success_requires_errors`, `test_success_requires_report_and_defect_list`, `test_success_without_artifacts_dir_needs_no_artifacts`, `test_outputs_are_exactly_team4_shape`, `test_defects_use_builder_repair_shape`, `test_succeeded_cannot_carry_blocking_defects`, `test_failed_with_defects_says_defects_found`, `test_negative_counts_are_rejected` |
 | T0.2.2 | `scripts/export_schemas.py` generates the JSON Schemas from the models; CI checks they are in sync | `test_committed_schemas_match_models`, `test_input_sample_matches_json_schema`, `test_output_samples_are_valid` |
 | T0.2.3 | One sample output per status in `contracts/samples/output/` | `test_samples_cover_all_four_statuses` |
 
@@ -123,6 +124,7 @@ Sprints 3–4 stories (E3 benchmark, E5, integration with Team 4) are listed at 
 - WHEN Team 4 calls `tester_agent.adapter.run(task, repo_path, config)`, THE SYSTEM SHALL return a plain dict that passes Team 4's `validate_result`.
 - THE SYSTEM SHALL take the plan approval and `base_commit` from Team 4's `config`.
 - IF `config.approval` is missing or not approved, THEN THE SYSTEM SHALL return `blocked_by_guardrail` with code `approval_missing`.
+- IF `config` has no `artifacts_dir`, THEN THE SYSTEM SHALL return an empty `artifacts` list and put its results in `summary` (ADR-0007).
 
 | Task | Description | Tests |
 | --- | --- | --- |

@@ -71,6 +71,15 @@ def test_success_requires_report_and_defect_list(load_sample):
         validate_result(data)
 
 
+def test_success_without_artifacts_dir_needs_no_artifacts(load_sample):
+    """ADR-0007 fallback: with no artifacts_dir in Team 4's config, results travel in summary only."""
+    data = copy.deepcopy(load_sample("output/succeeded.json"))
+    data["artifacts"] = []
+    validate_result(data, artifacts_required=False)
+    with pytest.raises(ValueError, match="test_report"):
+        validate_result(data)  # the default still demands the report
+
+
 def test_outputs_are_exactly_team4_shape(load_sample):
     """Team 4's validate_result accepts exactly tests_run, defects and summary for the Tester."""
     data = copy.deepcopy(load_sample("output/succeeded.json"))

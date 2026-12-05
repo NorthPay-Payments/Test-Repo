@@ -176,7 +176,8 @@ def test_team4_entry_point_returns_contract_dict(seeded_env):
     """Team 4 calls tester.run(task, repo_path, config) and checks the dict with validate_result."""
     result = team4_run(seeded_env.task, str(seeded_env.repo), _team4_config(seeded_env))
     assert isinstance(result, dict)
-    validate_result(result)
+    validate_result(result, artifacts_required=False)  # Team 4 gives no artifacts_dir yet
+    assert result["artifacts"] == []  # ADR-0007 fallback: nothing written to a deleted workspace
     assert set(result["outputs"]) == {"tests_run", "defects", "summary"}
     assert set(result["metrics"]) == {"iterations", "tokens", "seconds"}
     assert result["status"] == "failed" and result["errors"][0]["code"] == "defects_found"
