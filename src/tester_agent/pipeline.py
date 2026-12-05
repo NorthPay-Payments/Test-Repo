@@ -27,8 +27,6 @@ class TesterAgent:
             task = task.model_dump(exclude_none=True)
 
         task = parse_task(task)
-        if self.config.llm.provider != "mock":
-            raise NotImplementedError(f"LLM provider not implemented: {self.config.llm.provider}")
 
         log_file = self.config.artifacts.root / task.run_id / task.task_id / "steps.jsonl"
         logger = StepLogger(log_file, task.run_id, task.task_id)
@@ -46,6 +44,10 @@ class TesterAgent:
                 "approval_missing", problem,
             )
         logger.log_step("approval", "passed")
+
+        # Guardrails come first: a missing approval blocks even with an unbuilt provider.
+        if self.config.llm.provider != "mock":
+            raise NotImplementedError(f"LLM provider not implemented: {self.config.llm.provider}")
 
         # Exercise the provider without claiming to generate or execute tests.
         MockLLM().generate("Walking skeleton provider probe")

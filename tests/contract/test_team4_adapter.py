@@ -85,6 +85,24 @@ def test_without_artifacts_dir_no_artifacts_are_returned(seeded_env):
     """ADR-0007 fallback: no artifacts_dir means an empty artifacts list."""
     result = _call(seeded_env, _team4_config(seeded_env))
     assert result["artifacts"] == []
+    assert result["status"] == "needs_clarification"
+    assert "not implemented" in result["outputs"]["summary"]  # the summary states the outcome
+
+
+def test_base_commit_comes_from_team4_config(seeded_env, monkeypatch):
+    """Team 4's trusted base_commit and repo_path reach the Tester's settings."""
+    seen = {}
+    real_agent = adapter.TesterAgent
+
+    def spy(cfg, approvals=None):
+        seen["cfg"] = cfg
+        return real_agent(cfg, approvals=approvals)
+
+    monkeypatch.setattr(adapter, "TesterAgent", spy)
+    config = _team4_config(seeded_env)
+    _call(seeded_env, config)
+    assert seen["cfg"].repository.base_commit == config["base_commit"]
+    assert str(seen["cfg"].repository.path) == str(seeded_env.repo)
 
 
 @pytest.mark.parametrize("where", ["relative", "inside_repo", "blank"])
