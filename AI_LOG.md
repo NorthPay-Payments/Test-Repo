@@ -180,3 +180,18 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | `gh auth status` shows my account; PR #6 lists Nicholas (nicktaorminaa) and Gueris (garriazaNYIT) as reviewers; its CI fails only on pytest (expected), with Ruff, Bandit and gitleaks passing. Checked that Govern-Repo has no new commits, so Team 4's agreement is not yet implemented. |
 | What I changed and why | I set the rule that we only edit our own repo (Test-Repo); the AI only read and cloned the others. The AI first listed Team 4 gaps that other teams already cover (sandbox, red-team checks, evaluation); I pointed that out and it narrowed the list to the two that block integration. I addressed the message to Team 4's Tech Lead after Kiefer said he works on governance. I kept Gemini (ADR-0003). The AI first suggested asking for the brief's example budget (60,000 tokens / 300 s); since Target_Repo is a small app, I asked Team 4 for **20,000 / 120 s** instead, and they agreed. The AI first recorded the agreement as 60,000 / 300 by assumption; I corrected it. ADR-0007 records the agreement as not yet implemented, so the fallbacks stay in force. |
 | Outcome | Accepted. Follow-ups: rebuild fixtures on Target_Repo's shape (S0.5); check Govern-Repo for the agreed changes; ask the instructor about seeded-defect branches and approved packages. |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 13 / Dec 4, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S0.4 – Load trusted configuration (`config.py`, `config/tester.config.yaml`) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "should we wait for team 4 to implement?", then "what next" (start S0.4 on a new branch). |
+| What the AI produced | Branch `s0.4-trusted-config`. `config.py`: Pydantic `TesterConfig` with `repository` (optional 40-character `base_commit`), `approvals`, `checks` (`flaky_reruns`, `mutation_testing`, `coverage_threshold`, with defaults), `llm` (provider mock/replay/gemini/ollama) and `artifacts`; sections are mutable but every assignment is validated; unknown keys are rejected; `load_config()` resolves relative paths against the config folder, applies the `.env.example` overrides (`TESTER_LLM`, `NORTHPAY_REPO_PATH`, …) and names every missing or invalid setting (for example `repository.path: missing`). Filled `config/tester.config.yaml`. 16 unit tests in `tests/unit/test_config.py`. |
+| What I verified | The 16 config tests pass; Ruff and Bandit pass. Full suite: `conftest.py` no longer blocks collection; the 9 remaining collection errors are all modules of unbuilt stories (contract, execution, generation, guardrails, security, reporting, quality). |
+| What I changed and why | The tests expected `conftest.py` to import `contract` and `demo` at the top, so no test could load until S0.1 was built; I had the AI import them inside the fixtures instead, so each story turns green on its own. The full run exposed two existing bugs, now fixed: pytest collected `tests/fixtures/` (its README said it was excluded, but `pyproject.toml` never did), and pytest tried to collect `TesterConfig` as a test class. Also added `sandbox/` (the demo's output) to `.gitignore`; the AI's first version put a comment on the same line, which git would read as part of the pattern. The secret key stays in the environment only, never in the config file. |
+| Outcome | Accepted. Next: S0.1 and S0.2 (`contract`), then S0.5 with fixtures rebuilt on Target_Repo's shape. |

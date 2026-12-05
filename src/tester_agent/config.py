@@ -1,0 +1,143 @@
+"""Trusted configuration for the Tester (story S0.4, ADR-0006).
+
+Everything here comes from the team's own config file or the environment, never from
+the task envelope, so ticket text cannot change what the Tester runs or where it writes.
+
+    cfg = load_config("config/tester.config.yaml")
+
+Relative paths in the file are resolved against the folder that holds the file.
+Secrets (``GEMINI_API_KEY``) are read from the environment only and never stored here.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+from pathlib import Path
+from typing import Any, ClassVar, Literal
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+
+DEFAULT_CONFIG = Path(__file__).resolve().parents[2] / "config" / "tester.config.yaml"
+_COMMIT = re.compile(r"[0-9a-f]{40}")
+
+# Environment variables that override the file (names match .env.example and ADR-0003).
+_ENV_OVERRIDES = {
+    "TESTER_LLM": ("llm", "provider"),
+    "TESTER_GEMINI_MODEL": ("llm", "gemini_model"),
+    "TESTER_OLLAMA_MODEL": ("llm", "ollama_model"),
+    "OLLAMA_HOST": ("llm", "ollama_host"),
+    "NORTHPAY_REPO_PATH": ("repository", "path"),
+}
+
+
+class ConfigError(Exception):
+    """The trusted configuration is missing, unreadable or invalid. Raised at startup."""
+
+
+class _Section(BaseModel):
+    # Mutable so tests can change one setting; every assignment is still validated.
+    # Unknown keys are rejected so a typo cannot silently fall back to a default.
+    model_config = ConfigDict(extra="forbid", validate_assignment=True)
+
+
+class RepositoryConfig(_Section):
+    path: Path
+    # Team 4 passes base_commit in its config (ADR-0006); standalone runs may leave it unset.
+    base_commit: str | None = None
+
+    @field_validator("base_commit")
+    @classmethod
+    def _full_commit_id(cls, value: str | None) -> str | None:
+        if value is not None and not _COMMIT.fullmatch(value):
+            raise ValueError("must be a full 40-character lowercase commit id")
+        return value
+
+
+class ApprovalsConfig(_Section):
+    file: Path
+
+
+class ChecksConfig(_Section):
+    """Tester-only check settings (contract section 4). Never taken from the envelope."""
+
+    flaky_reruns: int = Field(default=2, ge=0, le=5)
+    mutation_testing: bool = True
+    coverage_threshold: float = Field(default=0.8, ge=0.0, le=1.0)
+
+
+class LLMConfig(_Section):
+    provider: Literal["mock", "replay", "gemini", "ollama"]
+    responses_dir: Path
+    prompt_template: Path
+    gemini_model: str = "gemini-3.1-flash-lite"
+    ollama_model: str = "qwen2.5:7b"
+    ollama_host: str = "http://localhost:11434"
+
+
+class ArtifactsConfig(_Section):
+    root: Path
+
+
+class TesterConfig(_Section):
+    __test__: ClassVar[bool] = False  # not a pytest test class, despite the name
+
+    repository: RepositoryConfig
+    approvals: ApprovalsConfig
+    llm: LLMConfig
+    artifacts: ArtifactsConfig
+    checks: ChecksConfig = Field(default_factory=ChecksConfig)
+
+
+_PATH_FIELDS = (
+    ("repository", "path"),
+    ("approvals", "file"),
+    ("llm", "responses_dir"),
+    ("llm", "prompt_template"),
+    ("artifacts", "root"),
+)
+
+
+def load_config(path: str | Path = DEFAULT_CONFIG, env: dict[str, str] | None = None) -> TesterConfig:
+    """Read the YAML file, apply environment overrides, and validate everything up front."""
+    path = Path(path)
+    env = os.environ if env is None else env
+    try:
+        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise ConfigError(f"config file not found: {path}") from None
+    except (OSError, yaml.YAMLError) as e:
+        raise ConfigError(f"cannot read config file {path}: {e}") from None
+    if not isinstance(raw, dict):
+        raise ConfigError(f"config file {path} must contain a mapping of sections")
+
+    for var, (section, key) in _ENV_OVERRIDES.items():
+        if env.get(var):
+            if not isinstance(raw.get(section), dict):
+                raw[section] = {}
+            raw[section][key] = env[var]
+
+    _resolve_paths(raw, path.resolve().parent)
+    try:
+        return TesterConfig.model_validate(raw)
+    except ValidationError as e:
+        raise ConfigError(f"invalid config {path}: {_describe(e)}") from None
+
+
+def _resolve_paths(raw: dict[str, Any], base: Path) -> None:
+    for section, key in _PATH_FIELDS:
+        block = raw.get(section)
+        if isinstance(block, dict) and isinstance(block.get(key), str):
+            p = Path(block[key])
+            block[key] = p if p.is_absolute() else (base / p).resolve()
+
+
+def _describe(error: ValidationError) -> str:
+    """Name every bad setting as section.key, e.g. 'repository.path: missing'."""
+    parts = []
+    for item in error.errors():
+        name = ".".join(str(x) for x in item["loc"])
+        reason = "missing" if item["type"] == "missing" else item["msg"]
+        parts.append(f"{name}: {reason}")
+    return "; ".join(parts)

@@ -99,7 +99,7 @@ Sprints 3–4 stories (E3 benchmark, E5, integration with Team 4) are listed at 
 
 | Task | Description | Tests |
 | --- | --- | --- |
-| T0.4.1 | `TesterConfig` and section models in `config.py` (`RepositoryConfig` with optional `base_commit`, `ApprovalsConfig`, `ChecksConfig`, `LLMConfig`, `ArtifactsConfig`); sections are mutable so tests can change them | `tests/conftest.py` imports cleanly; all suites collect |
+| T0.4.1 | `TesterConfig` and section models in `config.py` (`RepositoryConfig` with optional `base_commit`, `ApprovalsConfig`, `ChecksConfig`, `LLMConfig`, `ArtifactsConfig`); sections are mutable so tests can change them; `load_config()` names every missing or invalid setting | `tests/unit/test_config.py`; `tests/conftest.py` imports cleanly, and loads `contract` and `demo` only inside fixtures so each suite collects once its own story is built |
 | T0.4.2 | Fill `config/tester.config.yaml` with demo-sandbox defaults | Loaded by `conftest.py` fixtures |
 
 ### S0.5 Walking skeleton (3 pts) · E0

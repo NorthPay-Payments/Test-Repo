@@ -40,6 +40,8 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+# tests/fixtures holds synthetic repos the Tester works on, not this project's tests.
+norecursedirs = [".*", "*.egg", "build", "dist", "venv", ".venv", "fixtures"]
 
 [tool.ruff]
 line-length = 100
