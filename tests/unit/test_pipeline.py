@@ -25,7 +25,8 @@ def test_stub_checks_never_succeed(correct_env, monkeypatch):
     assert result.agent == "tester"
     assert result.outputs.tests_run == 0
     assert result.outputs.defects == []
-    assert result.status != "succeeded"
+    assert result.status == "needs_clarification"
+    assert result.errors[0].code == "inconclusive"
 
 
 def test_pipeline_logs_validation_and_unimplemented_checks(correct_env):
@@ -61,9 +62,9 @@ def test_pipeline_calls_mock_without_network_or_api_key(correct_env, monkeypatch
     result = TesterAgent(correct_env.cfg).run(correct_env.envelope())
 
     assert len(calls) == 1
-    assert result.status == "failed"
+    assert result.status == "needs_clarification"
     assert result.outputs.tests_run == 0
-    assert result.errors[0].code == "checks_not_implemented"
+    assert result.errors[0].code == "inconclusive"
 
 
 def test_pipeline_rejects_unimplemented_provider(correct_env):

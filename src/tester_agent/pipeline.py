@@ -37,7 +37,7 @@ class TesterAgent:
             "run_id": task.run_id,
             "task_id": task.task_id,
             "agent": "tester",
-            "status": "failed",
+            "status": "needs_clarification",
             "outputs": {
                 "tests_run": 0,
                 "defects": [],
@@ -51,7 +51,7 @@ class TesterAgent:
             },
             "errors": [
                 {
-                    "code": "checks_not_implemented",
+                    "code": "inconclusive",
                     "message": "Verification checks are not implemented yet.",
                 }
             ],

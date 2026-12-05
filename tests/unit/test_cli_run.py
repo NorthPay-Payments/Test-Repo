@@ -37,7 +37,8 @@ def test_cli_run_returns_valid_result(tmp_path, monkeypatch, capsys):
     jsonschema.validate(result, schema)
     task = json.loads(SAMPLE.read_text())
     assert (result["run_id"], result["task_id"]) == (task["run_id"], task["task_id"])
-    assert result["status"] == "failed"
+    assert result["status"] == "needs_clarification"
+    assert result["errors"][0]["code"] == "inconclusive"
     assert result["outputs"]["tests_run"] == 0
     assert not captured.err
     assert (tmp_path / "artifacts" / task["run_id"] / task["task_id"] / "steps.jsonl").exists()
