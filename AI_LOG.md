@@ -249,3 +249,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Both variants: the Builder's own tests pass under unittest and pytest; the seeded version returns 422 for a refund of exactly the remaining 70 while the correct one returns 201 with balance 0; the two `app.py` files differ in that one line only. The demo builds a git repo whose Builder commit only touches `app.py` and `tests/`, and Team 4's command (`python -m unittest discover -s tests`) runs its 5 tests. Our suite: 16 passed; Ruff and Bandit pass. |
 | What I changed and why | Wrote our own code in the target's shape rather than copying Target_Repo: it is private (CI could not fetch it), read-only for us, and the brief requires each team's code to be its own. The AI's first clean-up command used an unguarded `rm -rf` on shell variables and was blocked by a safety check; it was rewritten to stop if a variable is empty. |
 | Outcome | Accepted. Next: S0.5 walking skeleton once PR #6 is reviewed. This entry and entry 14 (on `s0.1-s0.2-contract`) both append to the log, so merging the two branches will need a one-step conflict fix (keep both). |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 19 / Dec 5, 2026 |
+| Tool, model, mode | ChatGPT (GPT-6.2), chat assistant |
+| Slice | S0.5 – Walking skeleton (T0.5.2) |
+| Development stage | Implementation and unit testing |
+| Prompt (verbatim or summarized) | Reviewed the updated product backlog and ADR-0003 with ChatGPT to determine how to implement the LLM interface and mock provider. Requested step-by-step guidance using test-driven development. |
+| What the AI produced | An abstract LLMClient interface, a deterministic MockLLM implementation, and five unit tests covering interface compatibility, expected responses, consistent responses, operation without an API key, and network isolation. |
+| What I verified | Ran the five unit tests locally and confirmed all five passed in 0.05 seconds. Ruff passed and Bandit reported zero security findings. The network isolation test passed with socket access blocked. |
+| What I changed and why | Used the proposed implementation without code changes. Ran pytest with --noconftest because the existing ApprovalsConfig import error prevented test collection. No changes were made to the configuration or shared test fixtures. |
+| Outcome | Accepted for local implementation. All targeted tests and quality checks passed. Full integration testing and PR review are pending. |
