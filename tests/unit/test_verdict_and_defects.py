@@ -32,8 +32,16 @@ def test_low_test_quality_defect_does_not_fail():
     assert decide_verdict(GREEN, [_defect("low", "test_quality")], 100.0, 80, 0, [])[0] == "pass"
 
 
-def test_low_coverage_fails():
-    assert decide_verdict(GREEN, [], 50.0, 80, 0, [])[0] == "fail"
+def test_low_coverage_is_inconclusive():
+    """PO decision: below 80 % the Tester's own tests missed code, which the Builder cannot fix,
+    so the result is inconclusive (needs_clarification), not fail (which retries the Builder)."""
+    verdict, reasons = decide_verdict(GREEN, [], 50.0, 80, 0, [])
+    assert verdict == "inconclusive"
+    assert any("coverage" in r for r in reasons)
+
+
+def test_coverage_at_threshold_passes():
+    assert decide_verdict(GREEN, [], 80.0, 80, 0, [])[0] == "pass"
 
 
 def test_required_check_not_run_is_inconclusive_not_pass():

@@ -371,3 +371,31 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Full pytest stopped at seven collection errors for unimplemented adapter, generation, execution, guardrail, security and reporting work. The separately runnable S0.5, config and contract tests passed (96); repository-wide Ruff passed and Bandit found no issues, with an existing demo nosec warning. The actual failed stub result passed Team 4's pinned validator. The CLI sample produced a schema-valid result, and mock tests blocked network access without an API key. |
 | What I changed and why | Corrected entry 20 to identify structured logging as S0.5 support rather than a backlog task number; preserved historical entries 16 and 17 from commit c88c8b0. |
 | Outcome | Both S0.5 acceptance criteria were demonstrated. Full-suite collection and the T0.5.1 end-to-end contract test remain blocked by later unimplemented stories; the complete brief Definition of Done was not found locally. No functional code was changed for this review or cleanup. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 19 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Quality Lead's PR #7 review (S0.4 config) |
+| Development stage | Testing; building the agent |
+| Prompt (verbatim or summarized) | Pasted Gueris's PR #7 review and asked "was this addressed?" |
+| What the AI produced | Checked each point against the branch: none were done yet. Added boundary tests for `coverage_threshold` (0, 1, -0.01, 1.01) and `flaky_reruns` (0, 5, -1, 6); the defaults test now asserts the loaded coverage threshold. Found a real bug behind "empty config paths": `path: ""` was resolved to the config folder instead of failing, so an empty setting silently pointed the Tester at the wrong folder. Empty or blank paths are now rejected with the setting's name. Made the check settings strict, because YAML `true` loaded as 1 flaky re-run. Merged the PR #6 branch in to clear PR #7's merge conflict (AI log only; kept entries 13, 16, 17 in order). |
+| What I verified | 41 config tests pass (16 before); Ruff passes. The same 9 suites fail to collect before and after, because their modules are not built on this branch yet. |
+| What I changed and why | Rejected blank paths in two places: the loader skips them instead of resolving them, and the model rejects them, so constructing `TesterConfig` directly is safe too. An empty environment variable still leaves the file's value in place, as before. |
+| Outcome | Accepted. CI stays red until the unbuilt stories land; that is expected, not a fault in S0.4. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 21 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Routing of `blocked_by_guardrail` with Team 4 (contract §5–6, ADR-0005) |
+| Development stage | Design and architecture (contract) |
+| Prompt (verbatim or summarized) | While drafting the reply to Nicholas about S0.7, "i thought we already covered all cases 1 where its routed to humna?", then "keifer agreed". |
+| What the AI produced | Found that the routing agreed earlier with Kiefer covered `succeeded`, `failed` and `needs_clarification` but never `blocked_by_guardrail`, so a prompt-injection block would still have retried the Builder. Drafted a one-line question to Kiefer. After he agreed, updated contract §5 and §6 question 1 and ADR-0005: `blocked_by_guardrail` goes to a human and never retries the Builder. |
+| What I verified | Checked ADR-0005 and the earlier AI log: `blocked_by_guardrail` routing had not been asked before. I had first told the user it "stops the run"; that was an assumption, corrected before the message went out. |
+| What I changed and why | Asked Team 4 rather than switching S0.7 to `needs_clarification`: the contract Team 4 already has keeps `suspected_prompt_injection`, and both statuses now reach a human. |
+| Outcome | Accepted; not yet implemented in Govern-Repo. Still open: Nicholas's answer on matching S0.7 to the contract. |
