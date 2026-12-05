@@ -225,3 +225,18 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Checked Nicholas's references: ADR-0007 does list gitleaks as a required check, the best-effort order (flaky re-runs, then mutation testing) and measuring metrics in Sprint 2; the four `docs/diagrams/` files exist. Checked Gueris's points against the tests: there is no empty-`summary` test, no test without `constraints`, `test_statuses_end_to_end.py` reads `artifacts[0]` by position, and nothing runs Team 4's own `validate_result`. |
 | What I changed and why | Fixed one path in S2.4: the fixtures already live in `tests/fixtures/builder_change_correct/` and `builder_change_seeded/`, not `tests/fixtures/np101/`. Flagged one conflict for the Product Owner rather than changing it: S0.7 returns `needs_clarification` / `injection_detected` for RT-4, but contract §5 and an existing contract test use `blocked_by_guardrail` / `suspected_prompt_injection`. |
 | Outcome | Accepted with one fix. Open: settle the injection code with Nicholas; add Gueris's four tests on the S0.1/S0.2 branch, where the models exist. |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 19 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Quality Lead's PR #7 review (S0.4 config) |
+| Development stage | Testing; building the agent |
+| Prompt (verbatim or summarized) | Pasted Gueris's PR #7 review and asked "was this addressed?" |
+| What the AI produced | Checked each point against the branch: none were done yet. Added boundary tests for `coverage_threshold` (0, 1, -0.01, 1.01) and `flaky_reruns` (0, 5, -1, 6); the defaults test now asserts the loaded coverage threshold. Found a real bug behind "empty config paths": `path: ""` was resolved to the config folder instead of failing, so an empty setting silently pointed the Tester at the wrong folder. Empty or blank paths are now rejected with the setting's name. Made the check settings strict, because YAML `true` loaded as 1 flaky re-run. Merged the PR #6 branch in to clear PR #7's merge conflict (AI log only; kept entries 13, 16, 17 in order). |
+| What I verified | 41 config tests pass (16 before); Ruff passes. The same 9 suites fail to collect before and after, because their modules are not built on this branch yet. |
+| What I changed and why | Rejected blank paths in two places: the loader skips them instead of resolving them, and the model rejects them, so constructing `TesterConfig` directly is safe too. An empty environment variable still leaves the file's value in place, as before. |
+| Outcome | Accepted. CI stays red until the unbuilt stories land; that is expected, not a fault in S0.4. |

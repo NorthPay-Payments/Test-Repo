@@ -44,7 +44,13 @@ def test_checks_come_from_config_with_defaults(tmp_path):
     data["checks"] = {"flaky_reruns": 3, "mutation_testing": False, "coverage_threshold": 0.9}
     cfg = load_config(_write(tmp_path, data), env={})
     assert (cfg.checks.flaky_reruns, cfg.checks.mutation_testing) == (3, False)
-    assert load_config(_write(tmp_path, _minimal()), env={}).checks.flaky_reruns == 2
+    assert cfg.checks.coverage_threshold == 0.9
+    defaults = load_config(_write(tmp_path, _minimal()), env={}).checks
+    assert (defaults.flaky_reruns, defaults.mutation_testing, defaults.coverage_threshold) == (
+        2,
+        True,
+        0.8,
+    )
 
 
 @pytest.mark.parametrize(
@@ -114,3 +120,42 @@ def test_missing_file_and_bad_yaml_fail_clearly(tmp_path):
     bad.write_text("- just a list", encoding="utf-8")
     with pytest.raises(ConfigError, match="mapping"):
         load_config(bad, env={})
+
+
+@pytest.mark.parametrize(("key", "value"), [
+    ("coverage_threshold", 0.0), ("coverage_threshold", 1.0), ("coverage_threshold", 1),
+    ("flaky_reruns", 0), ("flaky_reruns", 5),
+])
+def test_check_limits_are_accepted_at_the_boundary(tmp_path, key, value):
+    data = _minimal()
+    data["checks"] = {key: value}
+    assert getattr(load_config(_write(tmp_path, data), env={}).checks, key) == value
+
+
+@pytest.mark.parametrize(("key", "value"), [
+    ("coverage_threshold", -0.01), ("coverage_threshold", 1.01), ("coverage_threshold", "0.8"),
+    ("coverage_threshold", True), ("flaky_reruns", -1), ("flaky_reruns", 6),
+    ("flaky_reruns", 2.5), ("flaky_reruns", True), ("mutation_testing", "yes"),
+])
+def test_check_values_outside_limits_are_rejected(tmp_path, key, value):
+    data = _minimal()
+    data["checks"] = {key: value}
+    with pytest.raises(ConfigError, match=rf"checks\.{key}"):
+        load_config(_write(tmp_path, data), env={})
+
+
+@pytest.mark.parametrize(("section", "key"), [
+    ("repository", "path"), ("approvals", "file"), ("llm", "responses_dir"),
+    ("llm", "prompt_template"), ("artifacts", "root"),
+])
+@pytest.mark.parametrize("blank", ["", "   "])
+def test_empty_path_is_rejected_not_resolved_to_the_config_folder(tmp_path, section, key, blank):
+    data = _minimal()
+    data[section][key] = blank
+    with pytest.raises(ConfigError, match=rf"{section}\.{key}: .*must not be empty"):
+        load_config(_write(tmp_path, data), env={})
+
+
+def test_empty_environment_override_keeps_the_file_value(tmp_path):
+    cfg = load_config(_write(tmp_path, _minimal()), env={"NORTHPAY_REPO_PATH": ""})
+    assert cfg.repository.path == (tmp_path / "repo").resolve()
