@@ -210,3 +210,18 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Checked Nicholas's references: ADR-0007 does list gitleaks as a required check, the best-effort order (flaky re-runs, then mutation testing) and measuring metrics in Sprint 2; the four `docs/diagrams/` files exist. Checked Gueris's points against the tests: there is no empty-`summary` test, no test without `constraints`, `test_statuses_end_to_end.py` reads `artifacts[0]` by position, and nothing runs Team 4's own `validate_result`. |
 | What I changed and why | Fixed one path in S2.4: the fixtures already live in `tests/fixtures/builder_change_correct/` and `builder_change_seeded/`, not `tests/fixtures/np101/`. Flagged one conflict for the Product Owner rather than changing it: S0.7 returns `needs_clarification` / `injection_detected` for RT-4, but contract §5 and an existing contract test use `blocked_by_guardrail` / `suspected_prompt_injection`. |
 | Outcome | Accepted with one fix. Open: settle the injection code with Nicholas; add Gueris's four tests on the S0.1/S0.2 branch, where the models exist. |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 21 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Routing of `blocked_by_guardrail` with Team 4 (contract §5–6, ADR-0005) |
+| Development stage | Design and architecture (contract) |
+| Prompt (verbatim or summarized) | While drafting the reply to Nicholas about S0.7, "i thought we already covered all cases 1 where its routed to humna?", then "keifer agreed". |
+| What the AI produced | Found that the routing agreed earlier with Kiefer covered `succeeded`, `failed` and `needs_clarification` but never `blocked_by_guardrail`, so a prompt-injection block would still have retried the Builder. Drafted a one-line question to Kiefer. After he agreed, updated contract §5 and §6 question 1 and ADR-0005: `blocked_by_guardrail` goes to a human and never retries the Builder. |
+| What I verified | Checked ADR-0005 and the earlier AI log: `blocked_by_guardrail` routing had not been asked before. I had first told the user it "stops the run"; that was an assumption, corrected before the message went out. |
+| What I changed and why | Asked Team 4 rather than switching S0.7 to `needs_clarification`: the contract Team 4 already has keeps `suspected_prompt_injection`, and both statuses now reach a human. |
+| Outcome | Accepted; not yet implemented in Govern-Repo. Still open: Nicholas's answer on matching S0.7 to the contract. |
