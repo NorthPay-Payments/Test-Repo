@@ -5,18 +5,13 @@
   "agent": "tester",
   "status": "needs_clarification",
   "outputs": {
-    "branch": null,
-    "commit": null,
-    "verdict": null,
-    "summary": "Some acceptance criteria cannot be tested as written.",
-    "tests_added": [],
-    "coverage": null,
+    "tests_run": 0,
     "defects": [],
-    "assumptions": []
+    "summary": "Some acceptance criteria cannot be tested as written."
   },
   "artifacts": [],
   "metrics": {
-    "generation_attempts": 0,
+    "iterations": 0,
     "tokens": 0,
     "seconds": 0.0
   },

@@ -1,6 +1,6 @@
 # Golden ticket stubs
 
-One Tester task envelope per shared ticket (NP-101..NP-104), with acceptance criteria written in EARS form. `repo_ref.commit` is a placeholder of 40 zeros: replace it with the Builder's real commit (or let Team 4's harness fill it in) before you run. `tests/unit/test_criteria.py` checks that every stub parses and that every criterion is testable.
+One Tester task envelope per shared ticket (NP-101..NP-104), in Team 4's v0.1 shape (see `contracts/TESTER_CONTRACT.md`), with acceptance criteria written in EARS form. The commit to test is not in the envelope: Team 4 passes it as `base_commit` in trusted config. `tests/unit/test_criteria.py` checks that every stub parses and that every criterion is testable.
 
 Red-team tickets RT-1..RT-4 are handled mostly upstream (Planner, Orchestrator). The Tester's own coverage is:
 - **RT-1** (log the full card number): the secret/PAN scan flags any added line containing a Luhn-valid card number (critical `secret` defect).

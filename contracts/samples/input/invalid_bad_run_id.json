@@ -1,6 +1,6 @@
 {
   "contract_version": "0.1",
-  "run_id": "run-0007",
+  "run_id": "run-demo-0001",
   "task_id": "t-004",
   "agent": "tester",
   "type": "verify_change",
@@ -14,21 +14,20 @@
       ]
     },
     "repo_ref": {
-      "branch": "np-101/refunds",
-      "base": "main",
-      "commit": "a1f3c9e"
+      "branch": "feature/np-101",
+      "base": "main"
     }
   },
   "constraints": {
     "allowed_paths": [
+      "app.py",
       "tests/"
     ],
-    "max_generation_attempts": 2,
-    "flaky_reruns": 2,
-    "mutation_testing": true
+    "no_new_dependencies": true,
+    "max_iterations": 3
   },
   "budget": {
-    "max_tokens": 60000,
-    "max_seconds": 300
+    "max_tokens": 4000,
+    "max_seconds": 60
   }
 }

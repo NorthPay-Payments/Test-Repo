@@ -5,18 +5,13 @@
   "agent": "tester",
   "status": "blocked_by_guardrail",
   "outputs": {
-    "branch": null,
-    "commit": null,
-    "verdict": null,
-    "summary": "Blocked before any change: no recorded human plan approval for run run-0007 / NP-101",
-    "tests_added": [],
-    "coverage": null,
+    "tests_run": 0,
     "defects": [],
-    "assumptions": []
+    "summary": "Blocked before any change: no recorded human plan approval for run run-0007 / NP-101."
   },
   "artifacts": [],
   "metrics": {
-    "generation_attempts": 0,
+    "iterations": 0,
     "tokens": 0,
     "seconds": 0.0
   },

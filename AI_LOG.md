@@ -75,3 +75,153 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | `ruff check src tests` passes. `gitleaks git --redact .` found no leaks. ADR-0003's variable names match `.env.example`. The quoted Team 1 figures (15/15 vs 14/15, 4.41 vs 3.46, ~6 s vs 1.5–5 min) match their ADR 0011. |
 | What I changed and why | The provider decision was mine: I chose Gemini + Ollama to match Team 1. Their numbers measure planning, not test generation, so the ADR labels them as context only and leaves our own columns as "measure in Sprint 2". |
 | Outcome | Accepted. Follow-up: measure Gemini vs Ollama on NP-101 to NP-103 in Sprint 2, and put a Gemini key in `.env` (never commit it). |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 6 / Dec 4, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Sprint 0 – Product backlog (`docs/backlog/BACKLOG.md`) |
+| Development stage | Project planning |
+| Prompt (verbatim or summarized) | "what next? do we need EARS criteria stories?", then "yes" to drafting the backlog with EARS stories for Sprints 1–2 as a PR for the Product Owner to review. |
+| What the AI produced | A draft backlog: vision, epics E0–E5 with goals and success measures, 15 user stories for Sprints 1–2 in "As a… I want… so that…" form with EARS acceptance criteria and proposed points, tasks under each story that name the existing tests they must pass, later-sprint items L1–L7, and 3 open questions for the PO. |
+| What I verified | Cross-checked every test name in the backlog against `tests/`. All exist, and all 72 agent tests are mapped to a story. Criteria wording checked against the brief (§7.2, §7.3, §7.5, Appendix A) and ADR-0004/0005. |
+| What I changed and why | Marked as a DRAFT: points are proposals for planning poker, task owners are blank, and the PO (Nicholas) owns priorities. Flagged that Sprint 2 at 41 pts is likely over capacity, with a suggested cut. |
+| Outcome | Pending PO review (submitted as a pull request). |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 7 / Dec 4, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Sprint 0 – Product backlog (`docs/backlog/BACKLOG.md`) |
+| Development stage | Project planning |
+| Prompt (verbatim or summarized) | "remove the weeks timeline" |
+| What the AI produced | Removed the week references from the backlog: the "Sprint dates follow brief §7.3" line, "(weeks 6–7)" and "(weeks 8–9)" from the sprint headings, and "the Week 12 milestone" in story S2.4 (now "the prototype milestone demo"). Committed and pushed to `docs/backlog-draft`. |
+| What I verified | Searched the backlog for "week" afterwards: no matches. Sprint numbers and all stories are unchanged. |
+| What I changed and why | Nothing beyond the request. Dates belong in the project plan, which the team will align to our own calendar, so the backlog stays organised by sprint only. |
+| Outcome | Accepted. |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 8 / Dec 4, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Sprint 0 – CI pipeline (`.github/workflows/ci.yml`) |
+| Development stage | Tools and environments; security |
+| Prompt (verbatim or summarized) | Shared the GitHub email "Run failed: tester-ci - docs/backlog-draft". |
+| What the AI produced | Read the run through the GitHub API. Install and Ruff passed, pytest failed with exit code 4 (`conftest.py` cannot import from the still-empty `config.py`), and **Bandit and gitleaks were skipped** because an earlier step failed. Changed CI so both security steps run even when tests fail (`if: !cancelled()`; Bandit only if install succeeded). Updated `actions/checkout` and `actions/setup-python` from v4/v5 to v7 (Node 24) to clear the Node 20 deprecation warning. |
+| What I verified | Ran Bandit and gitleaks locally before pushing. gitleaks found no leaks. Bandit failed on 2 low-severity findings in `demo.py` (B404 importing subprocess, B603 calling it), so the new step would have gone red. Checked that v7 of both actions declares `node24`. The workflow YAML parses. |
+| What I changed and why | Marked the 2 Bandit findings `# nosec` with a reason on the line above, because the agent must run real tools (brief §5) and the call uses a fixed command with no shell. Suppressing those 2 lines is narrower than raising Bandit's severity threshold for all code. The AI's first attempt put each reason after `nosec`, which Bandit misread as test IDs, and a comment inside the import block, which Ruff rejected (I001); both fixed. pytest stays red on purpose until S0.4 and S0.1 are built, so the failure isn't hidden. |
+| Outcome | Modified, then accepted. |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 9 / Dec 4, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | E0 Contract – align the Tester contract with Team 4 (S0.1–S0.3, new S0.6) |
+| Development stage | Design and architecture (contract, ADRs); testing (contract tests) |
+| Prompt (verbatim or summarized) | "Can you look at the other repos and examine the full context?". |
+| What the AI produced | Read Govern-Repo (Team 4), Build-Repo (Team 2) and Plan-Repo (Team 1). Found that our Tester contract did not match Team 4's `contract.py`, so every integrated run would fail: outputs (Team 4 accepts only `tests_run`, `defects`, `summary`), defect shape, `repo_ref.commit`, constraint names, ID format, and how a found bug is reported. Then: regenerated all contract samples and golden envelopes in Team 4's shape; rewrote the v0.1 JSON Schemas; updated the contract and end-to-end tests and added tests for the verdict-to-status mapping, the defect mapping and Team 4's `run(task, repo_path, config)` entry point; updated `demo.py`; wrote `TESTER_CONTRACT.md`; reversed ADR-0005; added ADR-0006; added a note to ADR-0002 (real repo is `app.py` + unittest); updated the backlog (new story S0.6). |
+| What I verified | All samples and golden envelopes checked against the new schemas: the valid one passes, all 18 invalid ones are rejected, all 6 outputs pass, and an extra `verdict` field or extra defect field is rejected. The demo builds an envelope that passes the schema. Ruff and Bandit pass. Every test named in the backlog exists. The AI tried to run Team 4's own validator on our samples, but that was blocked because it runs code downloaded from another repo; still to do by hand. pytest cannot run yet because `src/tester_agent/` is still empty. |
+| What I changed and why | Decided to adopt Team 4's shape (ADR-0006) instead of asking them to change, because they own the schemas and integration is graded jointly. Reversed our earlier `verdict` decision (ADR-0005), because Team 4 routes on `status` only and a `succeeded` + `verdict: fail` result would have gone to the merge gate. Kept the verdict as an internal concept. Listed 5 open questions for Team 4 in the contract. |
+| Outcome | Accepted, pending Team 4 review of `TESTER_CONTRACT.md`. |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 10 / Dec 4, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Branching and pull-request workflow |
+| Development stage | Project planning (process) |
+| Prompt (verbatim or summarized) | "should I add to main branch", "you didn't edit anything from other repos right?", then questions about why the backlog had its own branch and whether to delete it. |
+| What the AI produced | Advice to merge through pull requests, not by pushing to `main` (Definition of Done §7.5), and not to require status checks on `main` while pytest is expected to fail. It explained that `contract/align-team4` was built on top of `docs/backlog-draft` and holds the newer backlog, and gave three options: merge in order, one combined PR, or move the backlog edits. It recommended merging in order. |
+| What I verified | Asked the AI to prove it had not changed the other teams' repos: their local clones show 0 changed files and 0 unpushed commits. Before deleting `docs/backlog-draft`, the AI confirmed that `contract/align-team4` contains all of its commits (0 missing), so nothing is lost. |
+| What I changed and why | I chose one combined PR instead of the AI's recommendation, so Nicholas reviews the latest backlog rather than a version that is changed straight afterwards. Deleting `docs/backlog-draft` closes PR #5; the combined PR from `contract/align-team4` replaces it, with Nicholas (backlog) and Gueris (contract and tests) as reviewers. |
+| Outcome | Modified (combined PR instead of the suggested order). |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 11 / Dec 4, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | E0 Contract – ADR-0007 (artifacts, generated tests, budget) and note to Team 4 |
+| Development stage | Design and architecture (ADR, contract) |
+| Prompt (verbatim or summarized) | Shared the capstone brief and asked the AI to re-read the other teams' repos as Tech Lead of the Test team; then chose "ADR-0007 plus a short note to Team 4 about artifacts and budget". Follow-ups:  fix for the clash between the no-artifacts fallback and an existing contract test, and asked what the changed Team 4 entry-point test does. |
+| What the AI produced | Compared the brief's Tester charter (§4) with Team 4's `orchestrator.py` and `sandbox.py`. Found that the Tester's workspace is deleted right after the call, so its reports and generated tests are lost, and that Team 4's budget (4,000 tokens, 60 s) is far below the brief's Appendix B example (60,000 tokens, 300 s). Wrote ADR-0007 (Proposed): an `artifacts_dir` in Team 4's trusted config, a `generated_tests` patch artifact that Team 4 applies and commits, a per-agent budget, and required vs best-effort checks with a fallback for each request. Updated `TESTER_CONTRACT.md` (config key, artifact type, `summary` rule, open questions 2–4) and added `generated_tests` to the result schema. Drafted a short note to Team 4. |
+| What I verified | The result schema is still valid; all 6 sample outputs pass; `generated_tests` is accepted and unknown artifact types are still rejected. Checked the cited Team 4 lines (workspace deleted in a `finally` block, `BUDGET`, per-call `max_seconds`) against Govern-Repo commit `b59e71e`. |
+| What I changed and why | The ADR stays **Proposed** until Team 4 answers, because they own the orchestrator. The AI's fallback (no artifacts) conflicts with an existing contract test that requires report artifacts on success; rather than weakening that test, I had the AI add an `artifacts_required` flag to `validate_result` (default keeps the rule), a new fallback test, an empty-artifacts check in the Team 4 entry-point test, and matching criteria in backlog stories S0.2 and S0.6. The AI first filed this under S0.1; `validate_result` belongs to S0.2, so it corrected that. Token figures are labelled as estimates, not measurements. |
+| Outcome | Accepted, pending Team 4's answer. |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 12 / Dec 4, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Cross-team context, PR #6, and Team 4's agreement to ADR-0007 |
+| Development stage | Project planning (process); design and architecture (contract) |
+| Prompt (verbatim or summarized) | "read everything team 4 has done in their github website", "there are other teams and repos that handle stuff", "gh?", "install", then help wording the message to Team 4, "do we have to use gemini", and "team 4 agreed". |
+| What the AI produced | Read Govern-Repo's full history (21 commits, no issues or PRs) and every branch of the other repos. Installed GitHub CLI with winget; after I logged in, found the private **Target_Repo**: the real NorthPay Sandbox API (stdlib `app.py`, unittest tests), which answers contract open question 5 and shows our test fixtures (`src/northpay/`, FastAPI extra) do not match the real target. Found that Team 4's contract was "1.0" on Dec 1 and "0.1" from Dec 2, which explains Team 1's mismatch. Opened PR #6 (replaces #5). Drafted the message to Team 4 and explained the budget and model trade-offs. After Team 4 agreed, marked ADR-0007 Accepted and updated the contract's open questions and ADR-0003's budget line. |
+| What I verified | `gh auth status` shows my account; PR #6 lists Nicholas (nicktaorminaa) and Gueris (garriazaNYIT) as reviewers; its CI fails only on pytest (expected), with Ruff, Bandit and gitleaks passing. Checked that Govern-Repo has no new commits, so Team 4's agreement is not yet implemented. |
+| What I changed and why | I set the rule that we only edit our own repo (Test-Repo); the AI only read and cloned the others. The AI first listed Team 4 gaps that other teams already cover (sandbox, red-team checks, evaluation); I pointed that out and it narrowed the list to the two that block integration. I addressed the message to Team 4's Tech Lead after Kiefer said he works on governance. I kept Gemini (ADR-0003). The AI first suggested asking for the brief's example budget (60,000 tokens / 300 s); since Target_Repo is a small app, I asked Team 4 for **20,000 / 120 s** instead, and they agreed. The AI first recorded the agreement as 60,000 / 300 by assumption; I corrected it. ADR-0007 records the agreement as not yet implemented, so the fallbacks stay in force. |
+| Outcome | Accepted. Follow-ups: rebuild fixtures on Target_Repo's shape (S0.5); check Govern-Repo for the agreed changes; ask the instructor about seeded-defect branches and approved packages. |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 16 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | PR #6 review: coverage threshold (S2.3) and how Team 4 routes Tester results (ADR-0005) |
+| Development stage | Design and architecture (contract, ADR); project planning (review) |
+| Prompt (verbatim or summarized) | Passed on Nicholas's decision ("Use 80%, and make falling below it inconclusive, not fail"), "can you read his comments on PR6?", asked whether his fail-closed `verdict` proposal would fix the retry loop, then "message for team 4 recomendation A" and "he agreed to option A". |
+| What the AI produced | Read Nicholas's 5 review comments with `gh`. Made low changed-line coverage `inconclusive` instead of `fail` in story S2.3, contract §5 and the unit test (renamed `test_low_coverage_is_inconclusive`, plus `test_coverage_at_threshold_passes`). Found that Team 4's manager retries the Builder on every non-`succeeded` Tester result, so `inconclusive` would still loop. Compared two fixes: (A) Team 4 routes on fields we already send (`status` and `errors[0].code`), or (B) Nicholas's new fail-closed `verdict` field; both fix the loop. Drafted the message to Kiefer for A. After he agreed, updated contract §5 and §6 question 1 and ADR-0005. Also found that Nicholas's Sprint 2 plan uses story IDs that are not in this backlog (S6.2, S0.7, S4.3, and a different S0.6). |
+| What I verified | Read Team 4's `orchestrator.py` to confirm the loop (the Tester branch only checks `status == "succeeded"`). Ruff passes on the changed test. Checked each story ID in Nicholas's plan against the backlog headings. |
+| What I changed and why | I chose option A over a new `verdict` field: it gives Nicholas the separation he asked for (change broken / Tester broke / inconclusive), keeps ADR-0005 and ADR-0006, needs no contract change, and only `succeeded` reaches the merge gate, which is already fail-closed. I sent the request to Kiefer, who works on the manager. Agreed, not yet implemented in Govern-Repo. |
+| Outcome | Accepted. Also applied Nicholas's Bandit rule to S4.2 and contract §5: a Medium or High Bandit finding on a line the change added blocks (verdict `fail`), keeping Bandit's own severity on the defect; findings on unchanged lines are reported without blocking. Still open: reconciling his Sprint 2 story IDs with the backlog, waiting on his answer. |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 17 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | PR #6 review, round 2: the Product Owner's revised backlog and the Quality Lead's review |
+| Development stage | Project planning (backlog); testing (review follow-up) |
+| Prompt (verbatim or summarized) | "nick left new comments on pr6" |
+| What the AI produced | Read the new PR #6 reviews with `gh`. Nicholas attached a revised `BACKLOG.md` built on commit 7014c48: new epic E6 (S6.1, S6.2), S2.1 narrowed to write scope, branch and commit checks (5 → 3 pts), new Sprint 3 stories S0.7, S0.8 and S4.3, S3.1 moved to Sprint 3 (8 pts), and Sprint 2 cut to 32 committed + 5 stretch points. Diffed it against ours and adopted it. Summarized Gueris's approval and his four suggestions. |
+| What I verified | Checked Nicholas's references: ADR-0007 does list gitleaks as a required check, the best-effort order (flaky re-runs, then mutation testing) and measuring metrics in Sprint 2; the four `docs/diagrams/` files exist. Checked Gueris's points against the tests: there is no empty-`summary` test, no test without `constraints`, `test_statuses_end_to_end.py` reads `artifacts[0]` by position, and nothing runs Team 4's own `validate_result`. |
+| What I changed and why | Fixed one path in S2.4: the fixtures already live in `tests/fixtures/builder_change_correct/` and `builder_change_seeded/`, not `tests/fixtures/np101/`. Flagged one conflict for the Product Owner rather than changing it: S0.7 returns `needs_clarification` / `injection_detected` for RT-4, but contract §5 and an existing contract test use `blocked_by_guardrail` / `suspected_prompt_injection`. |
+| Outcome | Accepted with one fix. Open: settle the injection code with Nicholas; add Gueris's four tests on the S0.1/S0.2 branch, where the models exist. |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 21 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Routing of `blocked_by_guardrail` with Team 4 (contract §5–6, ADR-0005) |
+| Development stage | Design and architecture (contract) |
+| Prompt (verbatim or summarized) | While drafting the reply to Nicholas about S0.7, "i thought we already covered all cases 1 where its routed to humna?", then "keifer agreed". |
+| What the AI produced | Found that the routing agreed earlier with Kiefer covered `succeeded`, `failed` and `needs_clarification` but never `blocked_by_guardrail`, so a prompt-injection block would still have retried the Builder. Drafted a one-line question to Kiefer. After he agreed, updated contract §5 and §6 question 1 and ADR-0005: `blocked_by_guardrail` goes to a human and never retries the Builder. |
+| What I verified | Checked ADR-0005 and the earlier AI log: `blocked_by_guardrail` routing had not been asked before. I had first told the user it "stops the run"; that was an assumption, corrected before the message went out. |
+| What I changed and why | Asked Team 4 rather than switching S0.7 to `needs_clarification`: the contract Team 4 already has keeps `suspected_prompt_injection`, and both statuses now reach a human. |
+| Outcome | Accepted; not yet implemented in Govern-Repo. Still open: Nicholas's answer on matching S0.7 to the contract. |

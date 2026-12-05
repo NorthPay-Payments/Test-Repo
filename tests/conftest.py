@@ -42,6 +42,10 @@ class DemoEnv:
     def status(self) -> str:
         return git(self.repo, "status", "--porcelain")
 
+    def tracked_changes(self) -> str:
+        """Changes to files git already tracks; generated test files (untracked) are ignored."""
+        return git(self.repo, "status", "--porcelain", "--untracked-files=no")
+
 
 def _merge(dst: dict, patch: dict) -> None:
     for k, v in patch.items():

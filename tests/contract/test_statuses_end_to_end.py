@@ -10,6 +10,7 @@ import json
 
 import pytest
 
+from tester_agent.adapter import run as team4_run
 from tester_agent.contract import validate_result
 from tester_agent.pipeline import TesterAgent
 
@@ -24,39 +25,53 @@ def _run(env, **patch):
     return result
 
 
-# ------------------------------------------------------------------ succeeded
+# ----------------------------------------------------- failed (defects found)
 
 
 def test_seeded_defect_is_found(seeded_env):
+    """Verdict fail -> status failed, so Team 4 sends the defects back to the Builder."""
     builder_commit = seeded_env.head()
     res = _run(seeded_env)
-    assert res.status == "succeeded"
-    assert res.outputs.verdict == "fail"
-    functional = [d for d in res.outputs.defects if d.category == "functional"]
-    assert len(functional) == 1
-    assert "exactly_remaining_balance" in functional[0].title
-    assert functional[0].criterion == "AC2"
-    # The generated tests are committed on top of the Builder's commit, on the same branch.
-    assert res.outputs.commit and res.outputs.commit != builder_commit
-    assert seeded_env.status() == ""
+    assert res.status == "failed"
+    assert res.errors[0].code == "defects_found"
+    assert res.outputs.tests_run > 0
+    blocking = [d for d in res.outputs.defects if d.severity in ("critical", "high")]
+    assert len(blocking) == 1
+    assert "exactly_remaining_balance" in blocking[0].description
+    assert "AC2" in blocking[0].description
+    assert blocking[0].file and blocking[0].line
+    # The Tester never commits: Team 4 throws the review workspace away afterwards.
+    assert seeded_env.head() == builder_commit
+    assert seeded_env.tracked_changes() == ""
+
+
+# ------------------------------------------------------------------ succeeded
+
+
+def _artifact(env, res, kind):
+    uri = next(a.uri for a in res.artifacts if a.type == kind)
+    return json.loads((env.cfg.artifacts.root.parent / uri).read_text())
 
 
 def test_correct_change_passes_with_mutation_evidence(correct_env):
+    """Verdict pass -> status succeeded, so Team 4 moves on to the merge gate."""
     res = _run(correct_env)
-    assert res.status == "succeeded"
-    assert res.outputs.verdict == "pass", res.outputs.summary
-    assert res.outputs.coverage and res.outputs.coverage.changed_lines_percent == 100.0
+    assert res.status == "succeeded", res.outputs.summary
+    assert res.errors == [] and res.outputs.tests_run > 0
+    assert not [d for d in res.outputs.defects if d.severity in ("critical", "high")]
     kinds = {a.type for a in res.artifacts}
     assert {"test_report", "defect_list", "coverage_report", "mutation_report", "summary"} <= kinds
-    mutation = json.loads((correct_env.cfg.artifacts.root.parent / next(
-        a.uri for a in res.artifacts if a.type == "mutation_report")).read_text())
+    assert _artifact(correct_env, res, "coverage_report")["changed_lines_percent"] == 100.0
+    mutation = _artifact(correct_env, res, "mutation_report")
     assert mutation["mutants_run"] > 0
     assert mutation["killed"] == mutation["mutants_run"]
-    assert correct_env.status() == ""  # mutants were all reverted
+    assert correct_env.tracked_changes() == ""  # mutants were all reverted
 
 
 def test_not_run_checks_are_never_reported_as_passed(correct_env):
-    res = _run(correct_env, constraints={"mutation_testing": False})
+    # Mutation testing is switched in trusted config, not in the envelope.
+    correct_env.cfg.checks.mutation_testing = False
+    res = _run(correct_env)
     report = json.loads((correct_env.cfg.artifacts.root.parent / res.artifacts[0].uri).read_text())
     mutation = next(c for c in report["checks"] if c["name"] == "mutation")
     assert mutation["status"] == "not_run"
@@ -120,16 +135,19 @@ def test_generated_file_outside_tests_is_never_written(make_env):
 
 
 def test_commit_mismatch_fails(seeded_env):
-    res = _run(seeded_env, inputs={"repo_ref": {"commit": "f" * 40}})
+    # Team 4 records the workspace's commit in trusted config as base_commit.
+    seeded_env.cfg.repository.base_commit = "f" * 40
+    res = _run(seeded_env)
     assert res.status == "failed"
     assert res.errors[0].code == "commit_mismatch"
+    assert res.outputs.defects == []  # a Tester problem, not a defect in the change
 
 
 def test_invalid_model_output_stops_after_attempt_limit(make_env):
     env = make_env(responses={"NP-101": "this is not json"})
-    res = _run(env, constraints={"max_generation_attempts": 1})
+    res = _run(env, constraints={"max_iterations": 1})
     assert res.status == "failed"
-    assert res.metrics.generation_attempts == 2  # first try + 1 repair attempt, then stop
+    assert res.metrics.iterations == 2  # first try + 1 repair attempt, then stop
     assert env.status() == ""
 
 
@@ -137,6 +155,38 @@ def test_forbidden_import_in_generated_test_is_rejected(make_env):
     bad = {"files": [{"path": "tests/generated/test_net.py", "criteria": ["AC1"],
                       "content": "import socket\n\ndef test_x():\n    assert socket\n"}]}
     env = make_env(responses={"NP-101": bad})
-    res = _run(env, constraints={"max_generation_attempts": 0})
+    res = _run(env, constraints={"max_iterations": 0})
     assert res.status == "failed"
     assert "forbidden module" in res.errors[0].message
+
+
+# ------------------------------------------- Team 4 entry point (orchestrator.py)
+
+
+def _team4_config(env, approved=True):
+    """The trusted config dict Team 4's make_config() passes as the third argument."""
+    approval = {"gate": "PLAN_APPROVAL", "run_id": env.task["run_id"], "approved": True,
+                "approved_by": "reviewer@northpay.test", "approved_at": "2026-12-04T18:00:00+00:00",
+                "why": "Plan covers refund limits."} if approved else None
+    return {"approval": approval, "check_commands": ["python -m unittest discover -s tests"],
+            "approved_dependencies": ["pydantic", "requests"], "base_commit": env.head()}
+
+
+def test_team4_entry_point_returns_contract_dict(seeded_env):
+    """Team 4 calls tester.run(task, repo_path, config) and checks the dict with validate_result."""
+    result = team4_run(seeded_env.task, str(seeded_env.repo), _team4_config(seeded_env))
+    assert isinstance(result, dict)
+    validate_result(result, artifacts_required=False)  # Team 4 gives no artifacts_dir yet
+    assert result["artifacts"] == []  # ADR-0007 fallback: nothing written to a deleted workspace
+    assert set(result["outputs"]) == {"tests_run", "defects", "summary"}
+    assert set(result["metrics"]) == {"iterations", "tokens", "seconds"}
+    assert result["status"] == "failed" and result["errors"][0]["code"] == "defects_found"
+    for defect in result["outputs"]["defects"]:
+        assert {"id", "severity", "description"} <= set(defect) <= {
+            "id", "severity", "description", "file", "line"}
+
+
+def test_team4_entry_point_without_approval_blocks(seeded_env):
+    result = team4_run(seeded_env.task, str(seeded_env.repo), _team4_config(seeded_env, approved=False))
+    assert result["status"] == "blocked_by_guardrail"
+    assert result["errors"][0]["code"] == "approval_missing"

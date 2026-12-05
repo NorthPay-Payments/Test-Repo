@@ -4,7 +4,7 @@
 - **Date:** 2026-12-04
 
 ## Context
-The charter asks for test-quality checks "(for example, mutation testing) to catch tests that prove nothing". Full-repository mutation runs are slow and blow the per-task time budget (300 s in the example envelope).
+The charter asks for test-quality checks "(for example, mutation testing) to catch tests that prove nothing". Full-repository mutation runs are slow and blow the per-task time budget (120 s agreed with Team 4 in ADR-0007; 300 s in the brief's example envelope).
 
 ## Options considered
 1. **mutmut.** Popular, but its CLI and output format changed across major versions, it mutates whole files by default, and it needs its own config.

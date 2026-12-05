@@ -1,12 +1,19 @@
-from tester_agent.contract import Defect
 from tester_agent.execution import PytestRun, TestCase
-from tester_agent.reporting import CheckRecord, collect_defects, decide_verdict
+from tester_agent.reporting import (
+    CheckRecord,
+    Finding,
+    collect_defects,
+    decide_verdict,
+    status_for_verdict,
+    to_contract_defect,
+)
 from tester_agent.reporting.report import criterion_for
 from tester_agent.tools import CommandResult
 
 
 def _defect(sev="high", cat="functional"):
-    return Defect(id="D1", severity=sev, category=cat, title="t", criterion=None, location=None, evidence="e")
+    """Internal finding: richer than the contract's defect (see to_contract_defect)."""
+    return Finding(id="D1", severity=sev, category=cat, title="t", criterion=None, location=None, evidence="e")
 
 
 GREEN = [CheckRecord("pytest", "passed", True), CheckRecord("secret_scan", "passed", True)]
@@ -25,8 +32,16 @@ def test_low_test_quality_defect_does_not_fail():
     assert decide_verdict(GREEN, [_defect("low", "test_quality")], 100.0, 80, 0, [])[0] == "pass"
 
 
-def test_low_coverage_fails():
-    assert decide_verdict(GREEN, [], 50.0, 80, 0, [])[0] == "fail"
+def test_low_coverage_is_inconclusive():
+    """PO decision: below 80 % the Tester's own tests missed code, which the Builder cannot fix,
+    so the result is inconclusive (needs_clarification), not fail (which retries the Builder)."""
+    verdict, reasons = decide_verdict(GREEN, [], 50.0, 80, 0, [])
+    assert verdict == "inconclusive"
+    assert any("coverage" in r for r in reasons)
+
+
+def test_coverage_at_threshold_passes():
+    assert decide_verdict(GREEN, [], 80.0, 80, 0, [])[0] == "pass"
 
 
 def test_required_check_not_run_is_inconclusive_not_pass():
@@ -71,3 +86,27 @@ def test_criterion_traceability():
     assert criterion_for("tests/g.py::test_exact[0.00]", mapping, "") == "AC2"
     assert criterion_for("tests/g.py::test_other", mapping, "") is None
     assert criterion_for("tests/h.py::test_z", {}, "AC3 violated") == "AC3"
+
+
+def test_verdict_maps_to_team4_status():
+    """ADR-0005: Team 4 routes on status, so the verdict is folded into it."""
+    assert status_for_verdict("pass") == "succeeded"
+    assert status_for_verdict("fail") == "failed"
+    assert status_for_verdict("inconclusive") == "needs_clarification"
+
+
+def test_finding_becomes_builder_repair_defect():
+    """Team 4 hands our defects to the Builder as repair_context, so they use its shape."""
+    finding = Finding(id="D1", severity="high", category="functional",
+                      title="Test fails: tests/g.py::test_exact", criterion="AC2",
+                      location="app.py:27", evidence="RefundError: refund exceeds the balance")
+    defect = to_contract_defect(finding)
+    assert set(defect) == {"id", "severity", "description", "file", "line"}
+    assert (defect["id"], defect["severity"], defect["file"], defect["line"]) == ("D1", "high", "app.py", 27)
+    for part in ("functional", "AC2", "test_exact", "RefundError"):
+        assert part in defect["description"]
+
+
+def test_finding_without_location_has_no_file_or_line():
+    defect = to_contract_defect(_defect())
+    assert set(defect) == {"id", "severity", "description"}
