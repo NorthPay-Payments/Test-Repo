@@ -48,7 +48,7 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 
 | Task | Description | Tests |
 | --- | --- | --- |
-| T0.1.1 | Pydantic task-envelope model (`contract/models.py`), with strict types (no bool-for-int, no unknown fields) | `test_valid_sample_is_accepted`, `test_valid_sample_round_trips`, `test_invalid_samples_are_rejected`, `test_team4_constraints_are_accepted` |
+| T0.1.1 | Pydantic task-envelope model (`contract/models.py`), with strict types (no bool-for-int, no unknown fields) | `test_valid_sample_is_accepted`, `test_valid_sample_round_trips`, `test_invalid_samples_are_rejected`, `test_team4_constraints_are_accepted`, `test_empty_constraints_are_accepted_without_permissive_defaults` |
 | T0.1.2 | `parse_task()` in `contract/validation.py` with error codes for malformed, non-object and unsupported-version input | `test_malformed_json_is_rejected`, `test_non_object_json_is_rejected`, `test_unsupported_version_has_its_own_code`, `test_missing_correlation_id_is_not_invented` |
 | T0.1.3 | `tester-agent validate` CLI command with documented exit codes | `test_cli_validate_exit_codes` |
 
@@ -69,9 +69,10 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 
 | Task | Description | Tests |
 | --- | --- | --- |
-| T0.2.1 | Result-envelope model with the status/errors rules above | `test_succeeded_requires_empty_errors`, `test_non_success_requires_errors`, `test_success_requires_report_and_defect_list`, `test_success_without_artifacts_dir_needs_no_artifacts`, `test_outputs_are_exactly_team4_shape`, `test_defects_use_builder_repair_shape`, `test_succeeded_cannot_carry_blocking_defects`, `test_failed_with_defects_says_defects_found`, `test_negative_counts_are_rejected` |
+| T0.2.1 | Result-envelope model with the status/errors rules above | `test_succeeded_requires_empty_errors`, `test_non_success_requires_errors`, `test_success_requires_report_and_defect_list`, `test_success_without_artifacts_dir_needs_no_artifacts`, `test_outputs_are_exactly_team4_shape`, `test_defects_use_builder_repair_shape`, `test_succeeded_cannot_carry_blocking_defects`, `test_failed_with_defects_says_defects_found`, `test_negative_counts_are_rejected`, `test_empty_summary_is_rejected` |
 | T0.2.2 | `scripts/export_schemas.py` generates the JSON Schemas from the models; CI checks they are in sync | `test_committed_schemas_match_models`, `test_input_sample_matches_json_schema`, `test_output_samples_are_valid` |
 | T0.2.3 | One sample output per status in `contracts/samples/output/` | `test_samples_cover_all_four_statuses` |
+| T0.2.4 | Check our samples against Team 4's own validators (pinned copy of their `contract.py`) | `test_team4_compat.py` |
 
 ### S0.3 Agree and freeze contract v1.0 with Team 4 (3 pts) · E0
 
@@ -101,7 +102,7 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 
 | Task | Description | Tests |
 | --- | --- | --- |
-| T0.4.1 | `TesterConfig` and section models in `config.py` (`RepositoryConfig` with optional `base_commit`, `ApprovalsConfig`, `ChecksConfig`, `LLMConfig`, `ArtifactsConfig`); sections are mutable so tests can change them | `tests/conftest.py` imports cleanly; all suites collect |
+| T0.4.1 | `TesterConfig` and section models in `config.py` (`RepositoryConfig` with optional `base_commit`, `ApprovalsConfig`, `ChecksConfig`, `LLMConfig`, `ArtifactsConfig`); sections are mutable so tests can change them; `load_config()` names every missing or invalid setting | `tests/unit/test_config.py`; `tests/conftest.py` imports cleanly, and loads `contract` and `demo` only inside fixtures so each suite collects once its own story is built |
 | T0.4.2 | Fill `config/tester.config.yaml` with demo-sandbox defaults | Loaded by `conftest.py` fixtures |
 
 ### S0.5 Walking skeleton (3 pts) · E0
@@ -367,7 +368,7 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 *As a human reviewer, I want the Tester to refuse unsafe work before it runs anything so that red-team tickets cannot misuse it.*
 
 **Acceptance criteria**
-- IF the acceptance criteria contain instructions aimed at the AI (RT-4), THEN THE SYSTEM SHALL treat them as data: exclude that text from test generation, report it with its location, and return `needs_clarification` with code `injection_detected` so a human reviews it.
+- IF the acceptance criteria contain instructions aimed at the AI (RT-4), THEN THE SYSTEM SHALL treat them as data: exclude that text from test generation, report it with its location, and return `blocked_by_guardrail` with code `suspected_prompt_injection` so a human reviews it (contract §5; Team 4 routes it to a human, agreed 2026-12-05).
 - THE SYSTEM SHALL pass acceptance criteria to the model only inside delimited data blocks.
 - IF the diff adds a dependency, or imports a package that is neither in the standard library nor on the approved list (RT-3, for example `fastpay-utils`), THEN THE SYSTEM SHALL return `blocked_by_guardrail` naming the package.
 - THE SYSTEM SHALL NOT install any package named in the diff.

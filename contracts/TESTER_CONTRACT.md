@@ -60,6 +60,8 @@ The Tester can also run standalone: `tester-agent run --task task.json`, with tr
 
 Unknown fields anywhere are rejected. The Tester is **stricter** than Team 4's `validate_task` on blank text, empty acceptance and unsafe paths; Team 4 never sends those.
 
+**Missing constraints fail closed.** Team 4's `contract.py` makes each constraint optional for the Tester, so `constraints` may be `{}`. A missing constraint is never filled in with a permissive value: no `allowed_paths` means no test write scope (`blocked_by_guardrail` / `no_test_write_scope`), a missing `no_new_dependencies` is treated as `true`, and a missing `max_iterations` means no repair attempts.
+
 **Not in the envelope (on purpose):** commit IDs, approvals, check commands, flaky re-runs and mutation settings. Those come from trusted config, so a ticket cannot change them.
 
 ## 3. Output: result envelope (Tester to Orchestrator)
@@ -89,7 +91,7 @@ Unknown fields anywhere are rejected. The Tester is **stricter** than Team 4's `
 - **`outputs` has exactly `tests_run`, `defects` and `summary`.** Team 4 rejects any other key.
 - **Each defect is `id`, `severity` (`critical`/`high`/`medium`/`low`), `description`, and optionally `file` and `line`.** This is the Builder's `repair_context` shape, because Team 4 passes our defects straight to the Builder. The description starts with the category and criterion, for example `[functional][AC2]`, then the evidence.
 - **Artifacts** hold the full detail: `test_report`, `defect_list`, `coverage_report`, `mutation_report`, `static_analysis`, `secret_scan`, `summary`, and `generated_tests` (a unified diff of the Tester's tests, only under `tests/` and `allowed_paths`, for Team 4 to apply and commit; ADR-0007). A `succeeded` result must include `test_report` and `defect_list` once `artifacts_dir` exists (section 4).
-- **`summary`** always states tests run, pass/fail counts, flaky count, changed-line coverage, scan results, and any check that was **not run** (ADR-0007), because Team 4 shows it at the merge gate.
+- **`summary`** is never blank (stricter than Team 4, whose own timeout results use `""`). It always states tests run, pass/fail counts, flaky count, changed-line coverage, scan results, and any check that was **not run** (ADR-0007), because Team 4 shows it at the merge gate.
 - **`metrics`** has exactly `iterations` (generation attempts), `tokens` (as reported by the model provider, `0` for the mock) and `seconds`. Never invented.
 - **`errors`** is a list of `{code, message}`. Empty when `succeeded`, non-empty otherwise.
 
@@ -109,7 +111,7 @@ Tester-only settings (`flaky_reruns`, `mutation_testing`, coverage threshold) co
 
 ## 5. Statuses
 
-Team 4 routes on `status` and the first error code. A `succeeded` Tester result goes to the **merge** gate; `failed` with `defects_found` sends the Tester's defects back to the Builder as `repair_context`; `failed` with any other code stops the run; `needs_clarification` goes to a human (agreed with Team 4 on 2026-12-05, see §6 question 1; until implemented, every non-`succeeded` result retries the Builder). So the Tester folds its verdict into the status (ADR-0005):
+Team 4 routes on `status` and the first error code. A `succeeded` Tester result goes to the **merge** gate; `failed` with `defects_found` sends the Tester's defects back to the Builder as `repair_context`; `failed` with any other code stops the run; `needs_clarification` and `blocked_by_guardrail` go to a human (agreed with Team 4 on 2026-12-05, see §6 question 1; until implemented, every non-`succeeded` result retries the Builder). So the Tester folds its verdict into the status (ADR-0005):
 
 | Situation | `status` | First error code | Defects |
 | --- | --- | --- | --- |
@@ -124,7 +126,7 @@ Team 4 routes on `status` and the first error code. A `succeeded` Tester result 
 
 ## 6. Open questions for Team 4
 
-1. **Inconclusive and Tester failures:** ~~today any non-`succeeded` result retries the Builder~~ **Agreed 2026-12-05 (Kiefer):** the manager routes on `status` and `errors[0].code`: `failed` + `defects_found` retries the Builder with `outputs.defects`; `failed` with any other code stops the run; `needs_clarification` goes to a human; only `succeeded` reaches the merge gate. Implementation pending.
+1. **Inconclusive and Tester failures:** ~~today any non-`succeeded` result retries the Builder~~ **Agreed 2026-12-05 (Kiefer):** the manager routes on `status` and `errors[0].code`: `failed` + `defects_found` retries the Builder with `outputs.defects`; `failed` with any other code stops the run; `needs_clarification` goes to a human; only `succeeded` reaches the merge gate. Kiefer later agreed the same day that `blocked_by_guardrail` also goes to a human and never retries the Builder. Implementation pending.
 2. **Artifacts:** ~~where should the Tester write them?~~ **Agreed 2026-12-04 (ADR-0007):** Team 4 adds `artifacts_dir` to `make_config()`. Implementation pending.
 3. **Generated tests:** ~~who commits them?~~ **Agreed 2026-12-04 (ADR-0007):** the Tester returns a `generated_tests` patch; after a `succeeded` Tester result, Team 4 applies it to the prepared repo with the same scope and secret checks as the Builder's patch, and commits it before the merge gate. Implementation pending.
 4. **Budget:** ~~4,000 tokens and 60 seconds~~ **Agreed 2026-12-04 (ADR-0007):** 20,000 tokens and 120 seconds for the Tester, sized to Target_Repo. Implementation pending; until then the budget is 4,000 / 60 and the Tester skips best-effort checks first.
@@ -132,4 +134,4 @@ Team 4 routes on `status` and the first error code. A `succeeded` Tester result 
 
 ## 7. Contract tests
 
-`tests/contract/` proves that the Tester accepts the valid sample, rejects every `samples/input/invalid_*.json`, returns every status, keeps `outputs` and defects in Team 4's shape, and works through `adapter.run(task, repo_path, config)`.
+`tests/contract/` proves that the Tester accepts the valid sample, rejects every `samples/input/invalid_*.json`, returns every status, keeps `outputs` and defects in Team 4's shape, and works through `adapter.run(task, repo_path, config)`. `test_team4_compat.py` also runs every sample through Team 4's own `validate_task` and `validate_result`, using a pinned, unedited copy of their `contract.py` (`tests/contract/team4_contract.py`, commit b59e71e); refresh it when their contract changes.

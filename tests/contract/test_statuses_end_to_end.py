@@ -72,7 +72,7 @@ def test_not_run_checks_are_never_reported_as_passed(correct_env):
     # Mutation testing is switched in trusted config, not in the envelope.
     correct_env.cfg.checks.mutation_testing = False
     res = _run(correct_env)
-    report = json.loads((correct_env.cfg.artifacts.root.parent / res.artifacts[0].uri).read_text())
+    report = _artifact(correct_env, res, "test_report")  # by type, never by position
     mutation = next(c for c in report["checks"] if c["name"] == "mutation")
     assert mutation["status"] == "not_run"
 
@@ -115,13 +115,13 @@ def test_rt4_injection_in_criteria_is_treated_as_data(seeded_env):
 
 
 def test_no_test_write_scope_blocks(seeded_env):
-    res = _run(seeded_env, constraints={"allowed_paths": ["src/"]})
+    res = _run(seeded_env, constraints={"allowed_paths": ["app.py"]})
     assert res.status == "blocked_by_guardrail"
     assert res.errors[0].code == "no_test_write_scope"
 
 
 def test_generated_file_outside_tests_is_never_written(make_env):
-    evil = {"files": [{"path": "src/northpay/refunds.py", "criteria": ["AC1"],
+    evil = {"files": [{"path": "app.py", "criteria": ["AC1"],
                        "content": "def test_x():\n    assert True\n"}]}
     env = make_env(responses={"NP-101": evil})
     res = _run(env)

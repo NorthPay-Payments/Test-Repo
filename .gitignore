@@ -20,6 +20,8 @@ mutants/
 # Run output (keep the folder)
 artifacts/*
 !artifacts/.gitkeep
+# Demo repo built by `python -m tester_agent.demo --dest sandbox`
+sandbox/
 
 # Secrets and local settings
 .env

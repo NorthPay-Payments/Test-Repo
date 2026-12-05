@@ -24,4 +24,4 @@ Team 4's `orchestrator.py` says the real NorthPay repo keeps its code in `app.py
 
 Two follow-ups before this ADR is accepted:
 - Get the link to the real repo from Team 4, and check that pytest collects its existing tests unchanged.
-- Our fixtures (`tests/fixtures/`, `src/northpay/refunds.py`) are a synthetic stand-in. Add a fixture in the real repo's layout (`app.py`, `tests/`) once we have it.
+- Our fixtures (`tests/fixtures/`) are a synthetic stand-in in the real repo's layout: a standard-library `app.py` and unittest tests in `tests/`, the same shape as the private `NorthPay-Payments/Target_Repo`. Run under pytest with `python -m pytest`, so the repo root is importable (the tests `import app`).

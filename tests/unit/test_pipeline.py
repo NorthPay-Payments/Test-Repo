@@ -1,0 +1,74 @@
+import json
+import socket
+
+import pytest
+
+from tester_agent.contract import validate_result
+from tester_agent.llm.clients import MockLLM
+from tester_agent.pipeline import TesterAgent
+
+
+def test_stub_checks_never_succeed(correct_env, monkeypatch):
+    def block_network(*args, **kwargs):
+        raise AssertionError("Network calls are not allowed")
+
+    monkeypatch.setattr(socket.socket, "connect", block_network)
+    monkeypatch.setattr(socket, "getaddrinfo", block_network)
+
+    task = correct_env.envelope()
+    result = TesterAgent(correct_env.cfg).run(task)
+
+    validate_result(result)
+
+    assert result.run_id == task.run_id
+    assert result.task_id == task.task_id
+    assert result.agent == "tester"
+    assert result.outputs.tests_run == 0
+    assert result.outputs.defects == []
+    assert result.status == "needs_clarification"
+    assert result.errors[0].code == "inconclusive"
+
+
+def test_pipeline_logs_validation_and_unimplemented_checks(correct_env):
+    task = correct_env.envelope()
+
+    TesterAgent(correct_env.cfg).run(task)
+
+    log_file = correct_env.cfg.artifacts.root / task.run_id / task.task_id / "steps.jsonl"
+    entries = [json.loads(line) for line in log_file.read_text(encoding="utf-8").splitlines()]
+    assert entries == [
+        {"run_id": task.run_id, "task_id": task.task_id, "step": "validation", "outcome": "passed"},
+        {"run_id": task.run_id, "task_id": task.task_id, "step": "checks", "outcome": "not_run"},
+    ]
+
+
+def test_pipeline_calls_mock_without_network_or_api_key(correct_env, monkeypatch):
+    calls = []
+    original_generate = MockLLM.generate
+
+    def record_generate(self, prompt):
+        calls.append(prompt)
+        return original_generate(self, prompt)
+
+    def block_network(*args, **kwargs):
+        raise AssertionError("Network calls are not allowed")
+
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setattr(MockLLM, "generate", record_generate)
+    monkeypatch.setattr(socket.socket, "connect", block_network)
+    monkeypatch.setattr(socket, "create_connection", block_network)
+    monkeypatch.setattr(socket, "getaddrinfo", block_network)
+
+    result = TesterAgent(correct_env.cfg).run(correct_env.envelope())
+
+    assert len(calls) == 1
+    assert result.status == "needs_clarification"
+    assert result.outputs.tests_run == 0
+    assert result.errors[0].code == "inconclusive"
+
+
+def test_pipeline_rejects_unimplemented_provider(correct_env):
+    correct_env.cfg.llm.provider = "gemini"
+
+    with pytest.raises(NotImplementedError, match="gemini"):
+        TesterAgent(correct_env.cfg).run(correct_env.envelope())

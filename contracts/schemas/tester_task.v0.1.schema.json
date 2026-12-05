@@ -1,81 +1,202 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://northpay.invalid/contracts/tester_task.v0.1.schema.json",
-  "title": "Tester task envelope (Orchestrator to Tester)",
-  "description": "Matches Team 4's contract.py v0.1 (make_task / validate_task) for agent 'tester'. The Tester is stricter than Team 4 on safety: non-blank text, non-empty acceptance, and safe relative paths.",
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["contract_version", "run_id", "task_id", "agent", "type", "inputs", "constraints", "budget"],
-  "properties": {
-    "contract_version": {"const": "0.1"},
-    "run_id": {"type": "string", "pattern": "^run-[0-9]+$"},
-    "task_id": {"type": "string", "pattern": "^t-[0-9]+$"},
-    "agent": {"const": "tester"},
-    "type": {"const": "verify_change"},
-    "inputs": {
-      "type": "object",
+  "$defs": {
+    "Budget": {
       "additionalProperties": false,
-      "required": ["ticket_id", "task_spec", "repo_ref"],
       "properties": {
-        "ticket_id": {"$ref": "#/$defs/nonBlank"},
-        "task_spec": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["id", "title", "acceptance"],
-          "properties": {
-            "id": {"$ref": "#/$defs/nonBlank"},
-            "title": {"$ref": "#/$defs/nonBlank"},
-            "acceptance": {
-              "type": "array",
-              "minItems": 1,
-              "items": {"$ref": "#/$defs/nonBlank"}
+        "max_seconds": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
             }
-          }
+          ],
+          "title": "Max Seconds"
         },
-        "repo_ref": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["branch", "base"],
-          "properties": {
-            "branch": {"$ref": "#/$defs/nonBlank"},
-            "base": {"$ref": "#/$defs/nonBlank"}
-          }
+        "max_tokens": {
+          "minimum": 1,
+          "title": "Max Tokens",
+          "type": "integer"
         }
-      }
+      },
+      "required": [
+        "max_tokens",
+        "max_seconds"
+      ],
+      "title": "Budget",
+      "type": "object"
     },
-    "constraints": {
-      "type": "object",
+    "Constraints": {
       "additionalProperties": false,
+      "description": "Team 4 sends all three to every agent; each is optional in its contract.py.",
       "properties": {
         "allowed_paths": {
-          "type": "array",
+          "default": null,
+          "items": {
+            "not": {
+              "anyOf": [
+                {
+                  "pattern": "^[/\\\\]"
+                },
+                {
+                  "pattern": "^[A-Za-z]:"
+                },
+                {
+                  "pattern": "(^|[/\\\\])\\.\\.([/\\\\]|$)"
+                }
+              ]
+            },
+            "pattern": "\\S",
+            "type": "string"
+          },
           "minItems": 1,
-          "items": {"$ref": "#/$defs/relativePath"}
+          "title": "Allowed Paths",
+          "type": "array"
         },
-        "no_new_dependencies": {"type": "boolean"},
-        "max_iterations": {"type": "integer", "minimum": 0}
-      }
+        "max_iterations": {
+          "default": null,
+          "minimum": 0,
+          "title": "Max Iterations",
+          "type": "integer"
+        },
+        "no_new_dependencies": {
+          "default": null,
+          "title": "No New Dependencies",
+          "type": "boolean"
+        }
+      },
+      "title": "Constraints",
+      "type": "object"
     },
-    "budget": {
-      "type": "object",
+    "RepoRef": {
       "additionalProperties": false,
-      "required": ["max_tokens", "max_seconds"],
       "properties": {
-        "max_tokens": {"type": "integer", "minimum": 1},
-        "max_seconds": {"type": "number", "exclusiveMinimum": 0}
-      }
+        "base": {
+          "pattern": "\\S",
+          "title": "Base",
+          "type": "string"
+        },
+        "branch": {
+          "pattern": "\\S",
+          "title": "Branch",
+          "type": "string"
+        }
+      },
+      "required": [
+        "branch",
+        "base"
+      ],
+      "title": "RepoRef",
+      "type": "object"
+    },
+    "TaskInputs": {
+      "additionalProperties": false,
+      "properties": {
+        "repo_ref": {
+          "$ref": "#/$defs/RepoRef"
+        },
+        "task_spec": {
+          "$ref": "#/$defs/TaskSpec"
+        },
+        "ticket_id": {
+          "pattern": "\\S",
+          "title": "Ticket Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ticket_id",
+        "task_spec",
+        "repo_ref"
+      ],
+      "title": "TaskInputs",
+      "type": "object"
+    },
+    "TaskSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "acceptance": {
+          "items": {
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Acceptance",
+          "type": "array"
+        },
+        "id": {
+          "pattern": "\\S",
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "pattern": "\\S",
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "acceptance"
+      ],
+      "title": "TaskSpec",
+      "type": "object"
     }
   },
-  "$defs": {
-    "nonBlank": {"type": "string", "pattern": "\\S"},
-    "relativePath": {
-      "type": "string",
-      "pattern": "\\S",
-      "not": {"anyOf": [
-        {"pattern": "^[/\\\\]"},
-        {"pattern": "^[A-Za-z]:"},
-        {"pattern": "(^|[/\\\\])\\.\\.([/\\\\]|$)"}
-      ]}
+  "$id": "https://northpay.invalid/contracts/tester_task.v0.1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Matches Team 4's contract.py v0.1 (make_task / validate_task) for agent 'tester'.\nThe Tester is stricter than Team 4 on safety: non-blank text, non-empty acceptance,\nand safe relative paths.",
+  "properties": {
+    "agent": {
+      "const": "tester",
+      "title": "Agent",
+      "type": "string"
+    },
+    "budget": {
+      "$ref": "#/$defs/Budget"
+    },
+    "constraints": {
+      "$ref": "#/$defs/Constraints"
+    },
+    "contract_version": {
+      "const": "0.1",
+      "title": "Contract Version",
+      "type": "string"
+    },
+    "inputs": {
+      "$ref": "#/$defs/TaskInputs"
+    },
+    "run_id": {
+      "pattern": "^run-[0-9]+$",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "task_id": {
+      "pattern": "^t-[0-9]+$",
+      "title": "Task Id",
+      "type": "string"
+    },
+    "type": {
+      "const": "verify_change",
+      "title": "Type",
+      "type": "string"
     }
-  }
+  },
+  "required": [
+    "contract_version",
+    "run_id",
+    "task_id",
+    "agent",
+    "type",
+    "inputs",
+    "constraints",
+    "budget"
+  ],
+  "title": "Tester task envelope (Orchestrator to Tester)",
+  "type": "object"
 }
