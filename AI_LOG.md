@@ -412,3 +412,18 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | The updated tests first failed on the old failed status. Afterward, 121 relevant tests passed with warnings treated as errors; repository-wide Ruff passed and Bandit found no issues, with the existing demo nosec warning. The incoming backlog matches the base version. |
 | What I changed and why | Set the result status to needs_clarification and first error code to inconclusive while keeping tests_run at zero and checks logged as not_run. |
 | Outcome | The stub follows the updated S0.5 acceptance criteria; final AI log renumbering remains with Ryan. |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 32 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Project plan: technical risks for the risk register |
+| Development stage | Project planning |
+| Prompt (verbatim or summarized) | "what next", then "yes" to drafting the technical risks for the Product Owner's risk register. |
+| What the AI produced | A draft `docs/plan/PROJECT_PLAN.md` (the file was empty) with 10 technical risks, each with likelihood, impact, mitigation, owner and status: Sprint 2 size, model-provider outages, unsafe generated tests, prompt injection, the 120-second budget, Team 4 changes, the private Target_Repo, flaky concurrency tests, leaked secrets, and different Python versions locally and in CI. Placeholders for the Product Owner's sections and the team and schedule risks. |
+| What I verified | Every mitigation points to an existing ADR, backlog story or test. Checked CI's Python version (3.12) against the local one (3.14) for R10. The brief asks for at least 8 risks. |
+| What I changed and why | Left vision, roles, RACI, the sprint plan and the Definition of Ready and Done to the Product Owner, who owns the plan; only the technical risks are drafted. |
+| Outcome | Draft for the Product Owner. Entry number assumes PRs #10 and #11 merge first. |
