@@ -14,10 +14,19 @@ from __future__ import annotations
 import os
 import re
 from pathlib import Path
-from typing import Any, ClassVar, Literal
+from typing import Annotated, Any, ClassVar, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    StrictBool,
+    StrictInt,
+    ValidationError,
+    field_validator,
+)
 
 DEFAULT_CONFIG = Path(__file__).resolve().parents[2] / "config" / "tester.config.yaml"
 _COMMIT = re.compile(r"[0-9a-f]{40}")
@@ -32,6 +41,16 @@ _ENV_OVERRIDES = {
 }
 
 
+def _not_blank(value: Any) -> Any:
+    # Path("") means the current folder, so an empty setting would silently point somewhere.
+    if isinstance(value, str) and not value.strip():
+        raise ValueError("must not be empty")
+    return value
+
+
+SettingPath = Annotated[Path, BeforeValidator(_not_blank)]
+
+
 class ConfigError(Exception):
     """The trusted configuration is missing, unreadable or invalid. Raised at startup."""
 
@@ -43,7 +62,7 @@ class _Section(BaseModel):
 
 
 class RepositoryConfig(_Section):
-    path: Path
+    path: SettingPath
     # Team 4 passes base_commit in its config (ADR-0006); standalone runs may leave it unset.
     base_commit: str | None = None
 
@@ -56,28 +75,29 @@ class RepositoryConfig(_Section):
 
 
 class ApprovalsConfig(_Section):
-    file: Path
+    file: SettingPath
 
 
 class ChecksConfig(_Section):
     """Tester-only check settings (contract section 4). Never taken from the envelope."""
 
-    flaky_reruns: int = Field(default=2, ge=0, le=5)
-    mutation_testing: bool = True
-    coverage_threshold: float = Field(default=0.8, ge=0.0, le=1.0)
+    # Strict: YAML `true` must not load as 1 re-run, nor "0.8" as a number.
+    flaky_reruns: StrictInt = Field(default=2, ge=0, le=5)
+    mutation_testing: StrictBool = True
+    coverage_threshold: float = Field(default=0.8, ge=0.0, le=1.0, strict=True)
 
 
 class LLMConfig(_Section):
     provider: Literal["mock", "replay", "gemini", "ollama"]
-    responses_dir: Path
-    prompt_template: Path
+    responses_dir: SettingPath
+    prompt_template: SettingPath
     gemini_model: str = "gemini-3.1-flash-lite"
     ollama_model: str = "qwen2.5:7b"
     ollama_host: str = "http://localhost:11434"
 
 
 class ArtifactsConfig(_Section):
-    root: Path
+    root: SettingPath
 
 
 class TesterConfig(_Section):
@@ -128,7 +148,8 @@ def load_config(path: str | Path = DEFAULT_CONFIG, env: dict[str, str] | None = 
 def _resolve_paths(raw: dict[str, Any], base: Path) -> None:
     for section, key in _PATH_FIELDS:
         block = raw.get(section)
-        if isinstance(block, dict) and isinstance(block.get(key), str):
+        # Blank values are left for validation to reject, not resolved to the config folder.
+        if isinstance(block, dict) and isinstance(block.get(key), str) and block[key].strip():
             p = Path(block[key])
             block[key] = p if p.is_absolute() else (base / p).resolve()
 
