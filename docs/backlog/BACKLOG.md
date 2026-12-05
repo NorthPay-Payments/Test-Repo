@@ -305,12 +305,14 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 - THE SYSTEM SHALL NOT commit to the repository it is testing.
 - THE SYSTEM SHALL run both cases from a fresh clone by following the README, using the recorded model replay with no network.
 - THE SYSTEM SHALL report measured iterations, tokens and seconds in `metrics` (ADR-0007 asks for these per task in Sprint 2).
+- WHERE a local clone of the real target (`NorthPay-Payments/Target_Repo`) is available, THE SYSTEM SHALL run on it the same way as on the fixtures; WHERE it is not (for example in CI), that check SHALL be skipped, not failed.
 
 | Task | Description | Tests |
 | --- | --- | --- |
 | T2.4.1 | Wire all stages in `pipeline.py` | `test_seeded_defect_is_found`, `test_correct_change_passes` *(new; split from `test_correct_change_passes_with_mutation_evidence`, which moves to S3.1)* |
 | T2.4.2 | Record a real-model run for replay (`evaluation/recordings/`) | Replay run gives the same verdict |
 | T2.4.3 | Team-authored NP-101 fixtures: a correct change and a seeded change | Used by the T2.4.1 tests |
+| T2.4.4 | Optional check against the real Target_Repo: apply the fixtures' NP-101 change (correct and seeded) to a local clone found through `NORTHPAY_REPO_PATH`, run the Tester, expect the same verdicts as on the fixtures. Marked `target_repo` and skipped when no clone is set, so CI (which cannot read the private repo) stays green. Read-only: never commits or pushes to Target_Repo | `test_target_repo_seeded_defect_is_found`, `test_target_repo_correct_change_passes` *(new; run locally)* |
 
 ### S4.1 Secret scanning (3 pts) · E4 · stretch
 
