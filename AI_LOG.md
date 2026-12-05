@@ -412,3 +412,18 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | The updated tests first failed on the old failed status. Afterward, 121 relevant tests passed with warnings treated as errors; repository-wide Ruff passed and Bandit found no issues, with the existing demo nosec warning. The incoming backlog matches the base version. |
 | What I changed and why | Set the result status to needs_clarification and first error code to inconclusive while keeping tests_run at zero and checks logged as not_run. |
 | Outcome | The stub follows the updated S0.5 acceptance criteria; final AI log renumbering remains with Ryan. |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 33 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Sprint 1 close-out: ADR-0001, risk R10 (Python versions), Sprint 1 planning, review and retro |
+| Development stage | Project management; design and architecture (ADR) |
+| Prompt (verbatim or summarized) | "whats left while i wait for prs?", then "do 1 2 and 3". |
+| What the AI produced | ADR-0001 (why and how we record decisions, filling the empty file). Ruff `target-version = "py311"` and a README Setup section stating Python 3.11–3.12, the install and test commands, and where the API key goes (risk R10). `docs/sprints/sprint-1/` with `planning.md` (goal, 23 committed points, owners), `review.md` (each story with its PR and state, what was shown, feedback from the Product Owner, the Quality Lead and Team 4, and carry-overs), a `retro.md` skeleton for the team, and the Sprint 1 velocity row. |
+| What I verified | Story points match the backlog (5+5+3+2+3+3+2 = 23). PR numbers and states come from GitHub. Checked S0.3's criteria: it still needs Team 4's v1.0 confirmation, so the review does not count it as done. Ruff passes with the new target version. |
+| What I changed and why | Recorded velocity as "15 merged, 23 pending" instead of 23, because #10, #11 and the freeze are not done. Left capacity and the retro answers blank for the team, rather than inventing them. |
+| Outcome | Draft for the team. Entry number assumes PRs #10, #11 and #13 merge first. |
