@@ -84,7 +84,7 @@ northpay-tester-agent/
 
 ## Setup
 
-Python **3.11 or 3.12** (CI runs 3.12; `requires-python` is `>=3.11`). Newer versions may work, but CI does not check them, so run the checks below before opening a pull request.
+Python **3.12**, the version CI runs. Newer versions may work, but CI does not check them, so run the checks below before opening a pull request.
 
 ```bash
 python -m pip install -e ".[dev]"     # or: make install
