@@ -215,14 +215,14 @@ Sprints 3–4 stories (E3 benchmark, E5, integration with Team 4) are listed at 
 - WHEN every required check ran and passed, THE SYSTEM SHALL return verdict `pass`.
 - IF any blocking defect is found, THEN THE SYSTEM SHALL return verdict `fail`.
 - IF a required check did not run, or a test is flaky, or a criterion has no test, THEN THE SYSTEM SHALL return verdict `inconclusive`, never `pass`.
+- WHILE changed-line coverage is below the configured threshold (80 %), THE SYSTEM SHALL return verdict `inconclusive`, not `fail`: low coverage means the Tester's own tests missed code, which the Builder cannot fix, so a `fail` would loop the Builder (PO decision, Dec 4).
 - THE SYSTEM SHALL NOT report flaky tests as defects.
-- WHILE changed-line coverage is below the configured threshold, THE SYSTEM SHALL return verdict `fail`.
 - THE SYSTEM SHALL map the verdict to the shared status (pass → `succeeded`, fail → `failed` with `defects_found`, inconclusive → `needs_clarification` with `inconclusive`).
 - THE SYSTEM SHALL turn each internal finding into a contract defect whose description starts with its category and criterion, for example `[functional][AC2]`.
 
 | Task | Description | Tests |
 | --- | --- | --- |
-| T2.3.1 | Verdict rules (`reporting/report.py`) | `test_pass_when_everything_ran_and_passed`, `test_blocking_defect_fails`, `test_low_coverage_fails`, `test_required_check_not_run_is_inconclusive_not_pass`, `test_optional_check_not_run_still_passes`, `test_flaky_and_untested_criteria_are_inconclusive`, `test_not_run_checks_are_never_reported_as_passed` |
+| T2.3.1 | Verdict rules (`reporting/report.py`) | `test_pass_when_everything_ran_and_passed`, `test_blocking_defect_fails`, `test_low_coverage_is_inconclusive`, `test_coverage_at_threshold_passes`, `test_required_check_not_run_is_inconclusive_not_pass`, `test_optional_check_not_run_still_passes`, `test_flaky_and_untested_criteria_are_inconclusive`, `test_not_run_checks_are_never_reported_as_passed` |
 | T2.3.2 | Flaky detection by re-running failures; defect list builder | `test_flaky_tests_are_not_reported_as_defects`, `test_low_test_quality_defect_does_not_fail` |
 | T2.3.3 | Report artifacts (`test_report.json`, `defects.json`, `coverage.json`) | Checked by the end-to-end tests |
 | T2.3.4 | `status_for_verdict` and `to_contract_defect` in `reporting/` | `test_verdict_maps_to_team4_status`, `test_finding_becomes_builder_repair_defect`, `test_finding_without_location_has_no_file_or_line` |
@@ -249,10 +249,13 @@ Sprints 3–4 stories (E3 benchmark, E5, integration with Team 4) are listed at 
 **Acceptance criteria**
 - WHEN the change touches Python source, THE SYSTEM SHALL run Bandit on the changed files.
 - WHEN Bandit or the secret scanner reports a finding, THE SYSTEM SHALL add it to the defect list with its location.
+- IF Bandit reports a Medium or High severity finding on a line the change added, THEN THE SYSTEM SHALL return verdict `fail` (`failed` with `defects_found`), keeping Bandit's own severity on the defect. A high-only rule would let SQL injection through: Bandit rates B608 Medium (PO decision, Dec 4).
+- WHERE a Bandit finding is on a line the change did not add, THE SYSTEM SHALL report it without blocking.
 
 | Task | Description | Tests |
 | --- | --- | --- |
 | T4.2.1 | Bandit wrapper with JSON output (`security/static_analysis.py`) | `test_secret_and_bandit_findings_become_defects` |
+| T4.2.2 | Block on Medium/High Bandit findings in added lines only | `test_medium_bandit_finding_on_added_line_fails`, `test_bandit_finding_on_unchanged_line_does_not_block`, `test_low_bandit_finding_does_not_block` |
 
 ### S3.1 Changed-line mutation testing (5 pts) · E3
 
@@ -301,6 +304,6 @@ Sprints 3–4 stories (E3 benchmark, E5, integration with Team 4) are listed at 
 | L7 | NP-104 webhooks (stretch) | E1 | 4 |
 
 ## Open questions for the Product Owner
-1. Should the changed-line coverage threshold be 80 % or 90 %? (S2.3)
-2. Is Bandit's "medium" severity blocking, or only "high"? (S4.2)
+1. ~~Should the changed-line coverage threshold be 80 % or 90 %? (S2.3)~~ **Answered (Nicholas, Dec 4):** 80 %, and falling below it is `inconclusive`, not `fail`.
+2. ~~Is Bandit's "medium" severity blocking, or only "high"? (S4.2)~~ **Answered (Nicholas, Dec 4):** Medium blocks too, but only for findings on lines the change added.
 3. ~~Does Team 4 accept `outputs.verdict`?~~ Resolved 2026-12-04: Team 4's code routes on `status` only, so we fold the verdict into the status (ADR-0005, ADR-0006). Remaining questions for Team 4 are in `contracts/TESTER_CONTRACT.md` §6.
