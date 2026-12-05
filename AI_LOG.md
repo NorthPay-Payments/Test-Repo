@@ -457,3 +457,18 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Every mitigation points to an existing ADR, backlog story or test. Checked CI's Python version (3.12) against the local one (3.14) for R10. The brief asks for at least 8 risks. |
 | What I changed and why | Left vision, roles, RACI, the sprint plan and the Definition of Ready and Done to the Product Owner, who owns the plan; only the technical risks are drafted. |
 | Outcome | Draft for the Product Owner. Entry number assumes PRs #10 and #11 merge first. |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 32 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S6.1 diagrams: Quality Lead's PR #10 review |
+| Development stage | Design and architecture |
+| Prompt (verbatim or summarized) | "PR10 review" (Gueris requested changes). |
+| What the AI produced | Level 1 DFD: every edge arrow now shows its flow name as well as its number (for example "F1 task envelope"), plus a note on how generated tests reach execution through the workspace. Architecture view: replaced the unlabelled chain of arrows with labelled data flows between capabilities. Sequence diagram: added the prepared repo as a participant; Team 4 now commits the Builder's diff and our `generated_tests` to the prepared repo, not the review workspace it deletes; the guardrail branch returns the matching code (`approval_missing`, `protected_branch`, `no_test_write_scope` or `suspected_prompt_injection`); `artifacts_dir_invalid` added to the stop path; manager failure codes corrected to Team 4's lowercase `agent_timeout`, `agent_error`, `agent_protocol_error`. |
+| What I verified | Checked the sequence against Team 4's `orchestrator.py` at 0f4ac3c (`prepare_repo`, `clone_workspace`, `commit_patch(repo, ...)`, `destroy_workspace(review)`). Mermaid is not rendered locally (no Node); to be checked on GitHub. |
+| What I changed and why | Contract §1 also lists the manager codes in uppercase; left it, because the contract is frozen and the fix is Team 4's naming, not an interface change. Raise it as a one-line correction with Team 4. |
+| Outcome | Accepted; back to the Quality Lead for re-review. |

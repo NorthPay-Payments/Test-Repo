@@ -26,12 +26,27 @@ flowchart TB
         E2["Review workspace (git)"]
         E3["Artifacts store"]
     end
-    A1 & A2 --> C1 --> C3 --> C4 --> C5 --> C6 --> C7 --> C8
-    C2 -.->|"settings"| C3 & C5 & C7 & C8
-    C4 ---|"prompt / generated tests"| E1
-    C3 & C5 & C6 & C7 ---|"files, diff, runs"| E2
+    A1 -->|"task envelope, config"| C1
+    A2 -->|"task envelope"| C1
+    C1 -->|"validated task"| C3
+    C3 -->|"criteria, write scope"| C4
+    C4 -->|"prompt"| E1
+    E1 -->|"generated test source"| C4
+    C4 -->|"generated test files"| E2
+    E2 -->|"source, tests, diff"| C5
+    E2 -->|"changed files, commits"| C6
+    C5 -->|"baseline green?"| C7
+    E2 -->|"changed source lines"| C7
+    C3 -->|"block reason"| C8
+    C5 -->|"test results, coverage"| C8
+    C6 -->|"masked findings"| C8
+    C7 -->|"mutants killed / survived"| C8
+    C2 -.->|"approval, settings"| C3
+    C2 -.->|"check settings"| C5
+    C2 -.->|"mutation on/off"| C7
+    C2 -.->|"artifacts_dir"| C8
     C8 -->|"reports, generated_tests patch"| E3
-    CORE -.->|"one line per step"| C9
+    CORE -.->|"one step line per stage"| C9
 ```
 
 ## Technology view

@@ -2,7 +2,7 @@
 
 **Status: draft (S6.1, Sprint 1).** Breaks process 0 of [Level 0](dfd-level0.md) into seven processes. The external entities and stores, and every flow that crosses the edge, are the same as Level 0 (the balance check is at the end).
 
-`pipeline.py` runs the processes in order and stops early when one of them decides the result (for example, a guardrail block). Edge flows keep their Level 0 numbers (F1–F9; contents in the [Level 0 table](dfd-level0.md)). Internal flows are I1–I9 below. Every process writes its own step line (F8); only process 7's is drawn, to keep the diagram readable.
+`pipeline.py` runs the processes in order and stops early when one of them decides the result (for example, a guardrail block). Edge flows keep their Level 0 numbers and names (F1–F9; full contents in the [Level 0 table](dfd-level0.md)). Internal flows are I1–I9 below. Every process writes its own step line (F8); only process 7's is drawn, to keep the diagram readable.
 
 ```mermaid
 flowchart TB
@@ -21,33 +21,36 @@ flowchart TB
     P6(("6<br/>Mutation<br/>testing"))
     P7(("7<br/>Verdict and<br/>report"))
 
-    ORCH -->|"F1"| P1
+    ORCH -->|"F1 task envelope"| P1
     P1 -->|"I1 task"| P2
     P1 -->|"I2 rejection"| P7
-    CFG -->|"F2"| P2
-    WS -->|"F3"| P2
+    CFG -->|"F2 trusted settings"| P2
+    WS -->|"F3 source and diff"| P2
     P2 -->|"I3 block"| P7
     P2 -->|"I4 scope, criteria"| P3
-    P3 -->|"F5"| LLM
-    LLM -->|"F4"| P3
-    P3 -->|"F6"| WS
+    P3 -->|"F5 prompt"| LLM
+    LLM -->|"F4 generated test source"| P3
+    P3 -->|"F6 generated test files"| WS
     P3 -->|"I5 test map"| P7
-    CFG -->|"F2"| P4
-    WS -->|"F3"| P4
+    CFG -->|"F2 trusted settings"| P4
+    WS -->|"F3 source and diff"| P4
     P4 -->|"I6 results"| P7
     P4 -->|"I7 baseline"| P6
-    WS -->|"F3"| P5
+    WS -->|"F3 source and diff"| P5
     P5 -->|"I8 findings"| P7
-    CFG -->|"F2"| P6
-    WS -->|"F3"| P6
+    CFG -->|"F2 trusted settings"| P6
+    WS -->|"F3 source and diff"| P6
     P6 -->|"I9 mutants"| P7
-    CFG -->|"F2"| P7
-    P7 -->|"F7"| ART
-    P7 -->|"F9"| ORCH
-    P7 -->|"F8"| LOG
+    CFG -->|"F2 trusted settings"| P7
+    P7 -->|"F7 reports and patch"| ART
+    P7 -->|"F9 result envelope"| ORCH
+    P7 -->|"F8 step lines"| LOG
 ```
 
 ## Internal flows
+
+Generated tests reach execution through the review workspace: process 3 writes them there (F6), and process 4 reads them back with the repo's own tests (F3), so the tests that run are exactly the files on disk.
+
 
 | Flow | From → to | Contents |
 | --- | --- | --- |

@@ -7,29 +7,32 @@ sequenceDiagram
     autonumber
     actor Human as Human reviewer
     participant M as Team 4 manager
+    participant R as Prepared repo
     participant B as Builder agent
+    participant WS as Review workspace
     participant T as Tester (adapter + pipeline)
     participant LLM as Model provider
-    participant WS as Review workspace
 
     Human->>M: plan approval (recorded)
-    M->>B: task envelope (implement_task)
-    B-->>M: result: branch, commit, diff
-    M->>WS: clone main, apply Builder patch (not committed)
-    M->>T: run(task envelope, repo_path, config)
-    T->>T: 1 validate envelope
+    M->>R: copy the repo (history starts at main)
+    M->>B: task envelope (implement_task) on R
+    B-->>M: result: diff and check report artifacts
+    M->>M: scope and secret checks on the Builder's diff
+    M->>WS: clone R, apply the Builder's diff (not committed)
+    M->>T: run(task envelope, review workspace path, config)
+    T->>T: validate envelope
 
-    alt approval missing (or protected branch, no write scope, suspected injection)
-        T-->>M: blocked_by_guardrail / approval_missing, no defects
+    alt guardrail: approval missing, protected branch, no test write scope, or suspected injection
+        T-->>M: blocked_by_guardrail with the matching code: approval_missing, protected_branch, no_test_write_scope or suspected_prompt_injection
         M->>Human: stop the run for review, never retry the Builder
-    else workspace HEAD is not base_commit
-        T-->>M: failed / commit_mismatch, no defects
-        M->>M: stop the run (Tester could not work)
+    else workspace HEAD is not base_commit, or artifacts_dir invalid
+        T-->>M: failed / commit_mismatch or artifacts_dir_invalid, no defects
+        M->>M: stop the run (the Tester could not work)
     else checks can run
         T->>WS: read diff, HEAD, changed lines
         T->>LLM: criteria as delimited data + API shape
         LLM-->>T: generated test source
-        T->>WS: write safe tests under tests/
+        T->>WS: write the safe generated tests under tests/
         T->>WS: run existing + generated tests, coverage, Bandit, gitleaks, mutation
         T->>T: verdict
 
@@ -41,21 +44,22 @@ sequenceDiagram
             M->>Human: ask for a decision
         else verdict pass
             T-->>M: succeeded, summary, artifacts incl. generated_tests patch
-            M->>WS: apply generated_tests (scope and secret checks), commit
+            M->>R: commit the Builder's diff on the feature branch
+            M->>R: scope and secret checks on generated_tests, then commit it
             M->>Human: merge gate (approve or reject)
         end
     end
 
-    Note over M,T: Timeout, crash or invalid result: Team 4 writes failed /<br/>AGENT_TIMEOUT, AGENT_ERROR or AGENT_PROTOCOL_ERROR itself.
-    Note over M,WS: Team 4 deletes the review workspace after the call.
+    Note over M,T: Timeout, crash or invalid result: Team 4 writes failed with<br/>agent_timeout, agent_error or agent_protocol_error itself.
+    Note over M,WS: Team 4 deletes the review workspace after each Tester call,<br/>so nothing the Tester writes there survives. Commits go to the prepared repo.
 ```
 
 ## What each path returns
 
 | Path | `status` | First error code | Next step (agreed routing) |
 | --- | --- | --- | --- |
-| Approval missing | `blocked_by_guardrail` | `approval_missing` | Human; never retries the Builder |
-| Commit mismatch | `failed` | `commit_mismatch` | Run stops |
+| Guardrail (approval missing, protected branch, no write scope, suspected injection) | `blocked_by_guardrail` | `approval_missing`, `protected_branch`, `no_test_write_scope` or `suspected_prompt_injection` | Human; never retries the Builder |
+| Commit mismatch or invalid `artifacts_dir` | `failed` | `commit_mismatch` or `artifacts_dir_invalid` | Run stops |
 | Defects found | `failed` | `defects_found` | Builder retries with our defects as `repair_context` |
 | Inconclusive | `needs_clarification` | `inconclusive` / `untestable_criterion` | Human |
-| Pass | `succeeded` | none | Team 4 commits our tests, then the merge gate |
+| Pass | `succeeded` | none | Team 4 commits the Builder's diff and our tests to the prepared repo, then the merge gate |
