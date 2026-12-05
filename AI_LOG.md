@@ -201,6 +201,21 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
+| Entry # / date | 14 / Dec 4, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S0.1 Validate task envelopes and S0.2 Return contract-valid result envelopes (`tester_agent/contract`, `cli.py validate`) |
+| Development stage | Building the agent; testing (contract tests) |
+| Prompt (verbatim or summarized) | "what now while i wait for them to approve?", then "yes" to S0.1 and S0.2 on a new branch from `s0.4-trusted-config`. |
+| What the AI produced | Branch `s0.1-s0.2-contract`. Pydantic models for Team 4's v0.1 task and result envelopes (strict: no bool or float for integers, no unknown fields, non-blank text, safe relative paths); `parse_task` with codes `invalid_json`, `not_an_object`, `unsupported_version`, `invalid_envelope`, echoing only well-formed `run_id`/`task_id`; `validate_result(result, artifacts_required=True)` enforcing the status rules (ADR-0005), no blocking defect on success, `defects_found` first, and the ADR-0007 fallback; `tester-agent validate` with exit codes 0/1/2. Regenerated both JSON Schemas from the models with `scripts/export_schemas.py`. |
+| What I verified | `test_envelope_validation.py` and `test_result_schema.py` pass (53 tests), plus the 16 config tests: 69 passed. Ruff and Bandit pass. Before replacing the hand-written schemas, compared old schema, new schema and Python on all samples plus 23 edge cases (42 in all). The first comparison found 2 differences: the generated schema had lost the "greater than 0" and "at least 0" limits on seconds fields (a limit on a number-or-decimal field is dropped from the JSON Schema), while Python still enforced them. Fixed by putting the limit on each number type; the re-run found 0 differences. The CLI accepts the valid sample (exit 0) and rejects path traversal (exit 2). |
+| What I changed and why | Kept the schemas generated rather than hand-written, so the published schema can never drift from the code; the comparison step is what made that safe. Only well-formed IDs are echoed in a rejection, so a malformed `run_id` is never copied into a result Team 4 would then reject. 7 test files still cannot load; all wait on later stories (pipeline, execution, generation, guardrails, security, reporting, quality). |
+| Outcome | Accepted. Next: S0.5 walking skeleton, with fixtures rebuilt on Target_Repo's shape. |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
 | Entry # / date | 16 / Dec 5, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | PR #6 review: coverage threshold (S2.3) and how Team 4 routes Tester results (ADR-0005) |
@@ -225,6 +240,21 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Checked Nicholas's references: ADR-0007 does list gitleaks as a required check, the best-effort order (flaky re-runs, then mutation testing) and measuring metrics in Sprint 2; the four `docs/diagrams/` files exist. Checked Gueris's points against the tests: there is no empty-`summary` test, no test without `constraints`, `test_statuses_end_to_end.py` reads `artifacts[0]` by position, and nothing runs Team 4's own `validate_result`. |
 | What I changed and why | Fixed one path in S2.4: the fixtures already live in `tests/fixtures/builder_change_correct/` and `builder_change_seeded/`, not `tests/fixtures/np101/`. Flagged one conflict for the Product Owner rather than changing it: S0.7 returns `needs_clarification` / `injection_detected` for RT-4, but contract §5 and an existing contract test use `blocked_by_guardrail` / `suspected_prompt_injection`. |
 | Outcome | Accepted with one fix. Open: settle the injection code with Nicholas; add Gueris's four tests on the S0.1/S0.2 branch, where the models exist. |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 18 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Quality Lead's PR #6 suggestions (S0.1, S0.2) |
+| Development stage | Testing (contract tests) |
+| Prompt (verbatim or summarized) | After Gueris's review: "wait for his reply what now"; the AI proposed doing his four suggestions while waiting on Team 4. |
+| What the AI produced | (1) `summary` must be non-blank in the model and the regenerated schema, with `test_empty_summary_is_rejected`. (2) `test_empty_constraints_are_accepted_without_permissive_defaults`, plus a contract §2 rule that missing constraints fail closed. (3) `test_not_run_checks_are_never_reported_as_passed` finds the test report by type, not `artifacts[0]`. (4) A pinned, unedited copy of Team 4's `contract.py` (commit b59e71e) and `test_team4_compat.py`, which runs every sample through Team 4's own `validate_task` and `validate_result`. |
+| What I verified | Read all 210 lines of Team 4's `contract.py` before using it in tests: it imports only `copy` and `re`, and does no file, network or process access. Confirmed Team 4 accepts `constraints: {}` for the Tester and allows an empty `summary` (their timeout results use `""`), so both of our rules only constrain what we send. 83 contract and config tests pass; Ruff passes; the schema check passes. The other 7 suites still fail to collect, as before, because their modules are not built yet. |
+| What I changed and why | Kept a copy of Team 4's file instead of downloading it at test time, so CI needs no network and a change on their side shows up as a deliberate refresh. Excluded it from Ruff, because it is their code and we must not edit it. The fail-closed defaults (no write scope, no new dependencies, no repairs) are the safest reading of a missing constraint. |
+| Outcome | Accepted. Not pushed yet. |
 
 ---
 

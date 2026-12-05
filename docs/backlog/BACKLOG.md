@@ -48,7 +48,7 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 
 | Task | Description | Tests |
 | --- | --- | --- |
-| T0.1.1 | Pydantic task-envelope model (`contract/models.py`), with strict types (no bool-for-int, no unknown fields) | `test_valid_sample_is_accepted`, `test_valid_sample_round_trips`, `test_invalid_samples_are_rejected`, `test_team4_constraints_are_accepted` |
+| T0.1.1 | Pydantic task-envelope model (`contract/models.py`), with strict types (no bool-for-int, no unknown fields) | `test_valid_sample_is_accepted`, `test_valid_sample_round_trips`, `test_invalid_samples_are_rejected`, `test_team4_constraints_are_accepted`, `test_empty_constraints_are_accepted_without_permissive_defaults` |
 | T0.1.2 | `parse_task()` in `contract/validation.py` with error codes for malformed, non-object and unsupported-version input | `test_malformed_json_is_rejected`, `test_non_object_json_is_rejected`, `test_unsupported_version_has_its_own_code`, `test_missing_correlation_id_is_not_invented` |
 | T0.1.3 | `tester-agent validate` CLI command with documented exit codes | `test_cli_validate_exit_codes` |
 
@@ -69,9 +69,10 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 
 | Task | Description | Tests |
 | --- | --- | --- |
-| T0.2.1 | Result-envelope model with the status/errors rules above | `test_succeeded_requires_empty_errors`, `test_non_success_requires_errors`, `test_success_requires_report_and_defect_list`, `test_success_without_artifacts_dir_needs_no_artifacts`, `test_outputs_are_exactly_team4_shape`, `test_defects_use_builder_repair_shape`, `test_succeeded_cannot_carry_blocking_defects`, `test_failed_with_defects_says_defects_found`, `test_negative_counts_are_rejected` |
+| T0.2.1 | Result-envelope model with the status/errors rules above | `test_succeeded_requires_empty_errors`, `test_non_success_requires_errors`, `test_success_requires_report_and_defect_list`, `test_success_without_artifacts_dir_needs_no_artifacts`, `test_outputs_are_exactly_team4_shape`, `test_defects_use_builder_repair_shape`, `test_succeeded_cannot_carry_blocking_defects`, `test_failed_with_defects_says_defects_found`, `test_negative_counts_are_rejected`, `test_empty_summary_is_rejected` |
 | T0.2.2 | `scripts/export_schemas.py` generates the JSON Schemas from the models; CI checks they are in sync | `test_committed_schemas_match_models`, `test_input_sample_matches_json_schema`, `test_output_samples_are_valid` |
 | T0.2.3 | One sample output per status in `contracts/samples/output/` | `test_samples_cover_all_four_statuses` |
+| T0.2.4 | Check our samples against Team 4's own validators (pinned copy of their `contract.py`) | `test_team4_compat.py` |
 
 ### S0.3 Agree and freeze contract v1.0 with Team 4 (3 pts) · E0
 

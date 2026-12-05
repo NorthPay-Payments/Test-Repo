@@ -36,3 +36,4 @@ Option 3.
 - Our samples, schemas and contract tests now match Team 4, and Team 2's defects-in, defects-out loop works with our output.
 - The Tester no longer returns coverage or the list of added tests in `outputs`; reviewers read them in the artifacts. Where artifacts and generated tests should live after the workspace is deleted is an open question for Team 4 (contract §6).
 - The task schema is hand-written for now. When the Pydantic models exist, `scripts/export_schemas.py` regenerates it and the contract test keeps the two in sync.
+  - **Update (S0.1/S0.2):** done. Both schemas are now generated from `tester_agent/contract/models.py`. Before replacing the hand-written versions, the old schema, the new schema and the Python validators were run on every sample plus edge cases (42 cases) and agreed on all of them.

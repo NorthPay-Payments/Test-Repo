@@ -1,0 +1,216 @@
+# Pinned, unedited copy of Team 4's contract.py, used only by tests/contract/test_team4_compat.py.
+# Source: https://github.com/NorthPay-Payments/Govern-Repo/blob/b59e71e/contract.py
+# Commit b59e71e (2026-12-04). Team 4 owns this file; do not edit it here.
+# To refresh: copy their latest contract.py over the code below, update the commit above,
+# and run the contract tests. A failure means their contract changed.
+
+
+import copy
+import re
+
+CONTRACT_VERSION = "0.1"
+ALLOWED_STATUSES = {"succeeded", "failed", "needs_clarification", "blocked_by_guardrail"}
+AGENT_TYPES = {"planner": "create_plan", "builder": "implement_task", "tester": "verify_change"}
+
+ARTIFACT_DIFF = "diff"
+ARTIFACT_CHECK_REPORT = "check_report"
+
+TASK_KEYS = {"contract_version", "run_id", "task_id", "agent", "type",
+             "inputs", "constraints", "budget"}
+INPUT_REQUIRED = {"ticket_id", "task_spec", "repo_ref"}
+INPUT_ALLOWED = INPUT_REQUIRED | {"repair_context"}
+CONSTRAINT_KEYS = {"max_iterations", "no_new_dependencies", "allowed_paths"}
+RESULT_KEYS = {"contract_version", "run_id", "task_id", "agent", "status",
+               "outputs", "artifacts", "metrics", "errors"}
+METRIC_KEYS = {"iterations", "tokens", "seconds"}
+COMMIT_ID = re.compile(r"[0-9a-f]{40}")
+
+# Each agent has its own output shape (Team 2's schema only describes the Builder's).
+OUTPUT_DEFAULTS = {
+    "planner": {"plan": [], "task_spec": None, "open_questions": []},
+    "builder": {"branch": None, "commit": None, "summary": "", "assumptions": []},
+    "tester": {"tests_run": 0, "defects": [], "summary": ""},
+}
+
+
+class ContractError(Exception):
+    """Raised when an envelope does not follow the contract."""
+
+
+def _require(condition, message):
+    if not condition:
+        raise ContractError(message)
+
+
+def _keys(obj, name, required, allowed=None):
+    allowed = required if allowed is None else allowed
+    _require(isinstance(obj, dict), f"{name} must be an object")
+    missing, extra = required - set(obj), set(obj) - allowed
+    _require(not missing, f"{name} is missing {sorted(missing)}")
+    _require(not extra, f"{name} has unknown fields {sorted(extra)}")
+
+
+def _is_int(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _is_number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _non_empty_str(value):
+    return isinstance(value, str) and value.strip() != ""
+
+
+def make_error(code, message):
+    return {"code": code, "message": message}
+
+
+def make_task(run_id, task_id, agent, ticket_id, task_spec, repo_ref,
+              constraints, budget, repair_context=None):
+    inputs = {"ticket_id": ticket_id,
+              "task_spec": copy.deepcopy(task_spec),
+              "repo_ref": copy.deepcopy(repo_ref)}
+    if repair_context is not None:
+        inputs["repair_context"] = copy.deepcopy(repair_context)
+    task = {
+        "contract_version": CONTRACT_VERSION,
+        "run_id": run_id,
+        "task_id": task_id,
+        "agent": agent,
+        "type": AGENT_TYPES[agent],
+        "inputs": inputs,
+        "constraints": copy.deepcopy(constraints),
+        "budget": copy.deepcopy(budget),
+    }
+    validate_task(task)
+    return task
+
+
+def make_result(task, status, outputs=None, errors=None, artifacts=None, metrics=None):
+    _require(status in ALLOWED_STATUSES, f"Invalid status: {status}")
+    return {
+        "contract_version": CONTRACT_VERSION,
+        "run_id": task["run_id"],
+        "task_id": task["task_id"],
+        "agent": task["agent"],
+        "status": status,
+        "outputs": {**copy.deepcopy(OUTPUT_DEFAULTS[task["agent"]]), **(outputs or {})},
+        "artifacts": artifacts or [],
+        "metrics": {"iterations": 0, "tokens": 0, "seconds": 0, **(metrics or {})},
+        "errors": errors or [],
+    }
+
+
+def find_artifact(result, artifact_type):
+    """Return the uri of the first artifact of this type, or None."""
+    for artifact in result.get("artifacts", []):
+        if artifact.get("type") == artifact_type:
+            return artifact["uri"]
+    return None
+
+
+def validate_task(task):
+    """Agents use this to reject bad input."""
+    _keys(task, "task", TASK_KEYS)
+    _require(task["contract_version"] == CONTRACT_VERSION,
+             f"contract_version must be {CONTRACT_VERSION}")
+    _require(isinstance(task["run_id"], str) and re.fullmatch(r"run-[0-9]+", task["run_id"]),
+             "run_id must look like run-7")
+    _require(isinstance(task["task_id"], str) and re.fullmatch(r"t-[0-9]+", task["task_id"]),
+             "task_id must look like t-3")
+    _require(task["agent"] in AGENT_TYPES, f"unknown agent '{task['agent']}'")
+    _require(task["type"] == AGENT_TYPES[task["agent"]],
+             f"type must be '{AGENT_TYPES[task['agent']]}' for {task['agent']}")
+
+    inputs = task["inputs"]
+    _keys(inputs, "inputs", INPUT_REQUIRED, INPUT_ALLOWED)
+    _keys(inputs["task_spec"], "task_spec", {"id", "title", "acceptance"})
+    _require(isinstance(inputs["task_spec"]["acceptance"], list), "acceptance must be a list")
+    _keys(inputs["repo_ref"], "repo_ref", {"branch", "base"})
+    repair = inputs.get("repair_context")
+    if repair is not None:
+        _keys(repair, "repair_context", {"attempt", "defects"})
+        _require(repair["attempt"] in (2, 3), "repair attempt must be 2 or 3")
+        _require(isinstance(repair["defects"], list), "defects must be a list")
+        for defect in repair["defects"]:
+            _keys(defect, "defect", {"id", "severity", "description"},
+                  {"id", "severity", "description", "file", "line"})
+
+    _keys(task["constraints"], "constraints", set(), CONSTRAINT_KEYS)
+    budget = task["budget"]
+    _keys(budget, "budget", {"max_tokens", "max_seconds"})
+    _require(_is_int(budget["max_tokens"]) and budget["max_tokens"] >= 1,
+             "budget.max_tokens must be an integer >= 1")
+    _require(_is_number(budget["max_seconds"]) and budget["max_seconds"] > 0,
+             "budget.max_seconds must be a positive number")
+
+    if task["agent"] == "builder":
+        _validate_builder_rules(task)
+    return True
+
+
+def _validate_builder_rules(task):
+    """BUILDER_CONTRACT.md: every field required, acceptance non-empty."""
+    spec, ref = task["inputs"]["task_spec"], task["inputs"]["repo_ref"]
+    for field in ("id", "title"):
+        _require(_non_empty_str(spec[field]), f"task_spec.{field} must be a non-empty string")
+    _require(spec["acceptance"] and all(_non_empty_str(a) for a in spec["acceptance"]),
+             "task_spec.acceptance must be a non-empty list of non-empty strings")
+    for field in ("branch", "base"):
+        _require(_non_empty_str(ref[field]), f"repo_ref.{field} must be a non-empty string")
+    c = task["constraints"]
+    _require(CONSTRAINT_KEYS <= set(c), f"constraints must include {sorted(CONSTRAINT_KEYS)}")
+    _require(_is_int(c["max_iterations"]) and c["max_iterations"] >= 0,
+             "max_iterations must be an integer >= 0")
+    _require(isinstance(c["no_new_dependencies"], bool), "no_new_dependencies must be a boolean")
+    _require(isinstance(c["allowed_paths"], list) and c["allowed_paths"]
+             and all(_non_empty_str(p) for p in c["allowed_paths"]),
+             "allowed_paths must be a non-empty list of strings")
+
+
+def validate_result(result, task):
+    """The manager uses this to check an agent's answer before trusting it."""
+    _keys(result, "result", RESULT_KEYS)
+    _require(result["contract_version"] == CONTRACT_VERSION, "wrong contract_version")
+    _require(result["run_id"] == task["run_id"], "result belongs to a different run")
+    _require(result["task_id"] == task["task_id"], "result belongs to a different task")
+    _require(result["agent"] == task["agent"], "result came from a different agent")
+    _require(result["status"] in ALLOWED_STATUSES, f"invalid status '{result['status']}'")
+    _keys(result["outputs"], "outputs", set(OUTPUT_DEFAULTS[task["agent"]]))
+    _require(isinstance(result["artifacts"], list), "artifacts must be a list")
+    for artifact in result["artifacts"]:
+        _keys(artifact, "artifact", {"type", "uri"})
+    _keys(result["metrics"], "metrics", METRIC_KEYS)
+    metrics = result["metrics"]
+    _require(_is_int(metrics["iterations"]) and metrics["iterations"] >= 0,
+             "metrics.iterations must be an integer >= 0")
+    _require(_is_int(metrics["tokens"]) and metrics["tokens"] >= 0,
+             "metrics.tokens must be an integer >= 0")
+    _require(_is_number(metrics["seconds"]) and metrics["seconds"] >= 0,
+             "metrics.seconds must be a number >= 0")
+    _require(isinstance(result["errors"], list), "errors must be a list")
+    for error in result["errors"]:
+        _keys(error, "error", {"code", "message"})
+        _require(_non_empty_str(error["code"]) and _non_empty_str(error["message"]),
+                 "error code and message must be non-empty strings")
+
+    succeeded = result["status"] == "succeeded"
+    _require(not (succeeded and result["errors"]), "a succeeded result must have no errors")
+    if task["agent"] == "builder":
+        _validate_builder_result(result, succeeded)
+    return True
+
+
+def _validate_builder_result(result, succeeded):
+    """BUILDER_CONTRACT.md: what success requires, and that failures explain themselves."""
+    if not succeeded:
+        _require(result["errors"], "a non-succeeded builder result must explain itself in errors")
+        return
+    out = result["outputs"]
+    _require(_non_empty_str(out["branch"]), "a succeeded builder result needs a branch")
+    _require(isinstance(out["commit"], str) and COMMIT_ID.fullmatch(out["commit"]),
+             "a succeeded builder result needs the full 40-character commit id")
+    kinds = {a["type"] for a in result["artifacts"]}
+    _require({ARTIFACT_DIFF, ARTIFACT_CHECK_REPORT} <= kinds,
+             "a succeeded builder result needs a diff and a check_report artifact")

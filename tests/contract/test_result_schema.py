@@ -122,3 +122,14 @@ def test_negative_counts_are_rejected(field, load_sample):
     data[section][key] = -1
     with pytest.raises(ValidationError):
         validate_result(data)
+
+
+@pytest.mark.parametrize("summary", ["", "   ", "\n"])
+def test_empty_summary_is_rejected(summary, load_sample):
+    """Team 4 shows `summary` at the merge gate, so the Tester never sends a blank one."""
+    data = copy.deepcopy(load_sample("output/succeeded.json"))
+    data["outputs"]["summary"] = summary
+    with pytest.raises(ValidationError, match="summary"):
+        validate_result(data)
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(data, _schema("tester_result.v0.1.schema.json"))

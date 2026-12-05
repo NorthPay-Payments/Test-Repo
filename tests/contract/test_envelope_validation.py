@@ -78,3 +78,16 @@ def test_cli_validate_exit_codes(tmp_path, load_sample, capsys):
     assert cli_main(["validate", "--task", str(bad)]) == 2
     err = json.loads(capsys.readouterr().err)
     assert err["rejected"] is True and err["code"] == "invalid_envelope"
+
+
+def test_empty_constraints_are_accepted_without_permissive_defaults(load_sample):
+    """Team 4's contract.py makes every constraint optional for the Tester, so `{}` is valid.
+    Nothing may be filled in with a permissive value: a missing constraint stays unset, and
+    the pipeline applies the fail-closed rules in contract section 2."""
+    raw = load_sample("input/valid_np101_verify.json")
+    raw["constraints"] = {}
+    task = parse_task(raw)
+    assert task.constraints.allowed_paths is None
+    assert task.constraints.no_new_dependencies is None
+    assert task.constraints.max_iterations is None
+    assert task.constraints.model_dump(exclude_none=True) == {}

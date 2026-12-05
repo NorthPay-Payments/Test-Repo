@@ -46,4 +46,4 @@ norecursedirs = [".*", "*.egg", "build", "dist", "venv", ".venv", "fixtures"]
 [tool.ruff]
 line-length = 100
 src = ["src", "tests"]
-extend-exclude = ["tests/fixtures"]
+extend-exclude = ["tests/fixtures", "tests/contract/team4_contract.py"]
