@@ -21,7 +21,7 @@ sequenceDiagram
 
     alt approval missing (or protected branch, no write scope, suspected injection)
         T-->>M: blocked_by_guardrail / approval_missing, no defects
-        M->>Human: stop the run for review (routing asked 2026-12-05, not yet agreed)
+        M->>Human: stop the run for review, never retry the Builder
     else workspace HEAD is not base_commit
         T-->>M: failed / commit_mismatch, no defects
         M->>M: stop the run (Tester could not work)
@@ -54,7 +54,7 @@ sequenceDiagram
 
 | Path | `status` | First error code | Next step (agreed routing) |
 | --- | --- | --- | --- |
-| Approval missing | `blocked_by_guardrail` | `approval_missing` | Asked Team 4 on 2026-12-05 to send it to a human; not yet agreed |
+| Approval missing | `blocked_by_guardrail` | `approval_missing` | Human; never retries the Builder |
 | Commit mismatch | `failed` | `commit_mismatch` | Run stops |
 | Defects found | `failed` | `defects_found` | Builder retries with our defects as `repair_context` |
 | Inconclusive | `needs_clarification` | `inconclusive` / `untestable_criterion` | Human |
