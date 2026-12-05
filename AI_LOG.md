@@ -426,4 +426,19 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What the AI produced | A draft `docs/plan/PROJECT_PLAN.md` (the file was empty) with 10 technical risks, each with likelihood, impact, mitigation, owner and status: Sprint 2 size, model-provider outages, unsafe generated tests, prompt injection, the 120-second budget, Team 4 changes, the private Target_Repo, flaky concurrency tests, leaked secrets, and different Python versions locally and in CI. Placeholders for the Product Owner's sections and the team and schedule risks. |
 | What I verified | Every mitigation points to an existing ADR, backlog story or test. Checked CI's Python version (3.12) against the local one (3.14) for R10. The brief asks for at least 8 risks. |
 | What I changed and why | Left vision, roles, RACI, the sprint plan and the Definition of Ready and Done to the Product Owner, who owns the plan; only the technical risks are drafted. |
-| Outcome | Draft for the Product Owner. Entry number assumes PRs #10 and #11 merge first. |
+| Outcome | Draft for the Product Owner. Entry number assumes PRs #10 and #11 merge first. | 
+
+
+---
+
+| Field | Nicholas Taormina |
+|---|---|
+| Entry # / date | 33 / Dec 5, 2026, 3:29 pm |
+| Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
+| Slice | Project plan: complete `docs/plan/PROJECT_PLAN.md` |
+| Development stage | Project planning |
+| Prompt (verbatim or summarized) | Asked whether we need `PROJECT_PLAN.md` or whether it belongs to the Plan team. Then attached Ryan's draft (technical risks R1–R10) with "Here is the draft. Review it and make any necessary edits". |
+| What the AI produced | An answer that every team writes its own project plan (brief §7.1) and that Team 1's plan covers only the Planner. A completed plan: vision and scope with success measures per ticket, roles and RACI, work breakdown, sprint plan with current status, estimation approach, dependencies, Definition of Ready and Done, test levels, ceremonies, tools, and a change log. New team and schedule risks R11–R17, and updates to R1, R4, R5, R6 and R10 after reading Test-Repo, Govern-Repo and the open PRs.|
+| What I verified | The AI checked its claims against the repos on Dec 5 (Sprint 1 progress, open PRs, the CI failure, Team 4's budget and routing in Govern-Repo `0f4ac3c`). I then checked the plan myself: all ten sections listed in the brief's §7.1 are present, and the register has 17 risks against the 8 required. The roles table matches the README and PR #12. PRs #10–#13 are still open. The latest CI run on `main` fails at the pytest step, as R11 says. The sprint points match `BACKLOG.md` (Sprint 1 23 points; Sprint 2 32 plus 5 stretch). |
+| What I changed and why | Nothing; The open decisions are listed under Outcome for the team to settle. |
+| Outcome | Accepted as a draft for team review in PR #13. To be settled at Sprint 2 planning: the proposed 70 % seeded-defect detection target, one accountable AI Practice Lead (R17), the Scrum of Scrums representative, and the Scrum Masters for Sprints 3 and 4. |
