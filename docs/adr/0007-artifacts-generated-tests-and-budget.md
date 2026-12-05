@@ -1,6 +1,6 @@
 # ADR-0007: Where Tester artifacts and generated tests go, and the Tester's budget
 
-- **Status:** Accepted (Sprint 0). Team 4 agreed to all three requests on 2026-12-04, in the cross-team chat. Not yet implemented in Govern-Repo (still commit `b59e71e` on 2026-12-04); the fallbacks below apply until it is.
+- **Status:** Accepted (Sprint 0). Team 4 agreed to all three requests on 2026-12-04, in the cross-team chat, including a budget of **20,000 tokens and 120 seconds** for the Tester. Not yet implemented in Govern-Repo (still commit `b59e71e` on 2026-12-04); the fallbacks below apply until it is.
 - **Date:** 2026-12-04
 
 ## Context
@@ -29,13 +29,13 @@ Team 4 owns the shared schemas and the orchestrator, so each fix below is a requ
 
 ### Budget
 1. **Accept 4,000 tokens and 60 seconds.** Generation would have to be skipped or cut to one criterion.
-2. **Ask Team 4 for the brief's example budget for the Tester: 60,000 tokens and 300 seconds.** `call_agent` already takes `max_seconds` per call, so a per-agent budget is a small change.
+2. **Ask Team 4 for a Tester budget sized to Target_Repo: 20,000 tokens and 120 seconds.** Below the brief's Appendix B example (60,000 / 300), because the target is a small standard-library app, and a smaller cap means a stuck Tester fails faster and a looping bug burns less free-tier quota. `call_agent` already takes `max_seconds` per call, so a per-agent budget is a small change.
 3. **Either way, degrade in a fixed order** when the budget runs short, and report what was skipped.
 
 ## Decision
 - **Artifacts: option 2.** We ask Team 4 for `config["artifacts_dir"]`. It comes from trusted config, never from the envelope, so a ticket cannot redirect our writes. The Tester rejects an `artifacts_dir` that is missing, relative or inside `repo_path`. `summary` also always carries the essentials (tests run, pass/fail counts, flaky count, changed-line coverage, scan results), because it is what Team 4 shows at the merge gate. **Fallback if Team 4 declines:** we return no artifacts, and `summary` carries everything.
 - **Generated tests: option 2.** The Tester writes its tests in the workspace, runs them there, and returns them as a `generated_tests` artifact: a unified diff that touches only paths under both `tests/` and `constraints.allowed_paths`. The Tester still never commits. **Fallback if Team 4 declines:** the patch stays an artifact for the human at the merge gate. Because "tests added to the branch" is a required Tester output in the brief (§4), we do not accept the gap silently: we raise it with the instructor, who decides scope (brief, page 1), and list it as an open risk in the project plan until it is settled.
-- **Budget: options 2 and 3.** We ask Team 4 for 60,000 tokens and 300 seconds for the Tester. Whatever we get, the Tester spends it in this order and stops adding work when it runs out:
+- **Budget: options 2 and 3.** We asked Team 4 for **20,000 tokens and 120 seconds** for the Tester, and they agreed. That fits our own estimate for Target_Repo, a small standard-library app (about 3,000–6,000 tokens per generation call, 2–3 calls per task; not measured). Whatever we get, the Tester spends it in this order and stops adding work when it runs out:
   1. **Required checks** (always run or the result is not `succeeded`): run the repo's existing tests and the generated tests, changed-line coverage, Bandit, gitleaks.
   2. **Best-effort checks** (skipped first when the budget is short): flaky re-runs beyond the first, mutation testing (ADR-0004).
 

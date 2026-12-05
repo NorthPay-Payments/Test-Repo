@@ -127,7 +127,7 @@ Team 4 routes on `status` only. A `succeeded` Tester result goes to the **merge*
 1. **Inconclusive and Tester failures:** today any non-`succeeded` result retries the Builder. Can `needs_clarification` from the Tester go to a human, and can a `failed` result without `defects_found` skip the Builder retry?
 2. **Artifacts:** ~~where should the Tester write them?~~ **Agreed 2026-12-04 (ADR-0007):** Team 4 adds `artifacts_dir` to `make_config()`. Implementation pending.
 3. **Generated tests:** ~~who commits them?~~ **Agreed 2026-12-04 (ADR-0007):** the Tester returns a `generated_tests` patch; after a `succeeded` Tester result, Team 4 applies it to the prepared repo with the same scope and secret checks as the Builder's patch, and commits it before the merge gate. Implementation pending.
-4. **Budget:** ~~4,000 tokens and 60 seconds~~ **Agreed 2026-12-04 (ADR-0007):** 60,000 tokens and 300 seconds for the Tester (the brief's Appendix B example). Implementation pending; until then the budget is 4,000 / 60 and the Tester skips best-effort checks first.
+4. **Budget:** ~~4,000 tokens and 60 seconds~~ **Agreed 2026-12-04 (ADR-0007):** 20,000 tokens and 120 seconds for the Tester, sized to Target_Repo. Implementation pending; until then the budget is 4,000 / 60 and the Tester skips best-effort checks first.
 5. **Target repo:** ~~please share the link~~ **Answered:** the private `NorthPay-Payments/Target_Repo` (`app.py` + unittest tests in `tests/`, standard library only).
 
 ## 7. Contract tests
