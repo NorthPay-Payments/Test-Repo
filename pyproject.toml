@@ -38,5 +38,8 @@ norecursedirs = [".*", "*.egg", "build", "dist", "venv", ".venv", "fixtures"]
 
 [tool.ruff]
 line-length = 100
+# Match the oldest supported Python (requires-python), so newer-only syntax is flagged
+# even on a laptop running a newer version. CI runs 3.12.
+target-version = "py311"
 src = ["src", "tests"]
 extend-exclude = ["tests/fixtures", "tests/contract/team4_contract.py"]

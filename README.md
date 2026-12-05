@@ -82,6 +82,18 @@ northpay-tester-agent/
 └── artifacts/                     Run output: reports and logs (not committed)
 ```
 
+## Setup
+
+Python **3.11 or 3.12** (CI runs 3.12; `requires-python` is `>=3.11`). Newer versions may work, but CI does not check them, so run the checks below before opening a pull request.
+
+```bash
+python -m pip install -e ".[dev]"     # or: make install
+TESTER_LLM=mock pytest                # or: make test (no network, no API key)
+ruff check src tests                  # or: make lint
+```
+
+For a real model, copy `.env.example` to `.env` and set `GEMINI_API_KEY` there (never commit it; ADR-0003).
+
 ## Ground rules
 
 - Use synthetic data only. Never commit secrets, keys, or real card numbers.
