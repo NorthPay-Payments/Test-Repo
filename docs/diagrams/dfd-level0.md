@@ -2,43 +2,42 @@
 
 **Status: draft (S6.1, Sprint 1).** Shows the design agreed in [the contract](../../contracts/TESTER_CONTRACT.md) and ADRs 0003–0007. Most modules are not built yet; S6.2 checks this against the code in Week 9.
 
-The whole Tester is one process (0). Everything outside it is an external entity (rectangle) or a data store (cylinder). Every arrow carries the data named on it.
+The whole Tester is one process (0). Everything outside it is an external entity (rectangle) or a data store (cylinder). Each arrow is labelled with its flow number and data; the table below lists what each flow contains.
 
 ```mermaid
-flowchart LR
-    ORCH["Team 4 Orchestrator<br/>(manager)"]
-    CFG[("Trusted config<br/>Team 4 make_config()<br/>or config/tester.config.yaml")]
-    WS[("Review workspace<br/>clone of main + Builder patch,<br/>not committed")]
-    LLM["Model provider<br/>Gemini / Ollama / mock / replay"]
-    ART[("Artifacts store<br/>artifacts_dir/run_id/task_id/")]
-    LOG[("Step log<br/>JSONL")]
-
+flowchart TB
+    ORCH["Team 4 Orchestrator"]
+    CFG[("Trusted config")]
+    LLM["Model provider"]
     P0(("0<br/>Tester Agent"))
+    WS[("Review workspace")]
+    ART[("Artifacts store")]
+    LOG[("Step log")]
 
-    ORCH -->|"task envelope<br/>(criteria, repo_ref, constraints, budget)"| P0
-    CFG -->|"approval, base_commit, check commands,<br/>approved dependencies, artifacts_dir,<br/>Tester check settings"| P0
-    WS -->|"source files, diff vs base, HEAD commit"| P0
-    P0 -->|"generated test files (tests/ only)"| WS
-    P0 -->|"prompt: criteria as delimited data + API shape"| LLM
-    LLM -->|"generated test source, token counts"| P0
-    P0 -->|"report files + generated_tests patch"| ART
-    P0 -->|"one line per step (run_id, task_id, step, outcome)"| LOG
-    P0 -->|"result envelope<br/>(status, tests_run, defects, summary,<br/>artifact uris, metrics, errors)"| ORCH
+    ORCH -->|"F1 task envelope"| P0
+    P0 -->|"F9 result envelope"| ORCH
+    CFG -->|"F2 trusted settings"| P0
+    P0 -->|"F5 prompt"| LLM
+    LLM -->|"F4 generated test source"| P0
+    WS -->|"F3 source and diff"| P0
+    P0 -->|"F6 generated test files"| WS
+    P0 -->|"F7 reports and patch"| ART
+    P0 -->|"F8 step lines"| LOG
 ```
 
 ## Inputs and outputs (the balance rule for Level 1)
 
-| Direction | Data flow | From / to |
-| --- | --- | --- |
-| In | Task envelope | Team 4 Orchestrator |
-| In | Trusted config | Team 4's `make_config()`, or the config file when run standalone |
-| In | Source files, diff, HEAD commit | Review workspace |
-| In | Generated test source, token counts | Model provider |
-| Out | Result envelope | Team 4 Orchestrator |
-| Out | Generated test files | Review workspace (`tests/` only; Team 4 deletes the workspace after the call) |
-| Out | Prompt | Model provider |
-| Out | Report files and `generated_tests` patch | Artifacts store |
-| Out | Step log lines | Step log |
+| Flow | Direction | Data | From / to | Contents |
+| --- | --- | --- | --- | --- |
+| F1 | In | Task envelope | Team 4 Orchestrator | criteria, `repo_ref`, constraints, budget |
+| F2 | In | Trusted settings | Team 4's `make_config()`, or `config/tester.config.yaml` standalone | approval, `base_commit`, check commands, approved dependencies, `artifacts_dir`, Tester check settings |
+| F3 | In | Source and diff | Review workspace (clone of `main` + Builder patch, not committed) | source files, diff against base, `HEAD` commit |
+| F4 | In | Generated test source | Model provider (Gemini, Ollama, mock or replay) | test code, token counts |
+| F5 | Out | Prompt | Model provider | acceptance criteria as delimited data, the API shape (not implementation bodies) |
+| F6 | Out | Generated test files | Review workspace | new files under `tests/` only; Team 4 deletes the workspace after the call |
+| F7 | Out | Reports and patch | Artifacts store (`artifacts_dir/run_id/task_id/`) | report files, `generated_tests` patch |
+| F8 | Out | Step lines | Step log (JSONL) | one line per step: `run_id`, `task_id`, step, outcome |
+| F9 | Out | Result envelope | Team 4 Orchestrator | status, `tests_run`, defects, summary, artifact uris, metrics, errors |
 
 [Level 1](dfd-level1.md) must show exactly these flows at its edge.
 

@@ -2,7 +2,7 @@
 
 **Status: draft (S6.1, Sprint 1).** Breaks process 0 of [Level 0](dfd-level0.md) into seven processes. The external entities and stores, and every flow that crosses the edge, are the same as Level 0 (the balance check is at the end).
 
-`pipeline.py` runs the processes in order and stops early when one of them decides the result (for example, a guardrail block). Each process also writes one line to the step log; those arrows are summarised in the table below instead of being drawn seven times.
+`pipeline.py` runs the processes in order and stops early when one of them decides the result (for example, a guardrail block). Edge flows keep their Level 0 numbers (F1–F9; contents in the [Level 0 table](dfd-level0.md)). Internal flows are I1–I9 below. Every process writes its own step line (F8); only process 7's is drawn, to keep the diagram readable.
 
 ```mermaid
 flowchart TB
@@ -16,43 +16,52 @@ flowchart TB
     P1(("1<br/>Validate<br/>envelope"))
     P2(("2<br/>Preflight<br/>guardrails"))
     P3(("3<br/>Generate<br/>tests"))
-    P4(("4<br/>Run tests and<br/>measure coverage"))
+    P4(("4<br/>Run tests,<br/>coverage"))
     P5(("5<br/>Security<br/>scans"))
-    P6(("6<br/>Mutation testing<br/>(best effort)"))
+    P6(("6<br/>Mutation<br/>testing"))
     P7(("7<br/>Verdict and<br/>report"))
 
-    ORCH -->|"task envelope"| P1
-    P1 -->|"rejection (code, message)"| P7
-    P1 -->|"validated task"| P2
-
-    CFG -->|"approval, base_commit,<br/>approved dependencies"| P2
-    WS -->|"HEAD commit, diff vs base"| P2
-    P2 -->|"block reason"| P7
-    P2 -->|"write scope, changed lines,<br/>acceptance criteria"| P3
-
-    P3 -->|"prompt: criteria as delimited data + API shape"| LLM
-    LLM -->|"generated test source, token counts"| P3
-    P3 -->|"safe generated test files"| WS
-    P3 -->|"test-to-criterion map, untestable criteria,<br/>tokens, iterations"| P7
-
-    CFG -->|"check commands, flaky_reruns,<br/>coverage threshold"| P4
-    WS -->|"source and test files"| P4
-    P4 -->|"per-test outcomes, flaky tests,<br/>changed-line coverage"| P7
-    P4 -->|"baseline green?"| P6
-
-    WS -->|"changed files, commits base..head"| P5
-    P5 -->|"masked findings (Bandit, secrets, cards)"| P7
-
-    CFG -->|"mutation_testing on/off"| P6
-    WS -->|"changed source lines"| P6
-    P6 -->|"mutants killed / survived / not run"| P7
-
-    CFG -->|"artifacts_dir"| P7
-    P7 -->|"report files + generated_tests patch"| ART
-    P7 -->|"result envelope"| ORCH
-
-    P1 & P2 & P3 & P4 & P5 & P6 & P7 -.->|"step line"| LOG
+    ORCH -->|"F1"| P1
+    P1 -->|"I1 task"| P2
+    P1 -->|"I2 rejection"| P7
+    CFG -->|"F2"| P2
+    WS -->|"F3"| P2
+    P2 -->|"I3 block"| P7
+    P2 -->|"I4 scope, criteria"| P3
+    P3 -->|"F5"| LLM
+    LLM -->|"F4"| P3
+    P3 -->|"F6"| WS
+    P3 -->|"I5 test map"| P7
+    CFG -->|"F2"| P4
+    WS -->|"F3"| P4
+    P4 -->|"I6 results"| P7
+    P4 -->|"I7 baseline"| P6
+    WS -->|"F3"| P5
+    P5 -->|"I8 findings"| P7
+    CFG -->|"F2"| P6
+    WS -->|"F3"| P6
+    P6 -->|"I9 mutants"| P7
+    CFG -->|"F2"| P7
+    P7 -->|"F7"| ART
+    P7 -->|"F9"| ORCH
+    P7 -->|"F8"| LOG
 ```
+
+## Internal flows
+
+| Flow | From → to | Contents |
+| --- | --- | --- |
+| I1 | 1 → 2 | validated task |
+| I2 | 1 → 7 | rejection code and message |
+| I3 | 2 → 7 | block or stop reason (`approval_missing`, `commit_mismatch`, …) |
+| I4 | 2 → 3 | write scope, changed lines, acceptance criteria |
+| I5 | 3 → 7 | test-to-criterion map, untestable criteria, tokens, iterations |
+| I6 | 4 → 7 | per-test outcomes, flaky tests, changed-line coverage |
+| I7 | 4 → 6 | whether the baseline suite is green |
+| I8 | 5 → 7 | masked findings (Bandit, secrets, card numbers) |
+| I9 | 6 → 7 | mutants killed, survived or not run |
+
+Which parts of F2 and F3 each process reads: 2 reads approval, `base_commit` and approved dependencies, plus `HEAD` and the diff; 4 reads check commands, `flaky_reruns` and the coverage threshold, plus source and tests; 5 reads changed files and the commits `base..head`; 6 reads `mutation_testing`, plus changed source lines; 7 reads `artifacts_dir`.
 
 ## Processes and the modules that will hold them
 
@@ -71,13 +80,14 @@ flowchart TB
 
 | Level 0 flow | Level 1 process(es) at the edge |
 | --- | --- |
-| Task envelope in | 1 |
-| Trusted config in | 2, 4, 6, 7 |
-| Source, diff, HEAD in | 2, 4, 5, 6 |
-| Generated test source in / prompt out | 3 |
-| Generated test files out to workspace | 3 |
-| Report files and `generated_tests` patch out | 7 |
-| Step log lines out | 1–7 |
-| Result envelope out | 7 |
+| F1 task envelope in | 1 |
+| F2 trusted settings in | 2, 4, 6, 7 |
+| F3 source and diff in | 2, 4, 5, 6 |
+| F4 generated test source in | 3 |
+| F5 prompt out | 3 |
+| F6 generated test files out | 3 |
+| F7 reports and patch out | 7 |
+| F8 step lines out | 1–7 |
+| F9 result envelope out | 7 |
 
 No flow appears here that is not on Level 0, and none of Level 0's flows is missing.
