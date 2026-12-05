@@ -20,7 +20,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = REPO_ROOT / "tests" / "fixtures"
-RUN_ID, TASK_ID, TICKET = "run-demo-0001", "t-004", "NP-101"
+RUN_ID, TASK_ID, TICKET = "run-9001", "t-004", "NP-101"  # Team 4 format: run-N, t-N
 
 ACCEPTANCE = [
     "WHEN a refund exceeds the captured amount minus earlier refunds, THE SYSTEM SHALL return 422.",
@@ -77,17 +77,20 @@ def build_demo_sandbox(dest: Path, variant: str = "seeded", fixtures: Path = FIX
         "inputs": {
             "ticket_id": TICKET,
             "task_spec": {"id": "T2.1", "title": "Add partial refund validation", "acceptance": ACCEPTANCE},
-            "repo_ref": {"branch": "np-101/refunds", "base": "main", "commit": commit},
+            "repo_ref": {"branch": "np-101/refunds", "base": "main"},
         },
+        # Team 4 sends these three constraints to every agent; flaky re-runs and
+        # mutation testing are Tester settings in trusted config, not the envelope.
         "constraints": {
-            "allowed_paths": ["tests/"],
-            "max_generation_attempts": 2,
-            "flaky_reruns": 2,
-            "mutation_testing": True,
+            "allowed_paths": ["src/", "tests/"],
+            "no_new_dependencies": True,
+            "max_iterations": 2,
         },
         "budget": {"max_tokens": 60000, "max_seconds": 300},
     }
     (dest / "task.NP-101.json").write_text(json.dumps(task, indent=2) + "\n", encoding="utf-8")
+    # The commit goes in trusted config (Team 4's base_commit), never in the envelope.
+    (dest / "base_commit.txt").write_text(commit + "\n", encoding="utf-8")
     return task
 
 
@@ -96,9 +99,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--dest", default="sandbox")
     p.add_argument("--variant", choices=["seeded", "correct"], default="seeded")
     a = p.parse_args(argv)
-    task = build_demo_sandbox(Path(a.dest), a.variant)
+    build_demo_sandbox(Path(a.dest), a.variant)
     print(f"sandbox ready: {Path(a.dest) / 'northpay-sandbox-api'}")
-    print(f"builder commit: {task['inputs']['repo_ref']['commit']}")
+    print(f"builder commit: {(Path(a.dest) / 'base_commit.txt').read_text().strip()}")
     print(f"task envelope: {Path(a.dest) / 'task.NP-101.json'}")
     return 0
 

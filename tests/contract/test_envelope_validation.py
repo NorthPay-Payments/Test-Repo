@@ -21,6 +21,14 @@ def test_valid_sample_is_accepted(load_sample):
     assert task.run_id == "run-0007" and task.task_id == "t-004"
 
 
+def test_team4_constraints_are_accepted(load_sample):
+    """Team 4's orchestrator sends exactly these constraints to every agent."""
+    task = parse_task(load_sample("input/valid_np101_verify.json"))
+    assert task.constraints.allowed_paths == ["app.py", "tests/"]
+    assert task.constraints.no_new_dependencies is True
+    assert task.constraints.max_iterations == 3
+
+
 def test_valid_sample_round_trips(load_sample):
     raw = load_sample("input/valid_np101_verify.json")
     assert json.loads(parse_task(raw).model_dump_json()) == raw

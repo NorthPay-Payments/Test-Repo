@@ -120,3 +120,18 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Ran Bandit and gitleaks locally before pushing. gitleaks found no leaks. Bandit failed on 2 low-severity findings in `demo.py` (B404 importing subprocess, B603 calling it), so the new step would have gone red. Checked that v7 of both actions declares `node24`. The workflow YAML parses. |
 | What I changed and why | Marked the 2 Bandit findings `# nosec` with a reason on the line above, because the agent must run real tools (brief §5) and the call uses a fixed command with no shell. Suppressing those 2 lines is narrower than raising Bandit's severity threshold for all code. The AI's first attempt put each reason after `nosec`, which Bandit misread as test IDs, and a comment inside the import block, which Ruff rejected (I001); both fixed. pytest stays red on purpose until S0.4 and S0.1 are built, so the failure isn't hidden. |
 | Outcome | Modified, then accepted. |
+
+---
+
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 9 / Dec 4, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | E0 Contract – align the Tester contract with Team 4 (S0.1–S0.3, new S0.6) |
+| Development stage | Design and architecture (contract, ADRs); testing (contract tests) |
+| Prompt (verbatim or summarized) | "can you look at the other repos and see the full context?", then "perform all corrections". |
+| What the AI produced | Read Govern-Repo (Team 4), Build-Repo (Team 2) and Plan-Repo (Team 1). Found that our Tester contract did not match Team 4's `contract.py`, so every integrated run would fail: outputs (Team 4 accepts only `tests_run`, `defects`, `summary`), defect shape, `repo_ref.commit`, constraint names, ID format, and how a found bug is reported. Then: regenerated all contract samples and golden envelopes in Team 4's shape; rewrote the v0.1 JSON Schemas; updated the contract and end-to-end tests and added tests for the verdict-to-status mapping, the defect mapping and Team 4's `run(task, repo_path, config)` entry point; updated `demo.py`; wrote `TESTER_CONTRACT.md`; reversed ADR-0005; added ADR-0006; added a note to ADR-0002 (real repo is `app.py` + unittest); updated the backlog (new story S0.6). |
+| What I verified | All samples and golden envelopes checked against the new schemas: the valid one passes, all 18 invalid ones are rejected, all 6 outputs pass, and an extra `verdict` field or extra defect field is rejected. The demo builds an envelope that passes the schema. Ruff and Bandit pass. Every test named in the backlog exists. The AI tried to run Team 4's own validator on our samples, but that was blocked because it runs code downloaded from another repo; still to do by hand. pytest cannot run yet because `src/tester_agent/` is still empty. |
+| What I changed and why | Decided to adopt Team 4's shape (ADR-0006) instead of asking them to change, because they own the schemas and integration is graded jointly. Reversed our earlier `verdict` decision (ADR-0005), because Team 4 routes on `status` only and a `succeeded` + `verdict: fail` result would have gone to the merge gate. Kept the verdict as an internal concept. Listed 5 open questions for Team 4 in the contract. |
+| Outcome | Accepted, pending Team 4 review of `TESTER_CONTRACT.md`. |

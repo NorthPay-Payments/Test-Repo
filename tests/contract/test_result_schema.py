@@ -47,13 +47,16 @@ def test_samples_cover_all_four_statuses(load_sample):
 
 
 def test_succeeded_requires_empty_errors(load_sample):
-    data = copy.deepcopy(load_sample("output/succeeded_verdict_pass.json"))
+    data = copy.deepcopy(load_sample("output/succeeded.json"))
     data["errors"] = [{"code": "x", "message": "y"}]
     with pytest.raises(ValidationError):
         validate_result(data)
 
 
-@pytest.mark.parametrize("name", ["failed.json", "needs_clarification.json", "blocked_by_guardrail.json"])
+@pytest.mark.parametrize("name", [
+    "failed_defects_found.json", "failed_commit_mismatch.json", "needs_clarification.json",
+    "needs_clarification_inconclusive.json", "blocked_by_guardrail.json",
+])
 def test_non_success_requires_errors(name, load_sample):
     data = copy.deepcopy(load_sample(f"output/{name}"))
     data["errors"] = []
@@ -62,24 +65,51 @@ def test_non_success_requires_errors(name, load_sample):
 
 
 def test_success_requires_report_and_defect_list(load_sample):
-    data = copy.deepcopy(load_sample("output/succeeded_verdict_pass.json"))
+    data = copy.deepcopy(load_sample("output/succeeded.json"))
     data["artifacts"] = [a for a in data["artifacts"] if a["type"] != "defect_list"]
     with pytest.raises(ValueError, match="defect_list"):
         validate_result(data)
 
 
-def test_success_with_added_tests_requires_full_commit(load_sample):
-    data = copy.deepcopy(load_sample("output/succeeded_verdict_pass.json"))
-    data["outputs"]["commit"] = None
-    with pytest.raises(ValueError, match="commit"):
-        validate_result(data)
-    data["outputs"]["commit"] = "a1f3c9e"
+def test_outputs_are_exactly_team4_shape(load_sample):
+    """Team 4's validate_result accepts exactly tests_run, defects and summary for the Tester."""
+    data = copy.deepcopy(load_sample("output/succeeded.json"))
+    assert set(data["outputs"]) == {"tests_run", "defects", "summary"}
+    data["outputs"]["verdict"] = "pass"
     with pytest.raises(ValidationError):
         validate_result(data)
 
 
-def test_negative_metrics_are_rejected(load_sample):
-    data = copy.deepcopy(load_sample("output/succeeded_verdict_pass.json"))
-    data["metrics"]["tokens"] = -1
+def test_defects_use_builder_repair_shape(load_sample):
+    """Team 4 passes our defects to the Builder as repair_context: id, severity, description, file, line."""
+    data = copy.deepcopy(load_sample("output/failed_defects_found.json"))
+    assert set(data["outputs"]["defects"][0]) <= {"id", "severity", "description", "file", "line"}
+    data["outputs"]["defects"][0]["category"] = "functional"
+    with pytest.raises(ValidationError):
+        validate_result(data)
+
+
+def test_succeeded_cannot_carry_blocking_defects(load_sample):
+    """Team 4 sends a succeeded Tester result to the merge gate, so it must not hide a real bug."""
+    data = copy.deepcopy(load_sample("output/succeeded.json"))
+    data["outputs"]["defects"] = [{"id": "D1", "severity": "high", "description": "bug"}]
+    with pytest.raises(ValueError, match="blocking"):
+        validate_result(data)
+
+
+def test_failed_with_defects_says_defects_found(load_sample):
+    """Lets Team 4 tell 'the change has bugs' (send back to Builder) from 'the Tester broke'."""
+    data = copy.deepcopy(load_sample("output/failed_defects_found.json"))
+    assert data["errors"][0]["code"] == "defects_found"
+    data["errors"] = [{"code": "tool_error", "message": "pytest crashed"}]
+    with pytest.raises(ValueError, match="defects_found"):
+        validate_result(data)
+
+
+@pytest.mark.parametrize("field", ["metrics.tokens", "metrics.iterations", "outputs.tests_run"])
+def test_negative_counts_are_rejected(field, load_sample):
+    data = copy.deepcopy(load_sample("output/succeeded.json"))
+    section, key = field.split(".")
+    data[section][key] = -1
     with pytest.raises(ValidationError):
         validate_result(data)

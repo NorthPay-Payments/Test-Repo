@@ -1,19 +1,27 @@
-# ADR-0005: Run status vs. verdict, and "not run is never pass"
+# ADR-0005: Fold the Tester's verdict into the shared status, and "not run is never pass"
 
-- **Status:** Proposed (needs Team 4 agreement)
+- **Status:** Accepted (Sprint 0). Revised on 2026-12-04: the first draft chose option 2; this version chooses option 1 after reading Team 4's code.
 - **Date:** 2026-12-04
 
 ## Context
-The shared statuses (`succeeded`, `failed`, `needs_clarification`, `blocked_by_guardrail`) describe whether an agent did its job. For the Tester, "I found a bug" is a successful outcome. Mapping it to `failed` would make the Orchestrator retry the Tester instead of routing the defect back to the Builder.
+The shared statuses (`succeeded`, `failed`, `needs_clarification`, `blocked_by_guardrail`) describe whether an agent did its job. For the Tester, "I found a bug" is a successful outcome, so a separate verdict (pass / fail / inconclusive) seemed cleaner.
+
+Team 4's `orchestrator.py` (Govern-Repo) already decides how a Tester result is routed, **on `status` only**:
+- `succeeded` → the merge approval gate.
+- anything else → retry the Builder, passing `outputs.defects` as `repair_context`.
+
+Team 4's `validate_result` also accepts **exactly** `tests_run`, `defects` and `summary` in the Tester's `outputs`, so an extra `verdict` field is rejected as a protocol error.
 
 ## Options considered
-1. Report defects as `status: failed`. Simple, but it conflates tool failure with product failure.
-2. **Add `outputs.verdict` (pass / fail / inconclusive) next to the shared status.** The status stays agent-centric, and the verdict is change-centric.
-3. Add a fifth status, `defects_found`. That changes the shared enum for every team.
+1. **Fold the verdict into `status`.** pass → `succeeded`, fail → `failed` (first error `defects_found`), inconclusive → `needs_clarification` (first error `inconclusive`). Works with Team 4's code today. It mixes "the change is bad" with "the Tester broke", which the `defects_found` error code separates.
+2. **Add `outputs.verdict` next to `status`** (the first draft). Cleaner, but Team 4 would have to change `OUTPUT_DEFAULTS`, `validate_result` and their routing. Until they did, a `succeeded` + `verdict: fail` result would be sent to the **merge** gate, which is unsafe.
+3. **Add a fifth status, `defects_found`.** Changes the shared enum for all four teams.
 
 ## Decision
-Option 2. The verdict rules are in `src/tester_agent/reporting/report.py` and the contract. A required check that did not run, errored, or produced flaky results can never yield `pass`. It yields `inconclusive`.
+Option 1. The verdict stays as an internal concept (`decide_verdict` in `src/tester_agent/reporting/report.py`) and is mapped to the status by `status_for_verdict`. A required check that did not run, errored or gave flaky results can never yield `pass`; it yields `inconclusive`.
 
 ## Consequences
-- Team 4's state machine routes on `status` first, then on `verdict` (fail → back to the Builder with the defect list; inconclusive → a human looks; pass → merge gate).
-- One extra field in the Tester result schema, which needs to be in the v1.0 freeze.
+- The Tester result fits Team 4's contract unchanged, and a buggy change can never reach the merge gate as `succeeded`.
+- A `succeeded` result may only carry `low`/`medium` defects (for example a surviving mutant); never `critical` or `high`.
+- Team 4 currently retries the Builder on *every* non-`succeeded` Tester result, including `inconclusive` and Tester tool failures, where a retry does not help. We have asked Team 4 to route `needs_clarification` to a human and to skip the Builder retry when the first error is not `defects_found` (contract §6, question 1).
+- If Team 4 later adds a verdict field, this ADR is superseded through the RFC process.

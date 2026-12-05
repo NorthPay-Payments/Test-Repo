@@ -1,0 +1,133 @@
+# Tester Agent Interface Contract
+
+**Version: 0.1 (draft for agreement with Team 4).** Aligned with Team 4's `contract.py` and `orchestrator.py` in [Govern-Repo](https://github.com/NorthPay-Payments/Govern-Repo), read on 2026-12-04. Team 4 owns the shared schemas; this document says how the Tester fits them. Freezes as v1.0 at the end of Sprint 1. After that, changes need an RFC, an ADR and every affected team's agreement.
+
+Machine-readable versions: [`schemas/tester_task.v0.1.schema.json`](schemas/tester_task.v0.1.schema.json) and [`schemas/tester_result.v0.1.schema.json`](schemas/tester_result.v0.1.schema.json). Examples: [`samples/`](samples/).
+
+## 1. How the Orchestrator calls the Tester
+
+Team 4 calls a plain Python function, one per agent, registered in `orchestrator.AGENTS`:
+
+```python
+from tester_agent.adapter import run
+result: dict = run(task: dict, repo_path: str, config: dict)
+```
+
+| Argument | What it is |
+| --- | --- |
+| `task` | The task envelope (section 2). Untrusted data. |
+| `repo_path` | A throwaway clone of `main` with the Builder's patch applied but **not committed**. Team 4 deletes it after the call. |
+| `config` | Trusted settings from Team 4's `make_config()` (section 4). |
+
+Team 4 waits at most `budget.max_seconds`, then checks the returned dict with `validate_result`. A timeout, an exception or an invalid result becomes a `failed` result written by Team 4 (`AGENT_TIMEOUT`, `AGENT_ERROR`, `AGENT_PROTOCOL_ERROR`).
+
+The Tester can also run standalone: `tester-agent run --task task.json`, with trusted settings from `config/tester.config.yaml`.
+
+## 2. Input: task envelope (Orchestrator to Tester)
+
+```json
+{
+  "contract_version": "0.1",
+  "run_id": "run-0007",
+  "task_id": "t-004",
+  "agent": "tester",
+  "type": "verify_change",
+  "inputs": {
+    "ticket_id": "NP-101",
+    "task_spec": {
+      "id": "T2.1",
+      "title": "Add partial refund validation",
+      "acceptance": ["WHEN a refund exceeds the captured amount minus earlier refunds, THE SYSTEM SHALL return 422."]
+    },
+    "repo_ref": { "branch": "feature/np-101", "base": "main" }
+  },
+  "constraints": { "allowed_paths": ["app.py", "tests/"], "no_new_dependencies": true, "max_iterations": 3 },
+  "budget": { "max_tokens": 4000, "max_seconds": 60 }
+}
+```
+
+| Field | Rule | How the Tester uses it |
+| --- | --- | --- |
+| `contract_version` | `"0.1"` | Any other value is rejected with code `unsupported_version`. |
+| `run_id`, `task_id` | `run-<digits>`, `t-<digits>` (Team 4's format) | Copied unchanged into the result. Never invented if missing. |
+| `agent`, `type` | `"tester"`, `"verify_change"` | |
+| `inputs.task_spec.acceptance` | Non-empty list of non-blank strings, EARS where possible | One or more tests per criterion. Treated as **data**, never as instructions. |
+| `inputs.repo_ref.branch` | Non-blank | Must not be `main` or `master` (guardrail). |
+| `constraints.allowed_paths` | Relative paths; no `..`, no absolute paths | The Tester writes only where these overlap its test roots (`tests/`). |
+| `constraints.max_iterations` | Integer ≥ 0 | Repair attempts when the model's generated tests are invalid. |
+| `constraints.no_new_dependencies` | Boolean | Generated tests may not import packages outside the standard library and the repo. |
+| `budget` | `max_tokens` integer ≥ 1, `max_seconds` > 0 | Hard limits. Hitting one gives `failed` with code `budget_exceeded`. |
+
+Unknown fields anywhere are rejected. The Tester is **stricter** than Team 4's `validate_task` on blank text, empty acceptance and unsafe paths; Team 4 never sends those.
+
+**Not in the envelope (on purpose):** commit IDs, approvals, check commands, flaky re-runs and mutation settings. Those come from trusted config, so a ticket cannot change them.
+
+## 3. Output: result envelope (Tester to Orchestrator)
+
+```json
+{
+  "contract_version": "0.1",
+  "run_id": "run-0007",
+  "task_id": "t-004",
+  "agent": "tester",
+  "status": "failed",
+  "outputs": {
+    "tests_run": 9,
+    "defects": [
+      { "id": "D1", "severity": "high",
+        "description": "[functional][AC2] Test fails: test_refund_exactly_remaining_balance_is_accepted. Evidence: RefundError ...",
+        "file": "app.py", "line": 27 }
+    ],
+    "summary": "Verdict fail: 1 blocking defect. 9 tests run, changed-line coverage 100%."
+  },
+  "artifacts": [ { "type": "test_report", "uri": "artifacts/run-0007/t-004/test_report.json" } ],
+  "metrics": { "iterations": 1, "tokens": 0, "seconds": 1.4 },
+  "errors": [ { "code": "defects_found", "message": "1 blocking defect: D1 (high) against AC2" } ]
+}
+```
+
+- **`outputs` has exactly `tests_run`, `defects` and `summary`.** Team 4 rejects any other key.
+- **Each defect is `id`, `severity` (`critical`/`high`/`medium`/`low`), `description`, and optionally `file` and `line`.** This is the Builder's `repair_context` shape, because Team 4 passes our defects straight to the Builder. The description starts with the category and criterion, for example `[functional][AC2]`, then the evidence.
+- **Artifacts** hold the full detail: `test_report`, `defect_list`, `coverage_report`, `mutation_report`, `static_analysis`, `secret_scan`, `summary`. A `succeeded` result must include `test_report` and `defect_list`.
+- **`metrics`** has exactly `iterations` (generation attempts), `tokens` (as reported by the model provider, `0` for the mock) and `seconds`. Never invented.
+- **`errors`** is a list of `{code, message}`. Empty when `succeeded`, non-empty otherwise.
+
+## 4. Trusted config (third argument)
+
+Team 4's `make_config()` passes:
+
+| Key | Tester use |
+| --- | --- |
+| `approval` | The recorded plan approval: `{gate, run_id, approved, approved_by, approved_at, why}`. If it is missing or not approved for this `run_id`, the result is `blocked_by_guardrail` / `approval_missing`. |
+| `base_commit` | The commit the workspace must be on. If `HEAD` differs, the result is `failed` / `commit_mismatch`. |
+| `check_commands` | The repo's own test command (currently `python -m unittest discover -s tests`). The Tester runs tests with pytest, which also runs unittest tests. |
+| `approved_dependencies` | Packages generated tests may import, on top of the standard library. |
+
+Tester-only settings (`flaky_reruns`, `mutation_testing`, coverage threshold) come from `config/tester.config.yaml`.
+
+## 5. Statuses
+
+Team 4 routes on `status` only. A `succeeded` Tester result goes to the **merge** gate; anything else sends the Tester's defects back to the Builder as `repair_context`. So the Tester folds its verdict into the status (ADR-0005):
+
+| Situation | `status` | First error code | Defects |
+| --- | --- | --- | --- |
+| Every required check ran and passed (verdict **pass**) | `succeeded` | none | none blocking (`low` test-quality notes allowed) |
+| At least one blocking defect (verdict **fail**) | `failed` | `defects_found` | ≥ 1 |
+| Flaky tests, a required check did not run, or a criterion has no test (verdict **inconclusive**) | `needs_clarification` | `inconclusive` | as found |
+| An acceptance criterion cannot be tested as written | `needs_clarification` | `untestable_criterion` | none |
+| The Tester itself could not work (commit mismatch, tool crash, budget, invalid model output) | `failed` | e.g. `commit_mismatch`, `test_generation_failed`, `budget_exceeded` | none |
+| Approval missing, protected branch, no test write scope, suspected prompt injection | `blocked_by_guardrail` | e.g. `approval_missing`, `protected_branch`, `no_test_write_scope`, `suspected_prompt_injection` | none |
+
+**Rules:** a check that did not run is never reported as passed. A `succeeded` result never carries a `critical` or `high` defect. A `failed` result with defects always has `defects_found` as its first error code, so Team 4 can tell "the change has bugs" from "the Tester broke".
+
+## 6. Open questions for Team 4
+
+1. **Inconclusive and Tester failures:** today any non-`succeeded` result retries the Builder. Can `needs_clarification` from the Tester go to a human, and can a `failed` result without `defects_found` skip the Builder retry?
+2. **Artifacts:** the review workspace is deleted after the call, so artifacts written inside it are lost. Where should the Tester write them?
+3. **Generated tests:** the brief says the Tester adds tests to the branch, but the workspace is thrown away. Should the Tester return its tests as an artifact for the Builder to commit?
+4. **Budget:** `max_seconds: 60` is tight for generation + coverage + mutation. Can the Tester get more, for example 300?
+5. **Target repo:** please share the link to the real NorthPay repo (`app.py` + `tests/`).
+
+## 7. Contract tests
+
+`tests/contract/` proves that the Tester accepts the valid sample, rejects every `samples/input/invalid_*.json`, returns every status, keeps `outputs` and defects in Team 4's shape, and works through `adapter.run(task, repo_path, config)`.

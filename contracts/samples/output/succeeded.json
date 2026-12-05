@@ -5,19 +5,9 @@
   "agent": "tester",
   "status": "succeeded",
   "outputs": {
-    "branch": "np-101/refunds",
-    "commit": "fedcba9876543210fedcba9876543210fedcba98",
-    "verdict": "pass",
-    "summary": "Verdict pass: all required checks passed. 0 defect(s), 1 test file(s) added.",
-    "tests_added": [
-      "tests/generated/test_np101_refund_boundaries.py"
-    ],
-    "coverage": {
-      "line_percent": 100.0,
-      "changed_lines_percent": 100.0
-    },
+    "tests_run": 9,
     "defects": [],
-    "assumptions": []
+    "summary": "Verdict pass: all required checks passed. 9 tests run, 0 defects, changed-line coverage 100%, 6/6 mutants killed."
   },
   "artifacts": [
     {
@@ -50,7 +40,7 @@
     }
   ],
   "metrics": {
-    "generation_attempts": 1,
+    "iterations": 1,
     "tokens": 0,
     "seconds": 3.2
   },

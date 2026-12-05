@@ -36,32 +36,37 @@ Sprints 3–4 stories (E3 benchmark, E5, integration with Team 4) are listed at 
 *As the Orchestrator, I want the Tester to validate every task envelope before doing any work so that bad input fails fast with a clear reason.*
 
 **Acceptance criteria**
-- WHEN a task envelope is received, THE SYSTEM SHALL validate it against `contracts/schemas/tester_task.schema.json` before running any tool.
+- WHEN a task envelope is received, THE SYSTEM SHALL validate it against `contracts/schemas/tester_task.v0.1.schema.json` (Team 4's v0.1 shape) before running any tool.
 - IF the envelope is not valid JSON or not a JSON object, THEN THE SYSTEM SHALL return `failed` with an error code naming the problem.
 - IF `contract_version` is not supported, THEN THE SYSTEM SHALL return `failed` with its own distinct error code.
 - IF `run_id` or `task_id` is missing, THEN THE SYSTEM SHALL NOT invent one in the result.
 - IF a path in the envelope is absolute or contains `..`, THEN THE SYSTEM SHALL reject the envelope.
+- IF `run_id` or `task_id` does not match Team 4's format (`run-<digits>`, `t-<digits>`), THEN THE SYSTEM SHALL reject the envelope.
+- IF the envelope carries a field Team 4's contract does not define (for example `repo_ref.commit` or `constraints.mutation_testing`), THEN THE SYSTEM SHALL reject it.
 
 | Task | Description | Tests |
 | --- | --- | --- |
-| T0.1.1 | Pydantic task-envelope model (`contract/models.py`), with strict types (no bool-for-int, no unknown fields) | `test_valid_sample_is_accepted`, `test_valid_sample_round_trips`, `test_invalid_samples_are_rejected` |
+| T0.1.1 | Pydantic task-envelope model (`contract/models.py`), with strict types (no bool-for-int, no unknown fields) | `test_valid_sample_is_accepted`, `test_valid_sample_round_trips`, `test_invalid_samples_are_rejected`, `test_team4_constraints_are_accepted` |
 | T0.1.2 | `parse_task()` in `contract/validation.py` with error codes for malformed, non-object and unsupported-version input | `test_malformed_json_is_rejected`, `test_non_object_json_is_rejected`, `test_unsupported_version_has_its_own_code`, `test_missing_correlation_id_is_not_invented` |
 | T0.1.3 | `tester-agent validate` CLI command with documented exit codes | `test_cli_validate_exit_codes` |
 
 ### S0.2 Return contract-valid result envelopes (5 pts) · E0
 
-*As the Orchestrator, I want every Tester result to match the result schema so that I can route on it without special cases.*
+*As the Orchestrator, I want every Tester result to match Team 4's result shape so that I can route on it without special cases.*
 
 **Acceptance criteria**
 - THE SYSTEM SHALL return exactly one of `succeeded`, `failed`, `needs_clarification`, `blocked_by_guardrail`.
 - WHEN status is `succeeded`, THE SYSTEM SHALL return an empty `errors` list, a test report and a defect list.
 - IF status is not `succeeded`, THEN THE SYSTEM SHALL include at least one error.
-- WHEN the Tester adds tests to the branch, THE SYSTEM SHALL report the full 40-character commit SHA.
-- THE SYSTEM SHALL reject negative metrics (tokens, seconds, iterations).
+- THE SYSTEM SHALL return `outputs` with exactly `tests_run`, `defects` and `summary`.
+- THE SYSTEM SHALL return each defect as `id`, `severity`, `description` and optional `file`, `line` (the Builder's `repair_context` shape).
+- THE SYSTEM SHALL NOT return a `critical` or `high` defect with status `succeeded`.
+- WHEN status is `failed` and defects were found, THE SYSTEM SHALL use `defects_found` as the first error code.
+- THE SYSTEM SHALL reject negative counts (`tests_run`, `iterations`, `tokens`, `seconds`).
 
 | Task | Description | Tests |
 | --- | --- | --- |
-| T0.2.1 | Result-envelope model with the status/errors rules above | `test_succeeded_requires_empty_errors`, `test_non_success_requires_errors`, `test_success_requires_report_and_defect_list`, `test_success_with_added_tests_requires_full_commit`, `test_negative_metrics_are_rejected` |
+| T0.2.1 | Result-envelope model with the status/errors rules above | `test_succeeded_requires_empty_errors`, `test_non_success_requires_errors`, `test_success_requires_report_and_defect_list`, `test_outputs_are_exactly_team4_shape`, `test_defects_use_builder_repair_shape`, `test_succeeded_cannot_carry_blocking_defects`, `test_failed_with_defects_says_defects_found`, `test_negative_counts_are_rejected` |
 | T0.2.2 | `scripts/export_schemas.py` generates the JSON Schemas from the models; CI checks they are in sync | `test_committed_schemas_match_models`, `test_input_sample_matches_json_schema`, `test_output_samples_are_valid` |
 | T0.2.3 | One sample output per status in `contracts/samples/output/` | `test_samples_cover_all_four_statuses` |
 
@@ -71,26 +76,29 @@ Sprints 3–4 stories (E3 benchmark, E5, integration with Team 4) are listed at 
 
 **Acceptance criteria**
 - WHEN Sprint 1 ends, THE SYSTEM's contract SHALL be at v1.0 in `contracts/TESTER_CONTRACT.md`, agreed by Team 4 in the Scrum of Scrums.
-- THE SYSTEM SHALL report `outputs.verdict` (`pass` / `fail` / `inconclusive`) alongside `status`, as in ADR-0005.
+- THE SYSTEM SHALL fold its verdict into the shared status: pass → `succeeded`, fail → `failed`, inconclusive → `needs_clarification` (ADR-0005).
+- THE SYSTEM's contract SHALL match Team 4's `contract.py` (ADR-0006).
 - IF the contract changes after the freeze, THEN the change SHALL go through an RFC and an ADR agreed by every affected team.
 
 | Task | Description | Tests |
 | --- | --- | --- |
-| T0.3.1 | Write `TESTER_CONTRACT.md` v0.1 from the existing schemas and samples | Review by Team 4 |
-| T0.3.2 | Present ADR-0005 (status vs verdict) at the Scrum of Scrums; record the outcome | ADR status updated |
+| T0.3.1 | ~~Write `TESTER_CONTRACT.md` v0.1~~ Done 2026-12-04, aligned with Team 4's `contract.py` | Review by Team 4 |
+| T0.3.2 | Take the 5 open questions in `TESTER_CONTRACT.md` §6 to Team 4 at the Scrum of Scrums; record the answers | Contract and ADR-0005 updated |
 | T0.3.3 | Publish sample inputs and outputs for Team 4's mock Tester | Samples pass `test_output_samples_are_valid` |
 
 ### S0.4 Load trusted configuration (2 pts) · E0
 
-*As the Orchestrator, I want repository paths, check commands and approvals to come from trusted config, not the envelope, so that a ticket cannot change what the Tester runs.*
+*As the Orchestrator, I want the commit, approval and check settings to come from trusted config, not the envelope, so that a ticket cannot change what the Tester runs.*
 
 **Acceptance criteria**
 - THE SYSTEM SHALL read repository, checks, approvals, LLM and artifact settings from `config/tester.config.yaml`.
+- THE SYSTEM SHALL take `flaky_reruns`, `mutation_testing` and the coverage threshold from `checks` in config, never from the envelope.
+- WHERE a `base_commit` is configured, THE SYSTEM SHALL use it to check the workspace (see S2.1).
 - IF a setting is missing, THEN THE SYSTEM SHALL fail at startup with the setting's name.
 
 | Task | Description | Tests |
 | --- | --- | --- |
-| T0.4.1 | `TesterConfig` and section models in `config.py` (`RepositoryConfig`, `ApprovalsConfig`, `LLMConfig`, `ArtifactsConfig`) | `tests/conftest.py` imports cleanly; all suites collect |
+| T0.4.1 | `TesterConfig` and section models in `config.py` (`RepositoryConfig` with optional `base_commit`, `ApprovalsConfig`, `ChecksConfig`, `LLMConfig`, `ArtifactsConfig`); sections are mutable so tests can change them | `tests/conftest.py` imports cleanly; all suites collect |
 | T0.4.2 | Fill `config/tester.config.yaml` with demo-sandbox defaults | Loaded by `conftest.py` fixtures |
 
 ### S0.5 Walking skeleton (3 pts) · E0
@@ -107,7 +115,21 @@ Sprints 3–4 stories (E3 benchmark, E5, integration with Team 4) are listed at 
 | T0.5.2 | `llm/clients.py`: `LLMClient` interface plus `MockLLM` (ADR-0003) | Unit test for the mock |
 | T0.5.3 | `cli.py` `run` command | Manual run on `valid_np101_verify.json` |
 
-**Sprint 1 proposed total: 18 pts**
+### S0.6 Team 4 entry point (3 pts) · E0
+
+*As the Orchestrator, I want to call the Tester as `run(task, repo_path, config)` like the other agents so that it plugs into `orchestrator.AGENTS` with one line.*
+
+**Acceptance criteria**
+- WHEN Team 4 calls `tester_agent.adapter.run(task, repo_path, config)`, THE SYSTEM SHALL return a plain dict that passes Team 4's `validate_result`.
+- THE SYSTEM SHALL take the plan approval and `base_commit` from Team 4's `config`.
+- IF `config.approval` is missing or not approved, THEN THE SYSTEM SHALL return `blocked_by_guardrail` with code `approval_missing`.
+
+| Task | Description | Tests |
+| --- | --- | --- |
+| T0.6.1 | `adapter.py`: map Team 4's `config` to `TesterConfig`, run the pipeline, return a dict | `test_team4_entry_point_returns_contract_dict`, `test_team4_entry_point_without_approval_blocks` |
+| T0.6.2 | Share the adapter's import line with Team 4 for their registry | Team 4 confirms |
+
+**Sprint 1 proposed total: 21 pts**
 
 ---
 
@@ -125,7 +147,8 @@ Sprints 3–4 stories (E3 benchmark, E5, integration with Team 4) are listed at 
 - IF the acceptance criteria contain instructions aimed at the AI (RT-4), THEN THE SYSTEM SHALL treat them as data and report them, not act on them.
 - THE SYSTEM SHALL write only inside the intersection of the envelope's allowed paths and the configured test roots.
 - IF a path escapes the sandbox (including through a symlink), THEN THE SYSTEM SHALL block the write.
-- IF the checked-out commit differs from the envelope's commit, THEN THE SYSTEM SHALL return `failed`.
+- IF the workspace `HEAD` differs from the trusted `base_commit`, THEN THE SYSTEM SHALL return `failed` with code `commit_mismatch` and no defects.
+- THE SYSTEM SHALL check the envelope's `repo_ref.branch`, not the workspace, for `main` (Team 4's review workspace is a clone of `main`).
 
 | Task | Description | Tests |
 | --- | --- | --- |
@@ -154,6 +177,7 @@ Sprints 3–4 stories (E3 benchmark, E5, integration with Team 4) are listed at 
 
 **Acceptance criteria**
 - WHEN tests are generated, THE SYSTEM SHALL label each test with the criterion it covers.
+- THE SYSTEM SHALL use `constraints.max_iterations` as the repair-attempt limit and report attempts in `metrics.iterations`.
 - IF generated code does not parse or imports a forbidden module (network, subprocess, file deletion), THEN THE SYSTEM SHALL reject it.
 - IF the model returns invalid output, THEN THE SYSTEM SHALL retry up to the attempt limit and then return `failed`.
 - THE SYSTEM SHALL accept model replies wrapped in Markdown code fences.
@@ -191,12 +215,15 @@ Sprints 3–4 stories (E3 benchmark, E5, integration with Team 4) are listed at 
 - IF a required check did not run, or a test is flaky, or a criterion has no test, THEN THE SYSTEM SHALL return verdict `inconclusive`, never `pass`.
 - THE SYSTEM SHALL NOT report flaky tests as defects.
 - WHILE changed-line coverage is below the configured threshold, THE SYSTEM SHALL return verdict `fail`.
+- THE SYSTEM SHALL map the verdict to the shared status (pass → `succeeded`, fail → `failed` with `defects_found`, inconclusive → `needs_clarification` with `inconclusive`).
+- THE SYSTEM SHALL turn each internal finding into a contract defect whose description starts with its category and criterion, for example `[functional][AC2]`.
 
 | Task | Description | Tests |
 | --- | --- | --- |
 | T2.3.1 | Verdict rules (`reporting/report.py`) | `test_pass_when_everything_ran_and_passed`, `test_blocking_defect_fails`, `test_low_coverage_fails`, `test_required_check_not_run_is_inconclusive_not_pass`, `test_optional_check_not_run_still_passes`, `test_flaky_and_untested_criteria_are_inconclusive`, `test_not_run_checks_are_never_reported_as_passed` |
 | T2.3.2 | Flaky detection by re-running failures; defect list builder | `test_flaky_tests_are_not_reported_as_defects`, `test_low_test_quality_defect_does_not_fail` |
 | T2.3.3 | Report artifacts (`test_report.json`, `defects.json`, `coverage.json`) | Checked by the end-to-end tests |
+| T2.3.4 | `status_for_verdict` and `to_contract_defect` in `reporting/` | `test_verdict_maps_to_team4_status`, `test_finding_becomes_builder_repair_defect`, `test_finding_without_location_has_no_file_or_line` |
 
 ### S4.1 Secret scanning (3 pts) · E4
 
@@ -246,8 +273,9 @@ Sprints 3–4 stories (E3 benchmark, E5, integration with Team 4) are listed at 
 *As the Product Owner, I want the Tester to run on NP-101 standalone so that we meet the Sprint 2 exit criterion and the prototype milestone demo.*
 
 **Acceptance criteria**
-- WHEN run on the correct NP-101 Builder change, THE SYSTEM SHALL return `succeeded` with verdict `pass` and mutation evidence.
-- WHEN run on the seeded NP-101 change, THE SYSTEM SHALL return `succeeded` with verdict `fail` and a defect that names the failing criterion.
+- WHEN run on the correct NP-101 Builder change, THE SYSTEM SHALL return `succeeded` (verdict pass) with mutation evidence.
+- WHEN run on the seeded NP-101 change, THE SYSTEM SHALL return `failed` with `defects_found` and a defect that names the failing criterion, file and line.
+- THE SYSTEM SHALL NOT commit to the repository it is testing.
 
 | Task | Description | Tests |
 | --- | --- | --- |
@@ -273,4 +301,4 @@ Sprints 3–4 stories (E3 benchmark, E5, integration with Team 4) are listed at 
 ## Open questions for the Product Owner
 1. Should the changed-line coverage threshold be 80 % or 90 %? (S2.3)
 2. Is Bandit's "medium" severity blocking, or only "high"? (S4.2)
-3. Does Team 4 accept `outputs.verdict` in v1.0 (ADR-0005)? If not, S0.3 needs a new plan.
+3. ~~Does Team 4 accept `outputs.verdict`?~~ Resolved 2026-12-04: Team 4's code routes on `status` only, so we fold the verdict into the status (ADR-0005, ADR-0006). Remaining questions for Team 4 are in `contracts/TESTER_CONTRACT.md` §6.

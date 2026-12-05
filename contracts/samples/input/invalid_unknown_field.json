@@ -14,22 +14,21 @@
       ]
     },
     "repo_ref": {
-      "branch": "np-101/refunds",
-      "base": "main",
-      "commit": "0123456789abcdef0123456789abcdef01234567"
+      "branch": "feature/np-101",
+      "base": "main"
     }
   },
   "constraints": {
     "allowed_paths": [
+      "app.py",
       "tests/"
     ],
-    "max_generation_attempts": 2,
-    "flaky_reruns": 2,
-    "mutation_testing": true
+    "no_new_dependencies": true,
+    "max_iterations": 3
   },
   "budget": {
-    "max_tokens": 60000,
-    "max_seconds": 300
+    "max_tokens": 4000,
+    "max_seconds": 60
   },
   "priority": "urgent"
 }
