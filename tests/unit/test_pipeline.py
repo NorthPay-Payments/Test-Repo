@@ -8,7 +8,7 @@ from tester_agent.llm.clients import MockLLM
 from tester_agent.pipeline import TesterAgent
 
 
-def test_pipeline_returns_valid_result(correct_env, monkeypatch):
+def test_stub_checks_never_succeed(correct_env, monkeypatch):
     def block_network(*args, **kwargs):
         raise AssertionError("Network calls are not allowed")
 

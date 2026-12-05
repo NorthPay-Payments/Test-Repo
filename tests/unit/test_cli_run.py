@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SAMPLE = ROOT / "contracts/samples/input/valid_np101_verify.json"
 
 
-def test_run_outputs_valid_result_offline(tmp_path, monkeypatch, capsys):
+def test_cli_run_returns_valid_result(tmp_path, monkeypatch, capsys):
     config = {
         "repository": {"path": "repo"},
         "approvals": {"file": "approvals.json"},
