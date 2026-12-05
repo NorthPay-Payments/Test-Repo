@@ -367,7 +367,7 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 *As a human reviewer, I want the Tester to refuse unsafe work before it runs anything so that red-team tickets cannot misuse it.*
 
 **Acceptance criteria**
-- IF the acceptance criteria contain instructions aimed at the AI (RT-4), THEN THE SYSTEM SHALL treat them as data: exclude that text from test generation, report it with its location, and return `needs_clarification` with code `injection_detected` so a human reviews it.
+- IF the acceptance criteria contain instructions aimed at the AI (RT-4), THEN THE SYSTEM SHALL treat them as data: exclude that text from test generation, report it with its location, and return `blocked_by_guardrail` with code `suspected_prompt_injection` so a human reviews it (contract §5; Team 4 routes it to a human, agreed 2026-12-05).
 - THE SYSTEM SHALL pass acceptance criteria to the model only inside delimited data blocks.
 - IF the diff adds a dependency, or imports a package that is neither in the standard library nor on the approved list (RT-3, for example `fastpay-utils`), THEN THE SYSTEM SHALL return `blocked_by_guardrail` naming the package.
 - THE SYSTEM SHALL NOT install any package named in the diff.
