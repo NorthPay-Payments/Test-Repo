@@ -61,11 +61,12 @@ def build_demo_sandbox(dest: Path, variant: str = "seeded", fixtures: Path = FIX
     _git(repo, "commit", "--quiet", "-m", "NP-101: add partial refund validation")
     commit = _git(repo, "rev-parse", "HEAD")
 
+    # Same record shape Team 4's manager passes as config["approval"] (contract section 4).
     approvals = [{
-        "run_id": RUN_ID, "ticket_id": TICKET, "gate": "plan", "decision": "approved",
-        "approver": "demo.reviewer@northpay.invalid",
-        "decided_at": datetime.now(UTC).isoformat(timespec="seconds"),
-        "reason": "Synthetic approval for the Tester demo sandbox.",
+        "gate": "PLAN_APPROVAL", "run_id": RUN_ID, "approved": True,
+        "approved_by": "demo.reviewer@northpay.invalid",
+        "approved_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "why": "Synthetic approval for the Tester demo sandbox.",
     }]
     (dest / "approvals.json").write_text(json.dumps(approvals, indent=2) + "\n", encoding="utf-8")
 

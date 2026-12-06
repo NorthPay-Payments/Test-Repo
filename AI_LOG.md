@@ -487,3 +487,31 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Checked the sequence against Team 4's `orchestrator.py` at 0f4ac3c (`prepare_repo`, `clone_workspace`, `commit_patch(repo, ...)`, `destroy_workspace(review)`). Mermaid is not rendered locally (no Node); to be checked on GitHub. |
 | What I changed and why | Contract §1 also lists the manager codes in uppercase; left it, because the contract is frozen and the fix is Team 4's naming, not an interface change. Raise it as a one-line correction with Team 4. |
 | Outcome | Accepted; back to the Quality Lead for re-review. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 34 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S0.6 Team 4 entry point (`adapter.run`) and the plan-approval guardrail |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "start s0.6" |
+| What the AI produced | Read Team 4's current Govern-Repo (commit 0f4ac3c) first and found they had implemented everything agreed: `artifacts_dir` in `make_config()`, the 20,000 / 120 Tester budget, routing on status and first error code (`NEEDS_A_HUMAN` for `needs_clarification` and `blocked_by_guardrail`), committing our `generated_tests` patch, and Tester rules in their `validate_result`. Built `adapter.run(task, repo_path, config)` to match their stand-in Tester: maps their config onto `TesterConfig`, returns `failed` / `artifacts_dir_invalid` for a relative, blank or in-repo `artifacts_dir`, returns a plain dict. Added `guardrails/preflight.py` (plan approval: only `PLAN_APPROVAL` for this `run_id` with `approved` true) and called it from the pipeline; standalone runs read the approvals file, now in Team 4's record shape. Moved the S0.6 tests into `test_team4_adapter.py`, added approval, `artifacts_dir`, step-log and rejection tests, and checked every adapter result with Team 4's own validator. Refreshed the pinned `contract.py` to 0f4ac3c and marked the agreed items as implemented in the contract, ADRs 0003/0005/0007 and the backlog. |
+| What I verified | Read Team 4's `orchestrator.py`, `contract.py`, `sandbox.py` and `agents/Tester.py` before writing code; their new `contract.py` still imports only `copy` and `re`. 139 tests pass, including `test_missing_plan_approval_blocks`; Ruff and Bandit are clean. Collection errors went from 7 to 6. The other end-to-end tests still fail because S1.2 and S2.1–S2.4 are not built. Tests write only to temporary folders, never to this repo's `artifacts/`. |
+| What I changed and why | Split `test_team4_entry_point_returns_contract_dict`: its `defects_found` assertion needs the full pipeline, so it moves to a new S2.4 test (`test_team4_entry_point_reports_defects`) and the S0.6 test checks the contract shape with Team 4's validator. Used Team 4's error code `artifacts_dir_invalid` so both sides report the same thing. The approval check rejects a truthy string or a merge-gate record, which their stand-in would not check. |
+| Outcome | Accepted; opened as PR #11. Next: tell Team 4 the import line (T0.6.2) once it merges. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 35 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S0.6 PR #11 review fixes |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "updates to prs" (Gueris's PR #11 review: the provider check ran before the plan-approval check) |
+| What the AI produced | Moved the LLM provider check in `pipeline.py` after the approval check, so a missing approval returns `blocked_by_guardrail` / `approval_missing` even with an unbuilt provider. Added `test_missing_approval_blocks_before_provider_check`, a summary assertion when `artifacts_dir` is absent, and `test_base_commit_comes_from_team4_config`. Merged main after PR #10 and appended this log's entries without renumbering main's. |
+| What I verified | Ran the suite before and after: 141 passed against 139, and the same 11 failures and 6 collection errors on both (tests for stories not built yet, R11). Ruff clean. Checked that the merged AI_LOG differs from main only by the appended entries. |
+| What I changed and why | Nothing beyond the review points; the reviewer's own reproduction (Gemini, no approval) is now a test. |
+| Outcome | Accepted; pushed to PR #11 for re-review by the Quality Lead. |

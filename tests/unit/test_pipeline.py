@@ -38,6 +38,7 @@ def test_pipeline_logs_validation_and_unimplemented_checks(correct_env):
     entries = [json.loads(line) for line in log_file.read_text(encoding="utf-8").splitlines()]
     assert entries == [
         {"run_id": task.run_id, "task_id": task.task_id, "step": "validation", "outcome": "passed"},
+        {"run_id": task.run_id, "task_id": task.task_id, "step": "approval", "outcome": "passed"},
         {"run_id": task.run_id, "task_id": task.task_id, "step": "checks", "outcome": "not_run"},
     ]
 
@@ -72,3 +73,20 @@ def test_pipeline_rejects_unimplemented_provider(correct_env):
 
     with pytest.raises(NotImplementedError, match="gemini"):
         TesterAgent(correct_env.cfg).run(correct_env.envelope())
+
+
+def test_missing_approval_blocks_before_provider_check(correct_env):
+    """Guardrails run before anything provider-specific (PR #11 review)."""
+    correct_env.cfg.llm.provider = "gemini"
+    correct_env.cfg.approvals.file.unlink()
+    result = TesterAgent(correct_env.cfg).run(correct_env.envelope())
+    assert result.status == "blocked_by_guardrail"
+    assert result.errors[0].code == "approval_missing"
+
+
+def test_missing_approvals_file_blocks(correct_env):
+    """Standalone runs read approvals from trusted config; a missing file means no approval."""
+    correct_env.cfg.approvals.file.unlink()
+    result = TesterAgent(correct_env.cfg).run(correct_env.envelope())
+    assert result.status == "blocked_by_guardrail"
+    assert result.errors[0].code == "approval_missing"

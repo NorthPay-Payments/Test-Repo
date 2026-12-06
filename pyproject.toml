@@ -35,6 +35,10 @@ testpaths = ["tests"]
 pythonpath = ["src"]
 # tests/fixtures holds synthetic repos the Tester works on, not this project's tests.
 norecursedirs = [".*", "*.egg", "build", "dist", "venv", ".venv", "fixtures"]
+markers = [
+    "integration: builds a throwaway git sandbox and runs the real pipeline",
+    "target_repo: needs a local clone of the private Target_Repo (NORTHPAY_REPO_PATH); skipped otherwise",
+]
 
 [tool.ruff]
 line-length = 100
