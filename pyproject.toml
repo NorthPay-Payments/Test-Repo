@@ -42,5 +42,8 @@ markers = [
 
 [tool.ruff]
 line-length = 100
+# Match CI (Python 3.12), so syntax newer than 3.12 is flagged even on a laptop
+# running a newer Python (risk R10).
+target-version = "py312"
 src = ["src", "tests"]
 extend-exclude = ["tests/fixtures", "tests/contract/team4_contract.py"]

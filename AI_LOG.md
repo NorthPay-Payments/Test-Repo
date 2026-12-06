@@ -515,3 +515,45 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Ran the suite before and after: 141 passed against 139, and the same 11 failures and 6 collection errors on both (tests for stories not built yet, R11). Ruff clean. Checked that the merged AI_LOG differs from main only by the appended entries. |
 | What I changed and why | Nothing beyond the review points; the reviewer's own reproduction (Gemini, no approval) is now a test. |
 | Outcome | Accepted; pushed to PR #11 for re-review by the Quality Lead. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 36 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Sprint 1 close-out: ADR-0001, risk R10 (Python versions), Sprint 1 planning, review and retro |
+| Development stage | Project management; design and architecture (ADR) |
+| Prompt (verbatim or summarized) | "whats left while i wait for prs?", then "do 1 2 and 3". |
+| What the AI produced | ADR-0001 (why and how we record decisions, filling the empty file). Ruff `target-version = "py312"` (first `py311`, switched to match CI after the Product Owner's review of #13) and a README Setup section stating Python 3.12, the install and test commands, and where the API key goes (risk R10). `docs/sprints/sprint-1/` with `planning.md` (goal, 23 committed points, owners), `review.md` (each story with its PR and state, what was shown, feedback from the Product Owner, the Quality Lead and Team 4, and carry-overs), a `retro.md` skeleton for the team, and the Sprint 1 velocity row. |
+| What I verified | Story points match the backlog (5+5+3+2+3+3+2 = 23). PR numbers and states come from GitHub. Checked S0.3's criteria: it still needs Team 4's v1.0 confirmation, so the review does not count it as done. Ruff passes with the new target version. |
+| What I changed and why | Recorded velocity as "15 merged, 23 pending" instead of 23, because #10, #11 and the freeze are not done. Left capacity and the retro answers blank for the team, rather than inventing them. |
+| Outcome | Draft for the team. Entry number assumes PRs #10, #11 and #13 merge first. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 37 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S0.3 Freeze the Tester contract at v1.0 with Team 4 |
+| Development stage | Design and architecture (contract) |
+| Prompt (verbatim or summarized) | Asked what "freeze" means, whether other teams must agree, and whether Team 4 must freeze its own contract first; then "kieser agreed". |
+| What the AI produced | Explained that S0.3 needs Team 4's explicit sign-off on the whole document, that only Team 4 must agree (Team 2 only receives our defects in its own shape), and that the freeze should be two-sided: Team 4 changes the Tester-related parts of its `contract.py` only through an RFC and ADR. Drafted the message. After Kiefer agreed, marked `TESTER_CONTRACT.md` as v1.0, frozen, with the change process and the two-sided rule, and noted that the envelope's `contract_version` stays `"0.1"` (Team 4's constant). Marked S0.3 done in the backlog, the Sprint 1 review and the velocity row (18 points done, 23 pending #10 and #11). |
+| What I verified | The freeze text names exactly the parts of Team 4's `contract.py` our pinned-copy tests cover. No envelope field, schema or sample changed, so all contract tests are unaffected. |
+| What I changed and why | Kept the schema file names at v0.1, because they follow the envelope's `contract_version`, not the document version; stated that in the contract so readers are not confused by two version numbers. |
+| Outcome | Accepted. S0.3 done. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 38 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Sprint 1 close-out: Quality Lead's PR #14 suggestions |
+| Development stage | Project management (sprint review) |
+| Prompt (verbatim or summarized) | "11 12 merged", after agreeing to apply the Quality Lead's four suggestions on PR #14. |
+| What the AI produced | Merged main (with #10, #11, #12) into the close-out branch and moved its log entries to 36 and 37. Sprint 1 review: S6.1 done; S0.6 merged but not counted until Team 4 confirms the install and import (T0.6.2); velocity 20 completed, 3 pending. Review and contract §0 now say the pinned Team 4 `contract.py` does not update itself and is compared with Govern-Repo each sprint. README gained the PowerShell form of the mock test command. |
+| What I verified | Each suggestion against the review comment; that the merged AI_LOG differs from main only by appended entries; that the PowerShell line sets `TESTER_LLM` the same way as the bash line. |
+| What I changed and why | Counted 20 rather than 18 points, because #10 (S6.1) merged after the suggestion was written. |
+| Outcome | Accepted; pushed to PR #14 for the Quality Lead. |
