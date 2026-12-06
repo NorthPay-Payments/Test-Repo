@@ -500,3 +500,19 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Checked the proposed stories and point totals against the Sprint 2 backlog. Verified the three documentation files were staged using `git diff --cached --stat`. Committed and pushed the files and created a draft PR. |
 | What I changed and why | Simplified the proposed Scrum process to follow the approach used in Sprint 1. Left story assignments and final commitments pending team agreement. |
 | Outcome | Sprint 2 documentation created and submitted as a draft PR. Final assignments and committed points are pending. |
+
+---
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 35 / Dec 5, 2026 |
+| Tool, model, mode | ChatGPT (GPT-6.2), chat assistant |
+| Slice | Sprint 2 planning – PR #15 review feedback |
+| Development stage | Sprint planning and review |
+| Prompt (verbatim or summarized) | Provided Ryan's feedback on PR #15 regarding the AI log merge conflict, Sprint 2 capacity, and the prioritization of security guardrails. |
+| What the AI produced | Guidance for resolving the merge conflict and a revised Sprint 2 planning document. Moved secret scanning and static analysis into required priority stories and proposed a reduced sprint commitment of approximately 20–23 points. |
+| What I verified | Preserved AI log entries 1–33 and renumbered my previous entry to 34. Reviewed the planning document diff and confirmed that all nine stories and their original point values were preserved. |
+| What I changed and why | Resolved the AI log conflict and revised the sprint plan based on Ryan's feedback. Separated the 16 required priority points from the remaining 21 proposed points to avoid overcommitting the team. |
+| Outcome | Planning document revised. Final story assignments and sprint commitment remain pending team agreement. |
