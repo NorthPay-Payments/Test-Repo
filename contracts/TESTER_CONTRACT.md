@@ -105,17 +105,17 @@ Team 4's `make_config()` passes:
 
 | Key | Tester use |
 | --- | --- |
-| `approval` | The recorded plan approval: `{gate, run_id, approved, approved_by, approved_at, why}`. If it is missing or not approved for this `run_id`, the result is `blocked_by_guardrail` / `approval_missing`. |
+| `approval` | The recorded plan approval: `{gate, run_id, approved, approved_by, approved_at, why}`. Only `gate` `PLAN_APPROVAL`, this `run_id` and `approved` set to the boolean `true` count; anything else gives `blocked_by_guardrail` / `approval_missing`. |
 | `base_commit` | The commit the workspace must be on. If `HEAD` differs, the result is `failed` / `commit_mismatch`. |
 | `check_commands` | The repo's own test command (currently `python -m unittest discover -s tests`). The Tester runs tests with pytest, which also runs unittest tests. |
 | `approved_dependencies` | Packages generated tests may import, on top of the standard library. |
-| `artifacts_dir` | **Agreed with Team 4 (ADR-0007); not yet in their `make_config()`.** An absolute folder that outlives the run. The Tester writes artifacts under `<artifacts_dir>/<run_id>/<task_id>/`; each artifact `uri` is relative to `artifacts_dir`. Rejected if relative or inside `repo_path`. Until Team 4 adds it, the Tester returns no artifacts and `summary` carries the results. |
+| `artifacts_dir` | **In Team 4's `make_config()` (Govern-Repo commit `0f4ac3c`, 2026-12-05).** An absolute folder that outlives the run. The Tester writes artifacts under `<artifacts_dir>/<run_id>/<task_id>/`; each artifact `uri` is relative to `artifacts_dir`. If it is relative, blank or inside `repo_path`, the result is `failed` / `artifacts_dir_invalid` before any work. Until Team 4 adds it, the Tester returns no artifacts and `summary` carries the results. |
 
 Tester-only settings (`flaky_reruns`, `mutation_testing`, coverage threshold) come from `config/tester.config.yaml`.
 
 ## 5. Statuses
 
-Team 4 routes on `status` and the first error code. A `succeeded` Tester result goes to the **merge** gate; `failed` with `defects_found` sends the Tester's defects back to the Builder as `repair_context`; `failed` with any other code stops the run; `needs_clarification` and `blocked_by_guardrail` go to a human (agreed with Team 4 on 2026-12-05, see §6 question 1; until implemented, every non-`succeeded` result retries the Builder). So the Tester folds its verdict into the status (ADR-0005):
+Team 4 routes on `status` and the first error code. A `succeeded` Tester result goes to the **merge** gate; `failed` with `defects_found` sends the Tester's defects back to the Builder as `repair_context`; `failed` with any other code stops the run; `needs_clarification` and `blocked_by_guardrail` go to a human (agreed with Team 4 on 2026-12-05, see §6 question 1; implemented in Govern-Repo commit `0f4ac3c`, 2026-12-05). So the Tester folds its verdict into the status (ADR-0005):
 
 | Situation | `status` | First error code | Defects |
 | --- | --- | --- | --- |
@@ -123,19 +123,19 @@ Team 4 routes on `status` and the first error code. A `succeeded` Tester result 
 | At least one blocking defect (verdict **fail**) | `failed` | `defects_found` | ≥ 1 |
 | Flaky tests, a required check did not run, a criterion has no test, or changed-line coverage below 80 % (verdict **inconclusive**) | `needs_clarification` | `inconclusive` | as found |
 | An acceptance criterion cannot be tested as written | `needs_clarification` | `untestable_criterion` | none |
-| The Tester itself could not work (commit mismatch, tool crash, budget, invalid model output) | `failed` | e.g. `commit_mismatch`, `test_generation_failed`, `budget_exceeded` | none |
+| The Tester itself could not work (commit mismatch, tool crash, budget, invalid model output) | `failed` | e.g. `commit_mismatch`, `artifacts_dir_invalid`, `unsupported_version`, `test_generation_failed`, `budget_exceeded` | none |
 | Approval missing, protected branch, no test write scope, suspected prompt injection | `blocked_by_guardrail` | e.g. `approval_missing`, `protected_branch`, `no_test_write_scope`, `suspected_prompt_injection` | none |
 
 **Rules:** a check that did not run is never reported as passed. A `succeeded` result never carries a `critical` or `high` defect, nor a Bandit finding of Medium or High severity on a line the change added (it keeps Bandit's severity but blocks; S4.2). A `failed` result with defects always has `defects_found` as its first error code, so Team 4 can tell "the change has bugs" from "the Tester broke".
 
 ## 6. Open questions for Team 4
 
-1. **Inconclusive and Tester failures:** ~~today any non-`succeeded` result retries the Builder~~ **Agreed 2026-12-05 (Kiefer):** the manager routes on `status` and `errors[0].code`: `failed` + `defects_found` retries the Builder with `outputs.defects`; `failed` with any other code stops the run; `needs_clarification` goes to a human; only `succeeded` reaches the merge gate. Kiefer later agreed the same day that `blocked_by_guardrail` also goes to a human and never retries the Builder. Implementation pending.
-2. **Artifacts:** ~~where should the Tester write them?~~ **Agreed 2026-12-04 (ADR-0007):** Team 4 adds `artifacts_dir` to `make_config()`. Implementation pending.
-3. **Generated tests:** ~~who commits them?~~ **Agreed 2026-12-04 (ADR-0007):** the Tester returns a `generated_tests` patch; after a `succeeded` Tester result, Team 4 applies it to the prepared repo with the same scope and secret checks as the Builder's patch, and commits it before the merge gate. Implementation pending.
-4. **Budget:** ~~4,000 tokens and 60 seconds~~ **Agreed 2026-12-04 (ADR-0007):** 20,000 tokens and 120 seconds for the Tester, sized to Target_Repo. Implementation pending; until then the budget is 4,000 / 60 and the Tester skips best-effort checks first.
+1. **Inconclusive and Tester failures:** ~~today any non-`succeeded` result retries the Builder~~ **Agreed 2026-12-05 (Kiefer):** the manager routes on `status` and `errors[0].code`: `failed` + `defects_found` retries the Builder with `outputs.defects`; `failed` with any other code stops the run; `needs_clarification` goes to a human; only `succeeded` reaches the merge gate. Kiefer later agreed the same day that `blocked_by_guardrail` also goes to a human and never retries the Builder. Implemented in Govern-Repo commit `0f4ac3c`, 2026-12-05.
+2. **Artifacts:** ~~where should the Tester write them?~~ **Agreed 2026-12-04 (ADR-0007):** Team 4 adds `artifacts_dir` to `make_config()`. Implemented in Govern-Repo commit `0f4ac3c`, 2026-12-05.
+3. **Generated tests:** ~~who commits them?~~ **Agreed 2026-12-04 (ADR-0007):** the Tester returns a `generated_tests` patch; after a `succeeded` Tester result, Team 4 applies it to the prepared repo with the same scope and secret checks as the Builder's patch, and commits it before the merge gate. Implemented in Govern-Repo commit `0f4ac3c`, 2026-12-05.
+4. **Budget:** ~~4,000 tokens and 60 seconds~~ **Agreed 2026-12-04 (ADR-0007):** 20,000 tokens and 120 seconds for the Tester, sized to Target_Repo. Implemented in Govern-Repo commit `0f4ac3c`, 2026-12-05 (`AGENT_BUDGETS`). When time runs short, the Tester still skips best-effort checks first.
 5. **Target repo:** ~~please share the link~~ **Answered:** the private `NorthPay-Payments/Target_Repo` (`app.py` + unittest tests in `tests/`, standard library only).
 
 ## 7. Contract tests
 
-`tests/contract/` proves that the Tester accepts the valid sample, rejects every `samples/input/invalid_*.json`, returns every status, keeps `outputs` and defects in Team 4's shape, and works through `adapter.run(task, repo_path, config)`. `test_team4_compat.py` also runs every sample through Team 4's own `validate_task` and `validate_result`, using a pinned, unedited copy of their `contract.py` (`tests/contract/team4_contract.py`, commit b59e71e); refresh it when their contract changes.
+`tests/contract/` proves that the Tester accepts the valid sample, rejects every `samples/input/invalid_*.json`, returns every status, keeps `outputs` and defects in Team 4's shape, and works through `adapter.run(task, repo_path, config)`. `test_team4_compat.py` also runs every sample through Team 4's own `validate_task` and `validate_result`, using a pinned, unedited copy of their `contract.py` (`tests/contract/team4_contract.py`, commit 0f4ac3c); refresh it when their contract changes.

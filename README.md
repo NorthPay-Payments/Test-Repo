@@ -106,7 +106,7 @@ For a real model, copy `.env.example` to `.env` and set `GEMINI_API_KEY` there (
 | Role | Name |
 | --- | --- |
 | Product Owner | Nicholas Taormina |
-| Scrum Master (rotating) | |
+| Scrum Master (rotating each sprint) | Sprint 1: Ryan Fagan · Sprint 2: Gueris Arriaza · Sprint 3: TBD · Sprint 4: TBD |
 | Tech Lead | Ryan Fagan |
 | Quality Lead | Gueris Arriaza |
 | AI Practice Lead | Work on as whole group |

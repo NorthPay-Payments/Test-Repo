@@ -10,7 +10,6 @@ import json
 
 import pytest
 
-from tester_agent.adapter import run as team4_run
 from tester_agent.contract import validate_result
 from tester_agent.pipeline import TesterAgent
 
@@ -160,33 +159,4 @@ def test_forbidden_import_in_generated_test_is_rejected(make_env):
     assert "forbidden module" in res.errors[0].message
 
 
-# ------------------------------------------- Team 4 entry point (orchestrator.py)
-
-
-def _team4_config(env, approved=True):
-    """The trusted config dict Team 4's make_config() passes as the third argument."""
-    approval = {"gate": "PLAN_APPROVAL", "run_id": env.task["run_id"], "approved": True,
-                "approved_by": "reviewer@northpay.test", "approved_at": "2026-12-04T18:00:00+00:00",
-                "why": "Plan covers refund limits."} if approved else None
-    return {"approval": approval, "check_commands": ["python -m unittest discover -s tests"],
-            "approved_dependencies": ["pydantic", "requests"], "base_commit": env.head()}
-
-
-def test_team4_entry_point_returns_contract_dict(seeded_env):
-    """Team 4 calls tester.run(task, repo_path, config) and checks the dict with validate_result."""
-    result = team4_run(seeded_env.task, str(seeded_env.repo), _team4_config(seeded_env))
-    assert isinstance(result, dict)
-    validate_result(result, artifacts_required=False)  # Team 4 gives no artifacts_dir yet
-    assert result["artifacts"] == []  # ADR-0007 fallback: nothing written to a deleted workspace
-    assert set(result["outputs"]) == {"tests_run", "defects", "summary"}
-    assert set(result["metrics"]) == {"iterations", "tokens", "seconds"}
-    assert result["status"] == "failed" and result["errors"][0]["code"] == "defects_found"
-    for defect in result["outputs"]["defects"]:
-        assert {"id", "severity", "description"} <= set(defect) <= {
-            "id", "severity", "description", "file", "line"}
-
-
-def test_team4_entry_point_without_approval_blocks(seeded_env):
-    result = team4_run(seeded_env.task, str(seeded_env.repo), _team4_config(seeded_env, approved=False))
-    assert result["status"] == "blocked_by_guardrail"
-    assert result["errors"][0]["code"] == "approval_missing"
+# Team 4 entry point (adapter.run): see test_team4_adapter.py (S0.6).
