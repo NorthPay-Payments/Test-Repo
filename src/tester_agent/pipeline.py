@@ -6,6 +6,7 @@ from typing import Any
 from tester_agent.config import TesterConfig
 from tester_agent.contract.models import ResultEnvelope, TaskEnvelope
 from tester_agent.contract.validation import parse_task, validate_result
+from tester_agent.generation.criteria import clarification_questions, parse_all
 from tester_agent.guardrails.preflight import load_approval_records, plan_approval_problem
 from tester_agent.llm.clients import MockLLM
 from tester_agent.step_logger import StepLogger
@@ -44,6 +45,12 @@ class TesterAgent:
                 "approval_missing", problem,
             )
         logger.log_step("approval", "passed")
+
+        questions = clarification_questions(parse_all(task.inputs.task_spec.acceptance))
+        if questions:
+            logger.log_step("testability", "needs_clarification")
+            message = " ".join(questions)
+            return _result(task, start, "needs_clarification", message, "untestable_criterion", message)
 
         # Guardrails come first: a missing approval blocks even with an unbuilt provider.
         if self.config.llm.provider != "mock":

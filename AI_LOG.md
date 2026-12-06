@@ -585,3 +585,73 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Preserved AI log entries 1–33 and renumbered my previous entry to 34. Reviewed the planning document diff and confirmed that all nine stories and their original point values were preserved. |
 | What I changed and why | Resolved the AI log conflict and revised the sprint plan based on Ryan's feedback. Separated the 16 required priority points from the remaining 21 proposed points to avoid overcommitting the team. |
 | Outcome | Planning document revised. Final story assignments and sprint commitment remain pending team agreement. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 41 / Dec 5, 2026 |
+| Tool, model, mode | ChatGPT (model not recorded), chat assistant; Codex (GPT-6), coding assistant |
+| Slice | S1.1 criteria parsing, monetary boundaries and testability |
+| Development stage | Test-driven implementation and verification |
+| Prompt (verbatim or summarized) | The earlier ChatGPT session assisted the initial S1.1 implementation; the exact prompts and model are not available here. Subsequent prompts asked Codex to repair the nested precision test, expand monetary parsing, review the golden tickets, and return clarification before model or test execution for untestable criteria. |
+| What the AI produced | The user brought an initial ChatGPT-assisted EARS parser, monetary implementation and tests into this session. Codex extended monetary boundary and refund scenario parsing, focused regression tests, a bounded testability heuristic, clarification questions, and an early pipeline result. |
+| What I verified | Codex executed the tests: the new testability and pipeline tests failed before implementation; afterward, 42 S1.1, pipeline and CLI tests passed with warnings treated as errors, and Ruff passed on the changed Python files. All four golden envelopes were included. The user reported prior human-run T1.1.1 and monetary tests passing; those earlier executions were not observed by Codex. |
+| What I changed and why | Kept monetary arithmetic in Decimal and added guards against several unrelated refund outcomes; these guards do not cover every compound condition. Flagged recognizable subjective or unspecified outcomes and returned needs_clarification with questions before a model call. |
+| Outcome | Tests pass; the heuristic and monetary-language coverage remain bounded. PR #11 also changes the pipeline and its approval guard must be reconciled before integration. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 42 / Dec 5, 2026 |
+| Tool, model, mode | Codex (GPT-6), coding assistant |
+| Slice | S1.1 final review and clarification logging |
+| Development stage | Review, test-driven fix and verification |
+| Prompt (verbatim or summarized) | Review the complete S1.1 diff and contract, log early clarification, investigate testability and monetary scenarios, and run relevant checks. |
+| What the AI produced | A regression test and step logging for the early clarification path, plus an assessment of remaining heuristic and scenario limitations. |
+| What I verified | Codex ran the log test, which failed before the fix, and checked the frozen contract: it specifies needs_clarification / untestable_criterion; questions appear in the summary and error message. Codex edge-case probes exposed both testability misclassification and incorrect scenarios for compound refund conditions. |
+| What I changed and why | Logged successful validation and the testability outcome without copying criterion text; corrected entry 41 to qualify its claim about unrelated outcomes. |
+| Outcome | Review findings require further S1.1 work; approval-before-testability ordering must be reconciled after PR #11 merges. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 43 / Dec 5, 2026 |
+| Tool, model, mode | Codex (GPT-6), coding assistant |
+| Slice | S1.1 testability and cumulative refund review fixes |
+| Development stage | Test-driven implementation and verification |
+| Prompt (verbatim or summarized) | Fix measured timing and vague security classification; avoid unsupported outcomes for compound or conflicting refund criteria while preserving NP-101 scenarios. |
+| What the AI produced | Regression tests, a bounded timing and security heuristic, exact matching for supported refund conditions, and cross-criterion checks before adding the cumulative scenario. |
+| What I verified | Codex ran the focused tests, which exposed four failures before the fix. Afterward, 48 S1.1, pipeline and CLI tests passed with warnings treated as errors. Codex ran repository-wide Ruff and Bandit; Ruff passed and Bandit found no issues, with the existing demo nosec warning. Full pytest stopped at six collection errors for unfinished adapter, execution, generation, guardrail, security and reporting components. |
+| What I changed and why | Generate an accepted earlier refund only when a supported acceptance rule is present; suppress assumed scenarios when other refund rules are not recognized. Kept Decimal arithmetic. |
+| Outcome | The reported examples are addressed. Testability and monetary-language coverage remain conservative heuristics, and PR #11 approval ordering remains to be reconciled. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 44 / Dec 5, 2026 |
+| Tool, model, mode | Codex (GPT-6), coding assistant; independent review supplied by the user |
+| Slice | S1.1 independent code review follow-up |
+| Development stage | Review, implementation and verification |
+| Prompt (verbatim or summarized) | The user supplied an independent review of all five changed files and requested ubiquitous money boundaries, compatible refund rules, contract artifact review, test improvements, AI log attribution and comparison with unchanged main. |
+| What the AI produced | Targeted parser and regression-test updates; checked the frozen artifact types and fallback; cleaned criteria.py formatting and comparison patterns. |
+| What I verified | Codex executed 50 S1.1, pipeline and CLI tests with warnings treated as errors; repository-wide Ruff passed and Bandit reported no issues, with the existing demo nosec warning. Codex ran full pytest on unchanged main at a78782b: the same six collection errors occurred, plus the missing S1.1 parser. Human verification of these new checks has not been reported. |
+| What I changed and why | Added ubiquitous boundaries and recognized the explicit audit-only refund rule as compatible while retaining conservative suppression for unknown refund rules. The clarification result retains an empty artifacts list: the frozen contract has no step-log artifact type and its no-artifacts-dir fallback returns no artifacts. Added zero-token and zero-iteration assertions. |
+| Outcome | Testability, money formats and compatible-rule recognition remain bounded; approval-before-testability must be reconciled after PR #11. Entry numbers were provisional before integration with main. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 45 / Dec 5, 2026 |
+| Tool, model, mode | Codex (GPT-6), coding assistant |
+| Slice | S1.1 merge conflict resolution with main |
+| Development stage | Integration and verification |
+| Prompt (verbatim or summarized) | Resolve the AI log, pipeline and pipeline test conflicts; preserve approval before testability and provider validation; verify without completing the merge commit. |
+| What the AI produced | Combined the approval guard and S1.1 clarification path, preserved both sets of tests, added ordering regressions, and appended and renumbered the S1.1 AI entries after main's entries. |
+| What I verified | Codex ran 71 criteria, pipeline, CLI, preflight and adapter tests with warnings treated as errors. Gueris independently ran 66 criteria, pipeline and adapter tests, all passing. Repository-wide Ruff passed and Bandit reported no findings, with the existing demo nosec warning. Full pytest stopped at five collection errors associated with unfinished Sprint 2 components. The merged pipeline, regression tests and staged changes were also reviewed with ChatGPT. |
+| What I changed and why | Used main's shared result builder and approval guard; the testability check runs after approval and before provider selection. |
+| Outcome | Conflicts resolved locally for review; the merge commit and push remain pending. |
