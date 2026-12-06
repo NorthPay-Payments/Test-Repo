@@ -38,6 +38,7 @@ def test_pipeline_logs_validation_and_unimplemented_checks(correct_env):
     entries = [json.loads(line) for line in log_file.read_text(encoding="utf-8").splitlines()]
     assert entries == [
         {"run_id": task.run_id, "task_id": task.task_id, "step": "validation", "outcome": "passed"},
+        {"run_id": task.run_id, "task_id": task.task_id, "step": "approval", "outcome": "passed"},
         {"run_id": task.run_id, "task_id": task.task_id, "step": "checks", "outcome": "not_run"},
     ]
 
@@ -74,6 +75,39 @@ def test_pipeline_rejects_unimplemented_provider(correct_env):
         TesterAgent(correct_env.cfg).run(correct_env.envelope())
 
 
+def test_missing_approval_blocks_before_provider_check(correct_env):
+    """Guardrails run before anything provider-specific (PR #11 review)."""
+    correct_env.cfg.llm.provider = "gemini"
+    correct_env.cfg.approvals.file.unlink()
+    result = TesterAgent(correct_env.cfg).run(correct_env.envelope())
+    assert result.status == "blocked_by_guardrail"
+    assert result.errors[0].code == "approval_missing"
+
+
+def test_missing_approvals_file_blocks(correct_env):
+    """Standalone runs read approvals from trusted config; a missing file means no approval."""
+    correct_env.cfg.approvals.file.unlink()
+    result = TesterAgent(correct_env.cfg).run(correct_env.envelope())
+    assert result.status == "blocked_by_guardrail"
+    assert result.errors[0].code == "approval_missing"
+
+
+def test_missing_approval_precedes_untestable_criteria(correct_env, monkeypatch):
+    def unexpected_call(*args, **kwargs):
+        raise AssertionError("Testability and model calls must not run before approval")
+
+    monkeypatch.setattr("tester_agent.pipeline.parse_all", unexpected_call)
+    monkeypatch.setattr(MockLLM, "generate", unexpected_call)
+    correct_env.cfg.approvals.file.unlink()
+    task = correct_env.envelope(inputs={"task_spec": {"acceptance": [
+        "THE SYSTEM SHALL process refunds fast.",
+    ]}})
+    result = TesterAgent(correct_env.cfg).run(task)
+
+    assert result.status == "blocked_by_guardrail"
+    assert result.errors[0].code == "approval_missing"
+    assert result.outputs.tests_run == 0
+
 def test_untestable_criterion_needs_clarification(correct_env, monkeypatch):
     def unexpected_call(*args, **kwargs):
         raise AssertionError("Model must not be called for untestable criteria")
@@ -100,5 +134,16 @@ def test_untestable_criterion_needs_clarification(correct_env, monkeypatch):
     entries = [json.loads(line) for line in log_file.read_text(encoding="utf-8").splitlines()]
     assert entries == [
         {"run_id": task.run_id, "task_id": task.task_id, "step": "validation", "outcome": "passed"},
+        {"run_id": task.run_id, "task_id": task.task_id, "step": "approval", "outcome": "passed"},
         {"run_id": task.run_id, "task_id": task.task_id, "step": "testability", "outcome": "needs_clarification"},
     ]
+
+
+def test_untestable_criterion_precedes_provider_check(correct_env):
+    correct_env.cfg.llm.provider = "gemini"
+    task = correct_env.envelope(inputs={"task_spec": {"acceptance": [
+        "THE SYSTEM SHALL process refunds fast.",
+    ]}})
+    result = TesterAgent(correct_env.cfg).run(task)
+    assert result.status == "needs_clarification"
+    assert result.errors[0].code == "untestable_criterion"

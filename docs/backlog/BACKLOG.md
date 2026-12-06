@@ -87,7 +87,7 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 | Task | Description | Tests |
 | --- | --- | --- |
 | T0.3.1 | ~~Write `TESTER_CONTRACT.md` v0.1~~ Done 2026-12-04, aligned with Team 4's `contract.py` | Review by Team 4 |
-| T0.3.2 | Take the 5 open questions in `TESTER_CONTRACT.md` §6 to Team 4 at the Scrum of Scrums; record the answers | Contract and ADR-0005 updated |
+| T0.3.2 | ~~Take the 5 open questions in `TESTER_CONTRACT.md` §6 to Team 4 at the Scrum of Scrums; record the answers~~ Done 2026-12-05: all 5 answered, and the contract frozen as v1.0 with Team 4 | Contract and ADR-0005 updated |
 | T0.3.3 | Publish sample inputs and outputs for Team 4's mock Tester | Samples pass `test_output_samples_are_valid` |
 
 ### S0.4 Load trusted configuration (2 pts) · E0
@@ -134,7 +134,7 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 
 | Task | Description | Tests |
 | --- | --- | --- |
-| T0.6.1 | `adapter.py`: map Team 4's `config` to `TesterConfig`, run the pipeline, return a dict | `test_team4_entry_point_returns_contract_dict`, `test_team4_entry_point_without_approval_blocks`, `test_missing_plan_approval_blocks` *(moved from T2.1.1)* |
+| T0.6.1 | `adapter.py`: map Team 4's `config` to `TesterConfig`, run the pipeline, return a dict; plan-approval check in `guardrails/preflight.py` | `test_team4_entry_point_returns_contract_dict`, `test_team4_entry_point_without_approval_blocks`, `test_missing_plan_approval_blocks` *(moved from T2.1.1)*, `test_team4_approval_must_match_this_run_and_gate`, `test_invalid_artifacts_dir_fails_before_any_work`, `test_without_artifacts_dir_no_artifacts_are_returned`, `test_step_log_goes_to_artifacts_dir`, `tests/unit/test_preflight.py` |
 | T0.6.2 | Share the adapter's import line with Team 4 for their registry | Team 4 confirms |
 
 ### S6.1 Draft design diagrams (2 pts) · E6
@@ -305,12 +305,14 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 - THE SYSTEM SHALL NOT commit to the repository it is testing.
 - THE SYSTEM SHALL run both cases from a fresh clone by following the README, using the recorded model replay with no network.
 - THE SYSTEM SHALL report measured iterations, tokens and seconds in `metrics` (ADR-0007 asks for these per task in Sprint 2).
+- WHERE a local clone of the real target (`NorthPay-Payments/Target_Repo`) is available, THE SYSTEM SHALL run on it the same way as on the fixtures; WHERE it is not (for example in CI), that check SHALL be skipped, not failed.
 
 | Task | Description | Tests |
 | --- | --- | --- |
-| T2.4.1 | Wire all stages in `pipeline.py` | `test_seeded_defect_is_found`, `test_correct_change_passes` *(new; split from `test_correct_change_passes_with_mutation_evidence`, which moves to S3.1)* |
+| T2.4.1 | Wire all stages in `pipeline.py` | `test_seeded_defect_is_found`, `test_team4_entry_point_reports_defects` *(new: the same seeded change through `adapter.run`)*, `test_correct_change_passes` *(new; split from `test_correct_change_passes_with_mutation_evidence`, which moves to S3.1)* |
 | T2.4.2 | Record a real-model run for replay (`evaluation/recordings/`) | Replay run gives the same verdict |
 | T2.4.3 | Team-authored NP-101 fixtures: a correct change and a seeded change | Used by the T2.4.1 tests |
+| T2.4.4 | Optional check against the real Target_Repo: apply the fixtures' NP-101 change (correct and seeded) to a local clone found through `NORTHPAY_REPO_PATH`, run the Tester, expect the same verdicts as on the fixtures. Marked `target_repo` and skipped when no clone is set, so CI (which cannot read the private repo) stays green. Read-only: never commits or pushes to Target_Repo | `test_target_repo_seeded_defect_is_found`, `test_target_repo_correct_change_passes` *(new; run locally)* |
 
 ### S4.1 Secret scanning (3 pts) · E4 · stretch
 
@@ -382,7 +384,7 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 
 *New. ADR-0007 sets the rules; this story builds them.*
 
-**Depends on:** S2.4. Team 4's per-agent budget (20,000 tokens and 120 seconds agreed; 4,000 and 60 until implemented).
+**Depends on:** S2.4. Team 4's per-agent budget (20,000 tokens and 120 seconds, implemented in Govern-Repo `0f4ac3c`).
 
 *As the Orchestrator, I want the Tester to stay within its token and time budget and report what it actually used, so that runs stay within cost limits and the metrics are honest.*
 

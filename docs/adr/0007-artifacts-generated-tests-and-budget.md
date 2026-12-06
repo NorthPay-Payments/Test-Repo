@@ -1,6 +1,6 @@
 # ADR-0007: Where Tester artifacts and generated tests go, and the Tester's budget
 
-- **Status:** Accepted (Sprint 0). Team 4 agreed to all three requests on 2026-12-04, in the cross-team chat, including a budget of **20,000 tokens and 120 seconds** for the Tester. Not yet implemented in Govern-Repo (still commit `b59e71e` on 2026-12-04); the fallbacks below apply until it is.
+- **Status:** Accepted (Sprint 0). Team 4 agreed to all three requests on 2026-12-04, in the cross-team chat, including a budget of **20,000 tokens and 120 seconds** for the Tester. Implemented in Govern-Repo commit `0f4ac3c`, 2026-12-05: `make_config()` passes `artifacts_dir`, the Tester's budget is 20,000 / 120, and the manager commits our `generated_tests` patch after scope and secret checks. The fallbacks below still apply if `artifacts_dir` is ever absent.
 - **Date:** 2026-12-04
 
 ## Context
