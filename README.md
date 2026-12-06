@@ -92,6 +92,14 @@ TESTER_LLM=mock pytest                # or: make test (no network, no API key)
 ruff check src tests                  # or: make lint
 ```
 
+On Windows (PowerShell), set the variable first:
+
+```powershell
+python -m pip install -e ".[dev]"
+$env:TESTER_LLM = "mock"; pytest
+ruff check src tests
+```
+
 For a real model, copy `.env.example` to `.env` and set `GEMINI_API_KEY` there (never commit it; ADR-0003).
 
 ## Ground rules

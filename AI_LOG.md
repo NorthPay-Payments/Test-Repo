@@ -543,3 +543,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | The freeze text names exactly the parts of Team 4's `contract.py` our pinned-copy tests cover. No envelope field, schema or sample changed, so all contract tests are unaffected. |
 | What I changed and why | Kept the schema file names at v0.1, because they follow the envelope's `contract_version`, not the document version; stated that in the contract so readers are not confused by two version numbers. |
 | Outcome | Accepted. S0.3 done. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 38 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Sprint 1 close-out: Quality Lead's PR #14 suggestions |
+| Development stage | Project management (sprint review) |
+| Prompt (verbatim or summarized) | "11 12 merged", after agreeing to apply the Quality Lead's four suggestions on PR #14. |
+| What the AI produced | Merged main (with #10, #11, #12) into the close-out branch and moved its log entries to 36 and 37. Sprint 1 review: S6.1 done; S0.6 merged but not counted until Team 4 confirms the install and import (T0.6.2); velocity 20 completed, 3 pending. Review and contract §0 now say the pinned Team 4 `contract.py` does not update itself and is compared with Govern-Repo each sprint. README gained the PowerShell form of the mock test command. |
+| What I verified | Each suggestion against the review comment; that the merged AI_LOG differs from main only by appended entries; that the PowerShell line sets `TESTER_LLM` the same way as the bash line. |
+| What I changed and why | Counted 20 rather than 18 points, because #10 (S6.1) merged after the suggestion was written. |
+| Outcome | Accepted; pushed to PR #14 for the Quality Lead. |
