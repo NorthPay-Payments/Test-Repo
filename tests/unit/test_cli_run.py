@@ -18,6 +18,12 @@ def test_cli_run_returns_valid_result(tmp_path, monkeypatch, capsys):
         "llm": {"provider": "mock", "responses_dir": "recordings", "prompt_template": "prompt"},
         "artifacts": {"root": "artifacts"},
     }
+    task_doc = json.loads(SAMPLE.read_text())
+    (tmp_path / "approvals.json").write_text(json.dumps([{
+        "gate": "PLAN_APPROVAL", "run_id": task_doc["run_id"], "approved": True,
+        "approved_by": "reviewer@northpay.test", "approved_at": "2026-12-05T12:00:00+00:00",
+        "why": "Test approval.",
+    }]), encoding="utf-8")
     config_path = tmp_path / "config.yaml"
     config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
 

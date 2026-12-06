@@ -14,7 +14,7 @@ Team 1 (Planner) has already measured both main candidates (their ADR 0011). On 
 | Plan quality (held-out avg) | 4.41 ± 0.14 | 3.46 ± 0.97 |
 | Median time per ticket | ~6 s | 1.5–5 min |
 
-Their numbers are for *planning*, not *test generation*, so they guide our choice but do not replace our own measurement. Speed matters for us: the Tester runs last in the pipeline, and our task budget (120 s agreed with Team 4 in ADR-0007; 60 s until they implement it) also has to cover running tests, coverage and mutation.
+Their numbers are for *planning*, not *test generation*, so they guide our choice but do not replace our own measurement. Speed matters for us: the Tester runs last in the pipeline, and our task budget (120 s, agreed with Team 4 in ADR-0007 and implemented in their `0f4ac3c`) also has to cover running tests, coverage and mutation.
 
 ## Options considered
 | Option | Cost | Quality on NP-101 (Tester rubric) | Latency | Rate limits | Notes |

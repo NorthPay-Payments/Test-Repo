@@ -472,6 +472,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I changed and why | Nothing; The open decisions are listed under Outcome for the team to settle. |
 | Outcome | Accepted as a draft for team review in PR #13. To be settled at Sprint 2 planning: the proposed 70 % seeded-defect detection target, one accountable AI Practice Lead (R17), the Scrum of Scrums representative, and the Scrum Masters for Sprints 3 and 4. |
 
+
 ---
 
 
@@ -489,9 +490,79 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 ---
 
-| Field | Gueris Arriaza |
+| Field | Ryan Fagan |
 |---|---|
 | Entry # / date | 34 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S0.6 Team 4 entry point (`adapter.run`) and the plan-approval guardrail |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "start s0.6" |
+| What the AI produced | Read Team 4's current Govern-Repo (commit 0f4ac3c) first and found they had implemented everything agreed: `artifacts_dir` in `make_config()`, the 20,000 / 120 Tester budget, routing on status and first error code (`NEEDS_A_HUMAN` for `needs_clarification` and `blocked_by_guardrail`), committing our `generated_tests` patch, and Tester rules in their `validate_result`. Built `adapter.run(task, repo_path, config)` to match their stand-in Tester: maps their config onto `TesterConfig`, returns `failed` / `artifacts_dir_invalid` for a relative, blank or in-repo `artifacts_dir`, returns a plain dict. Added `guardrails/preflight.py` (plan approval: only `PLAN_APPROVAL` for this `run_id` with `approved` true) and called it from the pipeline; standalone runs read the approvals file, now in Team 4's record shape. Moved the S0.6 tests into `test_team4_adapter.py`, added approval, `artifacts_dir`, step-log and rejection tests, and checked every adapter result with Team 4's own validator. Refreshed the pinned `contract.py` to 0f4ac3c and marked the agreed items as implemented in the contract, ADRs 0003/0005/0007 and the backlog. |
+| What I verified | Read Team 4's `orchestrator.py`, `contract.py`, `sandbox.py` and `agents/Tester.py` before writing code; their new `contract.py` still imports only `copy` and `re`. 139 tests pass, including `test_missing_plan_approval_blocks`; Ruff and Bandit are clean. Collection errors went from 7 to 6. The other end-to-end tests still fail because S1.2 and S2.1–S2.4 are not built. Tests write only to temporary folders, never to this repo's `artifacts/`. |
+| What I changed and why | Split `test_team4_entry_point_returns_contract_dict`: its `defects_found` assertion needs the full pipeline, so it moves to a new S2.4 test (`test_team4_entry_point_reports_defects`) and the S0.6 test checks the contract shape with Team 4's validator. Used Team 4's error code `artifacts_dir_invalid` so both sides report the same thing. The approval check rejects a truthy string or a merge-gate record, which their stand-in would not check. |
+| Outcome | Accepted; opened as PR #11. Next: tell Team 4 the import line (T0.6.2) once it merges. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 35 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S0.6 PR #11 review fixes |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "updates to prs" (Gueris's PR #11 review: the provider check ran before the plan-approval check) |
+| What the AI produced | Moved the LLM provider check in `pipeline.py` after the approval check, so a missing approval returns `blocked_by_guardrail` / `approval_missing` even with an unbuilt provider. Added `test_missing_approval_blocks_before_provider_check`, a summary assertion when `artifacts_dir` is absent, and `test_base_commit_comes_from_team4_config`. Merged main after PR #10 and appended this log's entries without renumbering main's. |
+| What I verified | Ran the suite before and after: 141 passed against 139, and the same 11 failures and 6 collection errors on both (tests for stories not built yet, R11). Ruff clean. Checked that the merged AI_LOG differs from main only by the appended entries. |
+| What I changed and why | Nothing beyond the review points; the reviewer's own reproduction (Gemini, no approval) is now a test. |
+| Outcome | Accepted; pushed to PR #11 for re-review by the Quality Lead. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 36 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Sprint 1 close-out: ADR-0001, risk R10 (Python versions), Sprint 1 planning, review and retro |
+| Development stage | Project management; design and architecture (ADR) |
+| Prompt (verbatim or summarized) | "whats left while i wait for prs?", then "do 1 2 and 3". |
+| What the AI produced | ADR-0001 (why and how we record decisions, filling the empty file). Ruff `target-version = "py312"` (first `py311`, switched to match CI after the Product Owner's review of #13) and a README Setup section stating Python 3.12, the install and test commands, and where the API key goes (risk R10). `docs/sprints/sprint-1/` with `planning.md` (goal, 23 committed points, owners), `review.md` (each story with its PR and state, what was shown, feedback from the Product Owner, the Quality Lead and Team 4, and carry-overs), a `retro.md` skeleton for the team, and the Sprint 1 velocity row. |
+| What I verified | Story points match the backlog (5+5+3+2+3+3+2 = 23). PR numbers and states come from GitHub. Checked S0.3's criteria: it still needs Team 4's v1.0 confirmation, so the review does not count it as done. Ruff passes with the new target version. |
+| What I changed and why | Recorded velocity as "15 merged, 23 pending" instead of 23, because #10, #11 and the freeze are not done. Left capacity and the retro answers blank for the team, rather than inventing them. |
+| Outcome | Draft for the team. Entry number assumes PRs #10, #11 and #13 merge first. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 37 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S0.3 Freeze the Tester contract at v1.0 with Team 4 |
+| Development stage | Design and architecture (contract) |
+| Prompt (verbatim or summarized) | Asked what "freeze" means, whether other teams must agree, and whether Team 4 must freeze its own contract first; then "kieser agreed". |
+| What the AI produced | Explained that S0.3 needs Team 4's explicit sign-off on the whole document, that only Team 4 must agree (Team 2 only receives our defects in its own shape), and that the freeze should be two-sided: Team 4 changes the Tester-related parts of its `contract.py` only through an RFC and ADR. Drafted the message. After Kiefer agreed, marked `TESTER_CONTRACT.md` as v1.0, frozen, with the change process and the two-sided rule, and noted that the envelope's `contract_version` stays `"0.1"` (Team 4's constant). Marked S0.3 done in the backlog, the Sprint 1 review and the velocity row (18 points done, 23 pending #10 and #11). |
+| What I verified | The freeze text names exactly the parts of Team 4's `contract.py` our pinned-copy tests cover. No envelope field, schema or sample changed, so all contract tests are unaffected. |
+| What I changed and why | Kept the schema file names at v0.1, because they follow the envelope's `contract_version`, not the document version; stated that in the contract so readers are not confused by two version numbers. |
+| Outcome | Accepted. S0.3 done. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 38 / Dec 5, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Sprint 1 close-out: Quality Lead's PR #14 suggestions |
+| Development stage | Project management (sprint review) |
+| Prompt (verbatim or summarized) | "11 12 merged", after agreeing to apply the Quality Lead's four suggestions on PR #14. |
+| What the AI produced | Merged main (with #10, #11, #12) into the close-out branch and moved its log entries to 36 and 37. Sprint 1 review: S6.1 done; S0.6 merged but not counted until Team 4 confirms the install and import (T0.6.2); velocity 20 completed, 3 pending. Review and contract §0 now say the pinned Team 4 `contract.py` does not update itself and is compared with Govern-Repo each sprint. README gained the PowerShell form of the mock test command. |
+| What I verified | Each suggestion against the review comment; that the merged AI_LOG differs from main only by appended entries; that the PowerShell line sets `TESTER_LLM` the same way as the bash line. |
+| What I changed and why | Counted 20 rather than 18 points, because #10 (S6.1) merged after the suggestion was written. |
+| Outcome | Accepted; pushed to PR #14 for the Quality Lead. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 39 / Dec 5, 2026 |
 | Tool, model, mode | ChatGPT (GPT-6.2), chat assistant |
 | Slice | Sprint 2 Scrum planning and documentation |
 | Development stage | Sprint planning |
@@ -503,11 +574,9 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 ---
 
----
-
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 35 / Dec 5, 2026 |
+| Entry # / date | 40 / Dec 5, 2026 |
 | Tool, model, mode | ChatGPT (GPT-6.2), chat assistant |
 | Slice | Sprint 2 planning – PR #15 review feedback |
 | Development stage | Sprint planning and review |

@@ -82,6 +82,26 @@ northpay-tester-agent/
 └── artifacts/                     Run output: reports and logs (not committed)
 ```
 
+## Setup
+
+Python **3.12**, the version CI runs. Newer versions may work, but CI does not check them, so run the checks below before opening a pull request.
+
+```bash
+python -m pip install -e ".[dev]"     # or: make install
+TESTER_LLM=mock pytest                # or: make test (no network, no API key)
+ruff check src tests                  # or: make lint
+```
+
+On Windows (PowerShell), set the variable first:
+
+```powershell
+python -m pip install -e ".[dev]"
+$env:TESTER_LLM = "mock"; pytest
+ruff check src tests
+```
+
+For a real model, copy `.env.example` to `.env` and set `GEMINI_API_KEY` there (never commit it; ADR-0003).
+
 ## Ground rules
 
 - Use synthetic data only. Never commit secrets, keys, or real card numbers.
@@ -94,7 +114,7 @@ northpay-tester-agent/
 | Role | Name |
 | --- | --- |
 | Product Owner | Nicholas Taormina |
-| Scrum Master (rotating) | |
+| Scrum Master (rotating each sprint) | Sprint 1: Ryan Fagan · Sprint 2: Gueris Arriaza · Sprint 3: TBD · Sprint 4: TBD |
 | Tech Lead | Ryan Fagan |
 | Quality Lead | Gueris Arriaza |
 | AI Practice Lead | Work on as whole group |
