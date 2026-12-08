@@ -669,3 +669,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Installed the branch with a plain `pip install .` into a fresh virtual environment: Bandit 1.9.4 is present, and `classify_bandit` flags a `shell=True` call on an added line as high and blocking. CI still installs it through the main dependencies. |
 | What I changed and why | Nothing else on the Quality Lead's branch; the rest of S4.2 is his. |
 | Outcome | Pushed to PR #18 with the author's agreement, for his review. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 75 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S4.2 follow-up: tests for checks found untested by mutation testing (after PR #18) |
+| Development stage | Testing |
+| Prompt (verbatim or summarized) | Agreed to merge PR #18 under the new last-day rule and add the missing tests in a follow-up PR. |
+| What the AI produced | Twenty-four tests (52 cases) in `tests/unit/test_static_analysis.py`, each pinning one defensive check of the Bandit wrapper on its own: invalid timeouts, each unsafe path form, bare strings as file lists, added-line numbers inside the file, "Bandit missing" only on exit 1 with no output, exit code agreeing with findings, report, metrics and finding fields checked part by part, a file reported twice, `_totals` first, relative report paths, findings on any real line, the scrubbed environment, and an untrusted interpreter. |
+| What I verified | A cosmic-ray run on `static_analysis.py` killed 212 of 324 mutants; about 54 survivors were equivalent (type hints; path joins for relative paths that real runs never produce) and about 58 were untested branches of defensive checks. A rerun with these tests killed 280 of 324 (86%, up from 65%); of the 44 left, 28 are type hints and about 10 equivalent; the last six real gaps (no-extension file, folder named like a .py file, relative interpreter, exit 0 with the missing-Bandit message, a finding one line past the end) were added and each checked by applying its mutant by hand. All 95 tests pass. |
+| What I changed and why | No change to the wrapper itself: every check already behaved correctly; the tests stop a future edit from weakening one unnoticed. |
+| Outcome | Follow-up PR after #18 merges. |

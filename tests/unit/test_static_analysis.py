@@ -228,3 +228,169 @@ def test_classification_preserves_non_scan_states(tmp_path, source, monkeypatch)
     assert classify_bandit(tmp_path, ["app.py"], {"app.py": set()})["status"] == "unavailable"
     _mock_bandit(monkeypatch, "malformed report", 0)
     assert classify_bandit(tmp_path, ["app.py"], {"app.py": set()})["status"] == "error"
+
+
+# --- Pinned by mutation testing (cosmic-ray run on PR #18: each check below had no test of its own) ---
+
+def _mock_raw(monkeypatch, *, code=0, stdout="", stderr="", seen=None):
+    """Return Bandit's raw output exactly as given (no metrics added), recording the call."""
+    def run(args, **kwargs):
+        if seen is not None:
+            seen.update(args=args, **kwargs)
+        return subprocess.CompletedProcess(args, code, stdout=stdout, stderr=stderr)
+    monkeypatch.setattr("tester_agent.security.static_analysis.subprocess.run", run)
+
+
+def _full_report(source, results=(), metrics=None, errors=()):
+    metrics = {str(source): {}, "_totals": {}} if metrics is None else metrics
+    return json.dumps({"results": list(results), "errors": list(errors), "metrics": metrics})
+
+
+@pytest.mark.parametrize("timeout", [0, -1, float("inf"), float("nan"), True, "30"])
+def test_invalid_timeouts_are_rejected(tmp_path, source, timeout):
+    assert run_bandit(tmp_path, ["app.py"], timeout=timeout) == {
+        "status": "error", "findings": [], "error": "invalid_timeout"}
+
+
+def test_short_positive_timeout_is_accepted(tmp_path, source, monkeypatch):
+    _mock_raw(monkeypatch, stdout=_full_report(source))
+    assert run_bandit(tmp_path, ["app.py"], timeout=0.5)["status"] == "passed"
+
+
+@pytest.mark.parametrize("path", ["sub\\app.py", "./app.py", "sub//app.py", "C:app.py", "", "app.py.txt", "app", 5])
+def test_each_unsafe_path_form_is_rejected_on_its_own(tmp_path, source, path):
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "app.py").write_text("x = 1\n", encoding="utf-8")
+    assert run_bandit(tmp_path, [path]) == {"status": "error", "findings": [], "error": "invalid_path"}
+
+
+@pytest.mark.parametrize("changed", ["app.py", b"app.py"])
+def test_a_bare_string_is_not_a_file_list(tmp_path, source, changed):
+    assert run_bandit(tmp_path, changed)["error"] == "invalid_scope"
+
+
+def test_root_must_be_a_folder(tmp_path, source):
+    assert run_bandit(source, ["app.py"])["error"] == "invalid_scope"
+
+
+def test_missing_root_or_file_fails_closed(tmp_path, source):
+    assert run_bandit(tmp_path / "absent", ["app.py"])["error"] == "bandit_execution_failed"
+    assert run_bandit(tmp_path, ["absent.py"])["error"] == "bandit_execution_failed"
+
+
+@pytest.mark.parametrize("added, ok", [
+    ({"app.py": [1]}, True), ({"app.py": [2]}, True),   # first and last line of a 2-line file
+    ({"app.py": [0]}, False), ({"app.py": [3]}, False), ({"app.py": [True]}, False), ({"app.py": ["1"]}, False),
+])
+def test_added_line_numbers_must_be_inside_the_file(tmp_path, source, monkeypatch, added, ok):
+    source.write_text("x = 1\ny = 2\n", encoding="utf-8")
+    _mock_raw(monkeypatch, stdout=_full_report(source))
+    result = classify_bandit(tmp_path, ["app.py"], added)
+    assert (result["status"] == "passed") is ok
+    if not ok:
+        assert result["error"] == "invalid_diff"
+
+
+@pytest.mark.parametrize("code, stdout", [(2, ""), (1, "partial output")])
+def test_only_exit_1_with_no_output_means_bandit_is_missing(tmp_path, source, monkeypatch, code, stdout):
+    _mock_raw(monkeypatch, code=code, stdout=stdout, stderr="No module named bandit\n")
+    assert run_bandit(tmp_path, ["app.py"])["status"] == "error"
+
+
+def test_exit_code_must_agree_with_findings(tmp_path, source, monkeypatch):
+    finding = _issue(source, issue_severity="LOW")
+    _mock_raw(monkeypatch, code=0, stdout=_full_report(source, [finding]))
+    assert run_bandit(tmp_path, ["app.py"])["error"] == "inconsistent_result"
+    _mock_raw(monkeypatch, code=1, stdout=_full_report(source))
+    assert run_bandit(tmp_path, ["app.py"])["error"] == "inconsistent_result"
+
+
+@pytest.mark.parametrize("payload", [
+    {"results": {}, "errors": []}, {"results": [], "errors": [{"x": 1}]}, {"results": []}, [],
+])
+def test_report_shape_is_checked_part_by_part(tmp_path, source, monkeypatch, payload):
+    if isinstance(payload, dict):
+        payload["metrics"] = {str(source): {}, "_totals": {}}
+    _mock_raw(monkeypatch, stdout=json.dumps(payload))
+    assert run_bandit(tmp_path, ["app.py"])["error"] == "invalid_report"
+
+
+@pytest.mark.parametrize("metrics", [[], {"_totals": []}, {"{source}": {}}, {"{source}": [], "_totals": {}}])
+def test_metrics_shape_is_checked_part_by_part(tmp_path, source, monkeypatch, metrics):
+    metrics = json.loads(json.dumps(metrics).replace("{source}", str(source).replace("\\", "\\\\")))
+    _mock_raw(monkeypatch, stdout=_full_report(source, metrics=metrics))
+    assert run_bandit(tmp_path, ["app.py"])["error"] == "invalid_metrics"
+
+
+def test_same_file_reported_twice_is_rejected(tmp_path, source, monkeypatch):
+    metrics = {str(source): {}, "app.py": {}, "_totals": {}}   # absolute and relative: one file
+    _mock_raw(monkeypatch, stdout=_full_report(source, metrics=metrics))
+    assert run_bandit(tmp_path, ["app.py"])["error"] == "invalid_metrics"
+
+
+def test_totals_may_come_first(tmp_path, source, monkeypatch):
+    _mock_raw(monkeypatch, stdout=_full_report(source, metrics={"_totals": {}, str(source): {}}))
+    assert run_bandit(tmp_path, ["app.py"])["status"] == "passed"
+
+
+def test_relative_paths_in_the_report_are_resolved_against_the_repo(tmp_path, source, monkeypatch):
+    finding = _issue("app.py", issue_severity="LOW")
+    _mock_raw(monkeypatch, code=1, stdout=_full_report(source, [finding], metrics={"app.py": {}, "_totals": {}}))
+    result = run_bandit(tmp_path, ["app.py"])
+    assert result["status"] == "findings" and result["findings"][0]["file"] == "app.py"
+
+
+@pytest.mark.parametrize("change", [
+    {"test_id": "X101"}, {"issue_severity": "CRITICAL"}, {"line_number": 0},
+    {"line_number": True}, {"filename": 5},
+])
+def test_each_finding_field_is_checked(tmp_path, source, monkeypatch, change):
+    _mock_raw(monkeypatch, code=1, stdout=_full_report(source, [_issue(source, **change)]))
+    assert run_bandit(tmp_path, ["app.py"])["error"] == "invalid_finding"
+
+
+@pytest.mark.parametrize("line", [1, 2, 3])
+def test_findings_on_any_real_line_are_kept(tmp_path, source, monkeypatch, line):
+    source.write_text("a = 1\nb = 2\nc = 3\n", encoding="utf-8")
+    _mock_raw(monkeypatch, code=1, stdout=_full_report(source, [_issue(source, line_number=line, issue_severity="LOW")]))
+    assert run_bandit(tmp_path, ["app.py"])["findings"][0]["line"] == line
+
+
+def test_bandit_settings_from_the_environment_are_dropped(tmp_path, source, monkeypatch):
+    seen = {}
+    monkeypatch.setenv("BANDIT_CONFIG", "untrusted.yaml")
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path))
+    monkeypatch.setenv("PYTHONHOME", str(tmp_path))
+    monkeypatch.setenv("KEEP_ME", "1")
+    _mock_raw(monkeypatch, stdout=_full_report(source), seen=seen)
+    assert run_bandit(tmp_path, ["app.py"])["status"] == "passed"
+    env = seen["env"]
+    assert "BANDIT_CONFIG" not in env and "PYTHONPATH" not in env and "PYTHONHOME" not in env
+    assert env["KEEP_ME"] == "1"
+
+
+def test_interpreter_inside_the_repo_is_not_trusted(tmp_path, source, monkeypatch):
+    fake = tmp_path / "python.exe"
+    fake.write_text("", encoding="utf-8")
+    monkeypatch.setattr("tester_agent.security.static_analysis.sys.executable", str(fake))
+    assert run_bandit(tmp_path, ["app.py"])["error"] == "untrusted_interpreter"
+
+
+def test_a_folder_named_like_a_python_file_is_rejected(tmp_path, source):
+    (tmp_path / "pkg.py").mkdir()
+    assert run_bandit(tmp_path, ["pkg.py"])["error"] == "invalid_path"
+
+
+def test_relative_interpreter_is_not_trusted(tmp_path, source, monkeypatch):
+    monkeypatch.setattr("tester_agent.security.static_analysis.sys.executable", "python")
+    assert run_bandit(tmp_path, ["app.py"])["error"] == "untrusted_interpreter"
+
+
+def test_missing_bandit_message_with_exit_0_is_an_error(tmp_path, source, monkeypatch):
+    _mock_raw(monkeypatch, code=0, stdout="", stderr="No module named bandit\n")
+    assert run_bandit(tmp_path, ["app.py"])["status"] == "error"
+
+
+def test_finding_one_line_past_the_end_is_rejected(tmp_path, source, monkeypatch):
+    _mock_raw(monkeypatch, code=1, stdout=_full_report(source, [_issue(source, line_number=2, issue_severity="LOW")]))
+    assert run_bandit(tmp_path, ["app.py"])["error"] == "invalid_finding"
