@@ -288,3 +288,36 @@ def test_contradictory_refund_rules_produce_no_assumed_scenarios():
 def test_qualified_outcomes_produce_no_scenarios(response):
     c = parse_criterion(1, f"WHEN a refund exceeds the refundable balance, THE SYSTEM SHALL {response}")
     assert c.testable and c.boundary_scenarios == []
+
+
+@pytest.mark.parametrize("condition", [
+    "a refund amount is zero or negative",
+    "the refund amount is negative or zero",
+    "the refund amount is less than or equal to zero",
+    "the refund amount is at most 0",
+    "the refund amount <= 0",
+])
+def test_zero_limit_produces_boundary_values(condition):
+    c = parse_criterion(1, f"IF {condition}, THEN THE SYSTEM SHALL reject it with 422.")
+    assert c.boundary_values == ["-0.01", "0.00", "0.01"]
+
+
+@pytest.mark.parametrize("text", [
+    "WHEN the refund count is zero, THE SYSTEM SHALL return 404.",
+    "WHEN a refund amount is 0.50 or less, THE SYSTEM SHALL charge no fee.",
+    "IF the refund amount <= 0.50, THEN THE SYSTEM SHALL charge no fee.",
+])
+def test_other_zeros_are_not_a_zero_limit(text):
+    assert "-0.01" not in parse_criterion(1, text).boundary_values
+
+
+def test_zero_limit_does_not_clear_computed_scenarios():
+    """Golden NP-101: the "zero or negative" rule cannot change positive refund scenarios."""
+    over, within, zero = parse_all([
+        "WHEN a refund exceeds the captured amount minus earlier refunds, THE SYSTEM SHALL return 422.",
+        ("WHEN a refund is less than or equal to the captured amount minus earlier refunds, "
+        "THE SYSTEM SHALL accept it and return the remaining refundable balance."),
+        "IF a refund amount is zero or negative, THEN THE SYSTEM SHALL reject it with 422.",
+    ])
+    assert zero.boundary_values == ["-0.01", "0.00", "0.01"]
+    assert CUMULATIVE in over.boundary_scenarios and AT_LIMIT in within.boundary_scenarios

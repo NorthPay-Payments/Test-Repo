@@ -122,6 +122,14 @@ def _testability_problem(response: str) -> str:
     return ""
 
 
+_ZERO_LIMIT = re.compile(
+    r"\b(?:refund\s+)?amount\s+is\s+(?:zero\s+or\s+(?:negative|less)|negative\s+or\s+zero"
+    r"|(?:less\s+than\s+or\s+equal\s+to|at\s+most)\s+(?:zero|0(?:\.00)?)\b)"
+    r"|\b(?:refund\s+)?amount\s*<=\s*0(?:\.00)?(?![\d.])",
+    re.IGNORECASE,
+)
+
+
 def _extract_money_boundaries(criterion: Criterion) -> None:
     """Derive boundary values for literal monetary limits."""
     cent = Decimal("0.01")
@@ -139,6 +147,13 @@ def _extract_money_boundaries(criterion: Criterion) -> None:
         for value in (limit - cent, limit, limit + cent):
             formatted = f"{value:.2f}"
 
+            if formatted not in criterion.boundary_values:
+                criterion.boundary_values.append(formatted)
+
+    # A zero limit ("a refund amount is zero or negative") is a money limit too: 0.01 below, at
+    # and above zero. Only the rule's own side is known: -0.01 and 0.00 fall under it.
+    if _ZERO_LIMIT.search(text):
+        for formatted in ("-0.01", "0.00", "0.01"):
             if formatted not in criterion.boundary_values:
                 criterion.boundary_values.append(formatted)
 
@@ -202,7 +217,12 @@ def parse_all(criteria: list[str]) -> list[Criterion]:
     parsed = [parse_criterion(index, text) for index, text in enumerate(criteria, start=1)]
     rules = {c.id: _computed_rule(c) for c in parsed}
     computed = {cid: rule for cid, rule in rules.items() if rule}
-    fixed_refund_limit = any(c.boundary_values and _REFUND_SUBJECT.search(c.text) for c in parsed)
+    # A positive fixed limit (e.g. "over $50") could change the scenarios' outcomes; the zero
+    # limit of a "zero or negative" rule cannot, since every scenario refund is positive.
+    fixed_refund_limit = any(
+        _REFUND_SUBJECT.search(c.text) and any(Decimal(v) > _CENT for v in c.boundary_values)
+        for c in parsed
+    )
     outcomes = {}
     for comparison, outcome in computed.values():
         side = "above" if comparison == "above" else "within"
