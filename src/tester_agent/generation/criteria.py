@@ -27,7 +27,7 @@ EARS_PATTERNS = {
     "state": r"^WHILE\s+(.+?)(?:,\s*|\s+)THE SYSTEM SHALL\s+(.+)$",
     # Strict EARS writes "IF ..., THEN THE SYSTEM SHALL ..."; "THEN" is often dropped without
     # changing the meaning, so it is optional too.
-    "unwanted": r"^IF\s+(.+?)(?:,\s*|\s+)(?:THEN\s+)?THE SYSTEM SHALL\s+(.+)$",
+    "unwanted": r"^IF\s+(.+?)(?:,\s*|\s+)(?:THEN,?\s+)?THE SYSTEM SHALL\s+(.+)$",
     "optional": r"^WHERE\s+(.+?)(?:,\s*|\s+)THE SYSTEM SHALL\s+(.+)$",
 }
 

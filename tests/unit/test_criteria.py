@@ -399,6 +399,8 @@ def test_team4_sample_criterion_is_testable_with_scenarios():
     "IF the payment is not captured THEN THE SYSTEM SHALL return 409",
     "IF the payment is not captured, THE SYSTEM SHALL return 409",
     "IF the payment is not captured THE SYSTEM SHALL return 409",
+    "IF the payment is not captured, then, THE SYSTEM SHALL return 409",
+    "IF the payment is not captured then, THE SYSTEM SHALL return 409",
 ])
 def test_if_rules_parse_with_or_without_then_and_comma(text):
     c = parse_criterion(1, text)
@@ -417,3 +419,9 @@ def test_a_then_inside_the_condition_is_kept():
 ])
 def test_keywords_glued_to_other_words_are_not_ears(text):
     assert parse_criterion(1, text).pattern == "unknown"
+
+
+def test_then_followed_by_a_comma_keeps_the_refund_scenario():
+    c = parse_criterion(1, "IF a refund exceeds the refundable balance, then, THE SYSTEM SHALL return 422")
+    assert c.condition == "a refund exceeds the refundable balance"
+    assert OVER_LIMIT in c.boundary_scenarios
