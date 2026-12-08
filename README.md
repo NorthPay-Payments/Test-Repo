@@ -102,6 +102,8 @@ ruff check src tests
 
 For a real model, copy `.env.example` to `.env` and set `GEMINI_API_KEY` there (never commit it; ADR-0003).
 
+Installed with pip (as Team 4 does), the Tester uses the default settings shipped inside the package (`src/tester_agent/tester.config.yaml`); a source checkout uses `config/tester.config.yaml`. Set `TESTER_CONFIG` to the path of your own file to override both.
+
 ## Ground rules
 
 - Use synthetic data only. Never commit secrets, keys, or real card numbers.

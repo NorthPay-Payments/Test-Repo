@@ -4,8 +4,10 @@ Everything here comes from the team's own config file or the environment, never 
 the task envelope, so ticket text cannot change what the Tester runs or where it writes.
 
     cfg = load_config("config/tester.config.yaml")
+    cfg = load_config()   # the default file: see default_config_path()
 
-Relative paths in the file are resolved against the folder that holds the file.
+Relative paths in the file are resolved against the folder that holds the file, and a
+leading ``~`` means the user's home folder.
 Secrets (``GEMINI_API_KEY``) are read from the environment only and never stored here.
 """
 
@@ -13,6 +15,7 @@ from __future__ import annotations
 
 import os
 import re
+from importlib import resources
 from pathlib import Path
 from typing import Annotated, Any, ClassVar, Literal
 
@@ -28,7 +31,10 @@ from pydantic import (
     field_validator,
 )
 
-DEFAULT_CONFIG = Path(__file__).resolve().parents[2] / "config" / "tester.config.yaml"
+# config/ next to src/ exists only in a source checkout (development, CI, the CLI).
+SOURCE_CONFIG = Path(__file__).resolve().parents[2] / "config" / "tester.config.yaml"
+# A normal `pip install` (how Team 4 installs us) ships this copy inside the package instead.
+PACKAGED_CONFIG = "tester.config.yaml"
 _COMMIT = re.compile(r"[0-9a-f]{40}")
 
 # Environment variables that override the file (names match .env.example and ADR-0003).
@@ -119,10 +125,25 @@ _PATH_FIELDS = (
 )
 
 
-def load_config(path: str | Path = DEFAULT_CONFIG, env: dict[str, str] | None = None) -> TesterConfig:
-    """Read the YAML file, apply environment overrides, and validate everything up front."""
-    path = Path(path)
+def default_config_path(env: dict[str, str] | None = None) -> Path:
+    """The trusted settings file to use when none is given, in this order:
+
+    1. ``TESTER_CONFIG``, if set: a file chosen by whoever runs the Tester.
+    2. ``config/tester.config.yaml`` in a source checkout.
+    3. The copy shipped inside the package, for an installed package (Team 4's ``pip install``).
+    """
     env = os.environ if env is None else env
+    if env.get("TESTER_CONFIG"):
+        return Path(env["TESTER_CONFIG"])
+    if SOURCE_CONFIG.is_file():
+        return SOURCE_CONFIG
+    return Path(str(resources.files("tester_agent").joinpath(PACKAGED_CONFIG)))
+
+
+def load_config(path: str | Path | None = None, env: dict[str, str] | None = None) -> TesterConfig:
+    """Read the YAML file, apply environment overrides, and validate everything up front."""
+    env = os.environ if env is None else env
+    path = default_config_path(env) if path is None else Path(path)
     try:
         raw = yaml.safe_load(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -150,7 +171,7 @@ def _resolve_paths(raw: dict[str, Any], base: Path) -> None:
         block = raw.get(section)
         # Blank values are left for validation to reject, not resolved to the config folder.
         if isinstance(block, dict) and isinstance(block.get(key), str) and block[key].strip():
-            p = Path(block[key])
+            p = Path(block[key]).expanduser()
             block[key] = p if p.is_absolute() else (base / p).resolve()
 
 
