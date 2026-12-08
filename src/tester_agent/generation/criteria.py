@@ -19,12 +19,14 @@ class Criterion:
     boundary_scenarios: list[dict] = field(default_factory=list)
 
 
+# The comma before the main clause is optional: EARS examples are often written without it
+# (Team 4's sample: "WHEN a refund exceeds the refundable balance THE SYSTEM SHALL return 422").
 EARS_PATTERNS = {
     "ubiquitous": r"^THE SYSTEM SHALL\s+(.+)$",
-    "event": r"^WHEN\s+(.+?),\s*THE SYSTEM SHALL\s+(.+)$",
-    "state": r"^WHILE\s+(.+?),\s*THE SYSTEM SHALL\s+(.+)$",
-    "unwanted": r"^IF\s+(.+?),\s*THEN THE SYSTEM SHALL\s+(.+)$",
-    "optional": r"^WHERE\s+(.+?),\s*THE SYSTEM SHALL\s+(.+)$",
+    "event": r"^WHEN\s+(.+?)(?:,\s*|\s+)THE SYSTEM SHALL\s+(.+)$",
+    "state": r"^WHILE\s+(.+?)(?:,\s*|\s+)THE SYSTEM SHALL\s+(.+)$",
+    "unwanted": r"^IF\s+(.+?)(?:,\s*|\s+)THEN THE SYSTEM SHALL\s+(.+)$",
+    "optional": r"^WHERE\s+(.+?)(?:,\s*|\s+)THE SYSTEM SHALL\s+(.+)$",
 }
 
 _COMPARISON = (

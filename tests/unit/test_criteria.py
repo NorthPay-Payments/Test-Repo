@@ -371,3 +371,24 @@ def test_question_names_the_vague_word(text, word):
 
 def test_measured_timing_is_not_called_vague():
     assert parse_criterion(1, "THE SYSTEM SHALL respond quickly within 2 seconds.").testable
+
+
+@pytest.mark.parametrize("text, pattern", [
+    ("WHEN a refund exceeds the refundable balance THE SYSTEM SHALL return 422", "event"),
+    ("WHILE a payment is pending THE SYSTEM SHALL reject captures with 409", "state"),
+    ("IF a refund amount is zero or negative THEN THE SYSTEM SHALL reject it with 422", "unwanted"),
+    ("WHERE webhooks are enabled THE SYSTEM SHALL send a signed event", "optional"),
+])
+def test_the_comma_before_the_main_clause_is_optional(text, pattern):
+    keyword = " THEN THE SYSTEM" if pattern == "unwanted" else " THE SYSTEM"
+    with_comma = text.replace(keyword, "," + keyword, 1)
+    a, b = parse_criterion(1, text), parse_criterion(1, with_comma)
+    assert a.pattern == pattern and a.testable
+    assert (a.condition, a.response) == (b.condition, b.response)
+    assert not a.condition.endswith((",", " "))
+
+
+def test_team4_sample_criterion_is_testable_with_scenarios():
+    """Team 4's check_real_tester.py sends this criterion, with no comma."""
+    c = parse_criterion(1, "WHEN a refund exceeds the refundable balance THE SYSTEM SHALL return 422")
+    assert c.testable and OVER_LIMIT in c.boundary_scenarios

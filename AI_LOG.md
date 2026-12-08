@@ -935,3 +935,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | The end-to-end test expected the question to say "fast"; S1.1 returned the right status and code but a generic message. The named word is lower-cased from S1.1's own fixed list, never copied from ticket text. Measured timing ("quickly within 2 seconds") is still testable. Full suite 486 passed, 10 xfailed (was 11). |
 | What I changed and why | Nothing else; a reviewer reading the question can now see which word to replace. |
 | Outcome | Small PR to main. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 81 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S1.1 follow-up: the comma before "THE SYSTEM SHALL" is optional |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "yes", after Team 4's `check_real_tester.py` showed our Tester calling their sample criterion untestable. |
+| What the AI produced | The four conditional EARS patterns accept the main clause after a comma or plain whitespace, so "WHEN a refund exceeds the refundable balance THE SYSTEM SHALL return 422" parses like the comma form. Five new tests. |
+| What I verified | With and without the comma, every pattern gives the same condition and response, with no trailing comma or space. Team 4's sample criterion is now testable and gets its over-limit scenario; their check now reports `inconclusive` (checks not built yet) instead of `untestable_criterion`. Full suite 543 passed. |
+| What I changed and why | Nothing else; EARS examples are often written without the comma, and the real Planner's output may drop it too. |
+| Outcome | Small PR to main. |
