@@ -926,6 +926,20 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
+| Entry # / date | 79 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S1.1 follow-up: clarification questions name the vague word |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "yes", after S1.1 merged and the end-to-end test written ahead for it still failed. |
+| What the AI produced | `_testability_problem` now names the vague word it found, e.g. "uses subjective or unmeasured language ('fast')". The end-to-end test `test_untestable_criterion_needs_clarification` passes, so its line comes out of the pending list in `tests/conftest.py`. Three new tests. |
+| What I verified | The end-to-end test expected the question to say "fast"; S1.1 returned the right status and code but a generic message. The named word is lower-cased from S1.1's own fixed list, never copied from ticket text. Measured timing ("quickly within 2 seconds") is still testable. Full suite 486 passed, 10 xfailed (was 11). |
+| What I changed and why | Nothing else; a reviewer reading the question can now see which word to replace. |
+| Outcome | Small PR to main. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
 | Entry # / date | 74 / Dec 8, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | Team rule: mutation testing for decision-logic PRs |

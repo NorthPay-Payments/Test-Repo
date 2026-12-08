@@ -109,12 +109,13 @@ def _testability_problem(response: str) -> str:
     timing = re.search(
         r"\bwithin\s+\d+(?:\.\d+)?\s*(?:milliseconds?|seconds?|minutes?)\b", response, re.IGNORECASE
     )
-    if re.search(
+    # The question names the vague word so a reviewer can see what to fix. The word comes from
+    # the fixed lists below (lower-cased), never copied from the ticket text.
+    vague = re.search(
         r"\b(?:appropriately|properly|nicely|nice|securely|efficiently)\b", response, re.IGNORECASE
-    ):
-        return "The expected outcome uses subjective or unmeasured language."
-    if not timing and re.search(r"\b(?:fast|quickly)\b", response, re.IGNORECASE):
-        return "The expected outcome uses subjective or unmeasured language."
+    ) or (None if timing else re.search(r"\b(?:fast|quickly)\b", response, re.IGNORECASE))
+    if vague:
+        return f"The expected outcome uses subjective or unmeasured language ('{vague.group().lower()}')."
     if re.fullmatch(
         r"(?:handle|process|manage|support) (?:it|them|the request)", response, re.IGNORECASE
     ):
