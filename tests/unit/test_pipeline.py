@@ -90,3 +90,60 @@ def test_missing_approvals_file_blocks(correct_env):
     result = TesterAgent(correct_env.cfg).run(correct_env.envelope())
     assert result.status == "blocked_by_guardrail"
     assert result.errors[0].code == "approval_missing"
+
+
+def test_missing_approval_precedes_untestable_criteria(correct_env, monkeypatch):
+    def unexpected_call(*args, **kwargs):
+        raise AssertionError("Testability and model calls must not run before approval")
+
+    monkeypatch.setattr("tester_agent.pipeline.parse_all", unexpected_call)
+    monkeypatch.setattr(MockLLM, "generate", unexpected_call)
+    correct_env.cfg.approvals.file.unlink()
+    task = correct_env.envelope(inputs={"task_spec": {"acceptance": [
+        "THE SYSTEM SHALL process refunds fast.",
+    ]}})
+    result = TesterAgent(correct_env.cfg).run(task)
+
+    assert result.status == "blocked_by_guardrail"
+    assert result.errors[0].code == "approval_missing"
+    assert result.outputs.tests_run == 0
+
+def test_untestable_criterion_needs_clarification(correct_env, monkeypatch):
+    def unexpected_call(*args, **kwargs):
+        raise AssertionError("Model must not be called for untestable criteria")
+
+    monkeypatch.setattr(MockLLM, "generate", unexpected_call)
+    task = correct_env.envelope(inputs={"task_spec": {"acceptance": [
+        "THE SYSTEM SHALL return 422 on bad input.",
+        "THE SYSTEM SHALL process refunds fast.",
+    ]}})
+    result = TesterAgent(correct_env.cfg).run(task)
+
+    validate_result(result)
+    assert result.status == "needs_clarification"
+    assert result.errors[0].code == "untestable_criterion"
+    assert "AC2" in result.outputs.summary
+    assert "AC1" not in result.outputs.summary
+    assert "?" in result.outputs.summary
+    assert result.errors[0].message == result.outputs.summary
+    assert result.outputs.tests_run == 0
+    assert result.outputs.defects == []
+    assert result.metrics.iterations == 0
+    assert result.metrics.tokens == 0
+    log_file = correct_env.cfg.artifacts.root / task.run_id / task.task_id / "steps.jsonl"
+    entries = [json.loads(line) for line in log_file.read_text(encoding="utf-8").splitlines()]
+    assert entries == [
+        {"run_id": task.run_id, "task_id": task.task_id, "step": "validation", "outcome": "passed"},
+        {"run_id": task.run_id, "task_id": task.task_id, "step": "approval", "outcome": "passed"},
+        {"run_id": task.run_id, "task_id": task.task_id, "step": "testability", "outcome": "needs_clarification"},
+    ]
+
+
+def test_untestable_criterion_precedes_provider_check(correct_env):
+    correct_env.cfg.llm.provider = "gemini"
+    task = correct_env.envelope(inputs={"task_spec": {"acceptance": [
+        "THE SYSTEM SHALL process refunds fast.",
+    ]}})
+    result = TesterAgent(correct_env.cfg).run(task)
+    assert result.status == "needs_clarification"
+    assert result.errors[0].code == "untestable_criterion"
