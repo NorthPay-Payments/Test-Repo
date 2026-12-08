@@ -711,3 +711,87 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Each condition against ADR 0001 and Govern-Repo `orchestrator.py`, `sandbox.py` and `check_real_tester.py` (the Tester gets the patch applied but not committed). 67 contract and sample tests pass, including the samples run through Team 4's own `validate_result`; the rest of the suite is unchanged. |
 | What I changed and why | Recorded these as clarifications agreed before the freeze, not a version change: they align the samples with the existing text and Team 4's code. Left the upstream Builder contract copy unchanged (Team 2's document). |
 | Outcome | Accepted; PR for review, then a message to Team 4. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 50 / Dec 5, 2026 |
+| Tool, model, mode | Codex (GPT-6), coding assistant |
+| Slice | T4.1.1 payment card detection and masking |
+| Development stage | Test-driven implementation and verification |
+| Prompt (verbatim or summarized) | Implement Luhn validation, plain and spaced card detection, masking and location-preserving findings; defer credentials, gitleaks and fixture-scoped allow-list handling. |
+| What the AI produced | Card validation for 12–19 ASCII digits, masked critical findings, scanner exports, and synthetic regression cases for invalid values, lengths, money, masking and locations. The scan_lines entry point explicitly remains unimplemented for T4.1.2. |
+| What I verified | Codex ran the focused tests: collection initially failed because scanner exports were absent; two additional whole-number money cases failed before the context fix. After implementation, 25 T4.1.1 tests passed with warnings treated as errors. Repository-wide Ruff passed; Bandit found no issues and noted the existing demo nosec warning. |
+| What I changed and why | Masked candidates before constructing findings and omitted the original line. Recognized decimal, currency-prefixed and explicit amount-assignment values as monetary contexts. |
+| Outcome | T4.1.1 card detection is available for review. Credential and gitleaks checks, report aggregation and fixture-scoped allow-list handling remain T4.1.2 work; arbitrary unlabelled numeric values cannot reliably be distinguished from card numbers by Luhn alone. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 51 / Dec 5, 2026 |
+| Tool, model, mode | Codex (GPT-6), coding assistant; independent review supplied by the user |
+| Slice | T4.1.1 masking and card-candidate review fixes |
+| Development stage | Test-driven review follow-up |
+| Prompt (verbatim or summarized) | Address broad monetary exclusions, separate credential and card masking, and test multiple cards and adjacent text without splitting longer numbers. |
+| What the AI produced | Fully masking general-purpose mask, a card-specific masked display, narrower explicit money exclusions, conservative whole-number-run segmentation, and synthetic regression tests. |
+| What I verified | Codex ran the new regressions before the fix: four failed for the reported issues. Afterward, 37 T4.1.1 tests passed with warnings treated as errors; three T4.1.2 tests were deselected. Repository-wide Ruff passed; Bandit found no issues and noted the existing demo nosec warning. |
+| What I changed and why | A variable named amount alone no longer suppresses a card; Decimal and explicit currency formats remain excluded. Plain space-separated candidates and comma-separated spaced cards are recognized without splitting an unbroken long number. |
+| Outcome | Credential detection, gitleaks, aggregation and fixture-scoped allow-list handling remain T4.1.2. Ambiguous long spaced digit runs are not split, and Luhn-valid unlabelled numbers may be false positives. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 52 / Dec 5, 2026 |
+| Tool, model, mode | Codex (GPT-6), coding assistant |
+| Slice | T4.1.2 credential scanning, history wrapper and allow-list |
+| Development stage | Test-driven implementation and verification |
+| Prompt (verbatim or summarized) | Add critical masked credential findings, redacted Gitleaks history scanning, fixture-only exact allow-list behavior and local report aggregation; leave pipeline integration separate. |
+| What the AI produced | Credential patterns and fully masked findings; changed-lines aggregation; a base-to-HEAD Gitleaks wrapper with validated commits, redaction, guarded subprocesses and explicit not_run/error statuses; fixture path and logging guards; synthetic tests. |
+| What I verified | Codex first observed collection failure for the missing wrapper. Final scanner tests: 60 passed, one actual-Gitleaks history test skipped because the binary is not installed. A separate test used real temporary Git commits with a mocked Gitleaks process; mocked cases also cover redaction, clean, missing and failed scans. Repository-wide Ruff passed. Bandit reported no findings and emitted nosec warnings in demo.py and the scanner. |
+| What I changed and why | Restricted local allow-list use to exact values in simple assignments under tests/fixtures, excluding log paths and recognized logging lines; kept changed-line and history scan statuses separate. Suppressed process output and retained only selected masked finding fields. |
+| Outcome | Pipeline integration and an actual Gitleaks history run remain pending. The local allow-list is intentionally narrower than all possible fixture formats; redacted Gitleaks findings are not allow-list suppressed. Path and log classification are lexical and cannot establish symlink resolution or identify every possible disguised log line. Credential patterns and card segmentation are bounded heuristics. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 53 / Dec 5, 2026 |
+| Tool, model, mode | Codex (GPT-6), coding assistant; independent review supplied by the user |
+| Slice | S4.1 scanner security and correctness review fixes |
+| Development stage | Test-driven review follow-up |
+| Prompt (verbatim or summarized) | Investigate report failures, untrusted Gitleaks configuration and suppression, credential naming, repository-aware allow-lists, metadata leakage and merge history; add regressions without installing dependencies or integrating the pipeline. |
+| What the AI produced | Fail-closed report validation; a temporary bare history clone, temporary config extending the binary's built-in defaults, disabled inline allow directives, isolated ignore path and scrubbed Git/Gitleaks environment; repository-aware fixture checks; broader credential patterns; opaque Gitleaks metadata and local redaction of recognized values in paths. |
+| What I verified | Codex observed eight relevant failures before implementation. Afterward, 75 scanner tests passed with warnings treated as errors and one actual-Gitleaks test was skipped because the binary is unavailable. Mocked tests checked isolation, malformed reports and metadata; real temporary Git repositories checked commit ranges and merge log output, while Gitleaks itself was mocked. Ruff passed; Bandit reported no findings and noted nosec warnings. Gitleaks v8.24.2 source was reviewed for report writing, default config, ignore discovery and flags. |
+| What I changed and why | Required a valid JSON report consistent with the exit code; disabled target-controlled ignore/config inputs and inline directives; required a verified repository root and rejected symlinked fixture paths. Hashed Gitleaks paths and used a fixed rule label to avoid exposing arbitrary report metadata. |
+| Outcome | Actual Gitleaks execution remains unverified. The binary's built-in default rules and allow-lists still define detection policy. Exact fixture allow-list suppression for redacted history findings is not implemented; local allow-listing is intentionally narrow. Arbitrary secrets in unrelated local file paths cannot be reliably recognized while preserving those paths; logging classification and credential detection remain heuristic. Pipeline integration remains pending. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 54 / Dec 5, 2026 |
+| Tool, model, mode | Codex (GPT-6), coding assistant; independent manual verification reported by the user |
+| Slice | S4.1 real Gitleaks verification and integration planning |
+| Development stage | Independent testing and design review |
+| Prompt (verbatim or summarized) | Record independent Windows verification with Gitleaks and propose a pipeline integration plan without implementing it. |
+| What the AI produced | Recorded the reported verification results and reviewed the pipeline, contract, ADRs and scanner interfaces for an integration proposal. |
+| What I verified | The user reported Windows Gitleaks 8.30.1 and Python 3.13.1: the actual secret-deleted-in-later-commit test passed (1 passed, 75 deselected, 1.96 s), and the complete scanner test file passed (76 passed, zero skipped, 5.81 s). These runs were independently executed and reported by the user, not rerun by Codex. |
+| What I changed and why | Updated this log only; no pipeline or frozen-contract changes were made. |
+| Outcome | The real-binary history test is verified for the reported environment. History allow-list reconciliation, safe actionable location handling and pipeline integration remain design work. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 72 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S4.1 review fix: scan the Builder's uncommitted patch (PR #17) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "i will help him push into his branch", after the PR #17 review found that `scan_git_history` reported `passed` on Team 4's real hand-off. |
+| What the AI produced | `scan_git_history` now also scans uncommitted and untracked changes: it snapshots the working tree into its isolated bare clone through a private index (`read-tree`, `add --all`, `write-tree`, `commit-tree`) and scans `base..snapshot`. The workspace and its index are never modified. Findings show the file path, with any secret-looking part redacted, instead of a SHA-256 hash. Four new tests with the real gitleaks binary plus path-redaction cases. |
+| What I verified | Reran the review's experiment: a fake AWS key in an uncommitted new file is now `failed` with the file shown, where it was `passed` before. New tests: a secret in a modified or new untracked file is found, a clean change passes, HEAD and `git status` are unchanged afterwards. All 75 existing S4.1 tests still pass (81 total); full suite 222 passed; Ruff and Bandit clean. |
+| What I changed and why | Found that the scanner's git-config scrub also dropped `core.autocrlf`, so every CRLF checkout on Windows looked modified and old lines would have been scanned as new; kept the scrub and passed only the line-ending setting through. If the snapshot equals HEAD, HEAD is scanned. Kept the author's hashing intent by redacting secret-like path parts. |
+| Outcome | Pushed to PR #17 with the author's agreement, for his review. |
