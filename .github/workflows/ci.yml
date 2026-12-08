@@ -12,24 +12,29 @@ jobs:
         with: { python-version: "3.12" }
       - id: install
         run: pip install -e ".[dev]"
+      # gitleaks-action needs a paid licence for organisation repos, so install the free CLI.
+      # It goes on PATH before pytest: the secret scanner's real-gitleaks tests need it.
+      - id: gitleaks
+        name: Install gitleaks CLI
+        env: { GITLEAKS_VERSION: "8.24.2" }
+        run: |
+          base=https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}
+          tgz=gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz
+          mkdir -p "$RUNNER_TEMP/bin" && cd "$RUNNER_TEMP"
+          curl -sSfLO "$base/$tgz"
+          curl -sSfLO "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          sha256sum --check --ignore-missing "gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          tar -xzf "$tgz" -C "$RUNNER_TEMP/bin" gitleaks
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - run: ruff check src tests
+      # REQUIRE_GITLEAKS makes the real-gitleaks tests fail instead of skip if the binary is missing.
       - run: pytest --cov=tester_agent --cov-report=term
-        env: { TESTER_LLM: mock }
+        env: { TESTER_LLM: mock, REQUIRE_GITLEAKS: "1" }
       # Security checks run even when lint or tests fail, so a failing build
       # never hides a leaked secret or an unsafe call.
       - name: Static analysis (Bandit)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: bandit -q -r src
-      # gitleaks-action needs a paid licence for organisation repos, so run the free CLI.
       - name: Secret scan (gitleaks CLI)
-        if: ${{ !cancelled() }}
-        env: { GITLEAKS_VERSION: "8.24.2" }
-        run: |
-          base=https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}
-          tgz=gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz
-          cd "$RUNNER_TEMP"
-          curl -sSfLO "$base/$tgz"
-          curl -sSfLO "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
-          sha256sum --check --ignore-missing "gitleaks_${GITLEAKS_VERSION}_checksums.txt"
-          tar -xzf "$tgz" gitleaks
-          ./gitleaks git --redact --verbose "$GITHUB_WORKSPACE"
+        if: ${{ !cancelled() && steps.gitleaks.outcome == 'success' }}
+        run: gitleaks git --redact --verbose "$GITHUB_WORKSPACE"

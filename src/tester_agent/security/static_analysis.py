@@ -11,9 +11,11 @@ import tempfile
 from collections.abc import Mapping
 from pathlib import Path, PureWindowsPath
 
+from .status import ERROR, FINDINGS, NOT_APPLICABLE, NOT_RUN, PASSED
+
 
 def _error(code: str) -> dict:
-    return {"status": "error", "findings": [], "error": code}
+    return {"status": ERROR, "findings": [], "error": code}
 
 
 _SENSITIVE_PATH = re.compile(
@@ -71,7 +73,7 @@ def run_bandit(repo_root: str | Path, changed_files, *, timeout: float = 30, _ad
                     return _error("invalid_diff")
                 classification[relative] = set(numbers)
         if not selected:
-            return {"status": "not_applicable", "findings": []}
+            return {"status": NOT_APPLICABLE, "findings": []}
         executable = Path(sys.executable)
         if not executable.is_absolute() or executable.is_relative_to(root) or executable.resolve().is_relative_to(root):
             return _error("untrusted_interpreter")
@@ -88,7 +90,7 @@ def run_bandit(repo_root: str | Path, changed_files, *, timeout: float = 30, _ad
         if result.returncode == 1 and not result.stdout.strip() and re.search(
             r"(?:^|\n)(?:[^\n]*: )?No module named bandit\s*$", result.stderr
         ):
-            return {"status": "unavailable", "findings": []}
+            return {"status": NOT_RUN, "findings": [], "error": "bandit_unavailable"}
         report = json.loads(result.stdout)
         if (result.returncode not in (0, 1) or not isinstance(report, dict)
                 or not isinstance(report.get("results"), list) or report.get("errors") != []):
@@ -135,7 +137,7 @@ def run_bandit(repo_root: str | Path, changed_files, *, timeout: float = 30, _ad
             if classification is not None:
                 finding["blocking"] = severity in {"MEDIUM", "HIGH"} and line in classification[relative]
             findings.append(finding)
-        output = {"status": "findings" if findings else "passed", "findings": findings}
+        output = {"status": FINDINGS if findings else PASSED, "findings": findings}
         if classification is not None:
             output["blocking"] = any(finding["blocking"] for finding in findings)
         return output

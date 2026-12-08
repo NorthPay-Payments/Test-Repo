@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import subprocess
 
@@ -8,6 +9,13 @@ from tester_agent.security import luhn_ok, mask, scan_git_history, scan_line, sc
 
 # All values below are synthetic. 4111... is a well-known public test card number.
 TEST_PAN = "4111111111111111"
+
+# Tests that run the real gitleaks binary. Skipped locally if it is missing; in CI
+# (REQUIRE_GITLEAKS=1) they run and fail instead, so they can never be skipped silently.
+needs_gitleaks = pytest.mark.skipif(
+    shutil.which("gitleaks") is None and not os.environ.get("REQUIRE_GITLEAKS"),
+    reason="actual gitleaks binary is not installed",
+)
 
 
 def test_luhn():
@@ -98,7 +106,7 @@ def test_local_finding_metadata_redacts_detected_value():
 def test_local_finding_path_redacts_aws_key_unrelated_to_line():
     synthetic_key = "AKIAABCDEFGHIJKLMNOP"
     report = scan_lines({f"src/{synthetic_key}/app.py": {1: f"card={TEST_PAN}"}}, [])
-    assert report["status"] == "failed" and synthetic_key not in repr(report)
+    assert report["status"] == "findings" and synthetic_key not in repr(report)
 
 
 def test_credential_allowlist_is_fixture_only(tmp_path):
@@ -135,7 +143,7 @@ def test_allowlist_does_not_apply_to_log_lines_in_fixtures():
 def test_scan_lines_never_contains_raw_credentials():
     secret = "SyntheticSecretValue123456"
     report = scan_lines({"app.py": {4: f'password = "{secret}"'}}, [])
-    assert report["status"] == "failed" and secret not in repr(report)
+    assert report["status"] == "findings" and secret not in repr(report)
     assert report["findings"][0]["line"] == 4
 
 
@@ -185,7 +193,7 @@ def test_gitleaks_redacted_report_is_sanitized(tmp_path, monkeypatch):
     monkeypatch.setenv("GITLEAKS_CONFIG", "untrusted.toml")
     monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
     report = scan_git_history(tmp_path, "a" * 40)
-    assert report["status"] == "failed" and report["findings"][0]["line"] == 2
+    assert report["status"] == "findings" and report["findings"][0]["line"] == 2
     assert secret not in repr(report)
 
 
@@ -259,7 +267,7 @@ def test_mocked_gitleaks_scans_history_of_temporary_git_repo(tmp_path, monkeypat
         return subprocess.CompletedProcess(args, 10)
     monkeypatch.setattr("tester_agent.security.secret_scan.subprocess.run", run)
     result = scan_git_history(tmp_path, base)
-    assert result["status"] == "failed" and secret not in repr(result)
+    assert result["status"] == "findings" and secret not in repr(result)
 
 
 def test_git_history_options_include_branch_and_merge_changes(tmp_path):
@@ -289,7 +297,7 @@ def test_git_history_options_include_branch_and_merge_changes(tmp_path):
     assert "BRANCH_MARKER" in history and "MAIN_MARKER" in history and "MERGE_MARKER" in history
 
 
-@pytest.mark.skipif(shutil.which("gitleaks") is None, reason="actual gitleaks binary is not installed")
+@needs_gitleaks
 def test_secret_deleted_in_later_commit_is_found(tmp_path):
     def git(*args):
         return subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True, text=True).stdout.strip()
@@ -309,7 +317,7 @@ def test_secret_deleted_in_later_commit_is_found(tmp_path):
     git("add", "app.py")
     git("commit", "-qm", "remove synthetic secret")
     report = scan_git_history(tmp_path, base)
-    assert report["status"] == "failed" and report["findings"]
+    assert report["status"] == "findings" and report["findings"]
     assert synthetic not in repr(report)
 
 
@@ -317,7 +325,7 @@ def test_scan_lines_report_status():
     clean = scan_lines({"a.py": {1: "x = 1"}}, [])
     assert clean["status"] == "passed" and clean["scope"] == "changed_lines_only"
     rep = scan_lines({"a.py": {3: f"x = '{TEST_PAN}'"}}, [])
-    assert rep["status"] == "failed" and rep["findings"][0]["line"] == 3
+    assert rep["status"] == "findings" and rep["findings"][0]["line"] == 3
 
 
 def test_mask_short_values():
@@ -417,7 +425,7 @@ def _committed_repo(tmp_path):
 _SYNTHETIC_TOKEN = "ghp_" + "A1b2C3d4" * 4 + "Wxyz"
 
 
-@pytest.mark.skipif(shutil.which("gitleaks") is None, reason="actual gitleaks binary is not installed")
+@needs_gitleaks
 @pytest.mark.parametrize("where", ["modified_file", "new_untracked_file"])
 def test_uncommitted_secret_is_found(tmp_path, where):
     git, base = _committed_repo(tmp_path)
@@ -425,7 +433,7 @@ def test_uncommitted_secret_is_found(tmp_path, where):
     target.write_text(f'token = "{_SYNTHETIC_TOKEN}"\n', encoding="utf-8")
     status_before = git("status", "--porcelain", "--untracked-files=all")
     report = scan_git_history(tmp_path, base)
-    assert report["status"] == "failed" and report["findings"]
+    assert report["status"] == "findings" and report["findings"]
     assert report["findings"][0]["file"] == target.name  # the Builder can see which file to fix
     assert _SYNTHETIC_TOKEN not in repr(report)
     # The workspace is never changed: same HEAD, nothing staged, same files.
@@ -433,7 +441,7 @@ def test_uncommitted_secret_is_found(tmp_path, where):
     assert git("status", "--porcelain", "--untracked-files=all") == status_before
 
 
-@pytest.mark.skipif(shutil.which("gitleaks") is None, reason="actual gitleaks binary is not installed")
+@needs_gitleaks
 def test_uncommitted_clean_change_passes(tmp_path):
     _git, base = _committed_repo(tmp_path)
     (tmp_path / "app.py").write_text("safe = True\nrefunds = []\n", encoding="utf-8")
@@ -575,7 +583,7 @@ def test_invalid_base_commit_is_rejected_before_any_git_call(tmp_path, monkeypat
     assert scan_git_history(tmp_path, base) == {"status": "error", "findings": [], "error": "invalid_base_commit"}
 
 
-@pytest.mark.skipif(shutil.which("gitleaks") is None, reason="actual gitleaks binary is not installed")
+@needs_gitleaks
 def test_base_that_is_not_an_ancestor_is_an_error(tmp_path):
     git, _base = _committed_repo(tmp_path)
     git("checkout", "-q", "-b", "side")
@@ -618,7 +626,7 @@ def test_each_gitleaks_finding_field_is_checked(tmp_path, monkeypatch, change):
 def test_a_valid_gitleaks_finding_is_reported(tmp_path, monkeypatch):
     _mock_report(monkeypatch, 10, [GOOD_FINDING])
     report = scan_git_history(tmp_path, "a" * 40)
-    assert report["status"] == "failed"
+    assert report["status"] == "findings"
     assert report["findings"] == [{"file": "app.py", "line": 1, "rule": "gitleaks",
                                    "severity": "critical", "masked": "[redacted]"}]
 
@@ -647,3 +655,178 @@ def test_each_card_in_a_spaced_run_gets_its_own_context():
 ])
 def test_standard_card_layouts_are_found(spaced, masked):
     assert [f.masked for f in scan_line("src/app.py", 1, f"pan = '{spaced}'", set())] == [masked]
+
+
+# --- Cards written with "-" or "." (review of #17/#29) ----------------------------------------
+
+@pytest.mark.parametrize("written, masked", [
+    ("4111-1111-1111-1111", "4111********1111"),
+    ("4111.1111.1111.1111", "4111********1111"),
+    ("5555-5555-5555-4444", "5555********4444"),
+    ("3782-822463-10005", "3782*******0005"),      # Amex 4-6-5
+    ("3056-930902-5904", "3056******5904"),         # Diners 4-6-4
+])
+def test_cards_with_dashes_or_dots_are_found(written, masked):
+    for text in (f"pan = '{written}'", f"card: {written}", f'log("card {written}")'):
+        assert [f.masked for f in scan_line("src/app.py", 1, text, set())] == [masked], text
+
+
+def test_nineteen_digit_card_with_dashes_is_found():
+    pan = _luhn_complete("411111111111111111")
+    written = "-".join([pan[0:4], pan[4:8], pan[8:12], pan[12:16], pan[16:]])
+    assert len(scan_line("src/app.py", 1, f"pan = '{written}'", set())) == 1
+
+
+@pytest.mark.parametrize("text", [
+    "created = '2026-12-08'",                 # date
+    "at = '2026-12-08T10:30:00.123Z'",        # timestamp
+    "host = '192.168.100.200'",               # IP address
+    "version = '1.2.3.4'",                    # version
+    "phone = '555-123-4567'",                 # phone number
+    "isbn = '978-3-16-148410-0'",             # ISBN
+    "amount = '1.234.567.890.123'",           # European thousands separators
+    "amount = 1,234.56",
+    "id = '41111-11111-111111'",              # 16 digits, but no card layout
+    "pan = '4111-1111.1111-1111'",            # mixed separators
+    "pan = '4111-1111-1111-1112'",            # card layout, fails Luhn
+    "price = $4111-1111-1111-1111",           # money context
+    "ref = 'x4111-1111-1111-1111'",           # inside a longer token
+    "ref = '4111-1111-1111-1111-9'",          # extra group
+])
+def test_separated_numbers_that_are_not_cards_are_ignored(text):
+    assert scan_line("src/app.py", 1, text, set()) == []
+
+
+def test_separated_card_is_redacted_from_the_file_name_too():
+    found = scan_line("src/app.py", 1, "pan = '4111-1111-1111-1111'", set())
+    assert found and "4111-1111-1111-1111" not in repr(found)
+
+
+# --- Git hardening: the workspace's own config must not start a monitor or run hooks ---------
+
+def test_every_workspace_git_call_disables_fsmonitor_and_hooks(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr("tester_agent.security.secret_scan.shutil.which", lambda name: name)
+    def run(args, **kwargs):
+        calls.append(args)
+        if args[0] == "git":
+            if "rev-parse" in args:
+                return subprocess.CompletedProcess(args, 0, stdout="b" * 40 + "\n")
+            return subprocess.CompletedProcess(args, 0, stdout="")
+        with open(args[args.index("--report-path") + 1], "w", encoding="utf-8") as out:
+            json.dump([], out)
+        return subprocess.CompletedProcess(args, 0)
+    monkeypatch.setattr("tester_agent.security.secret_scan.subprocess.run", run)
+    assert scan_git_history(tmp_path, "a" * 40)["status"] == "passed"
+    workspace_calls = [a for a in calls if a[0] == "git" and "config" not in a[1:2]]
+    assert workspace_calls
+    for args in workspace_calls:
+        assert "core.fsmonitor=false" in args and any(str(a).startswith("core.hooksPath=") for a in args), args
+
+
+def test_separated_card_at_the_end_of_a_sentence_is_found():
+    found = scan_line("src/app.py", 1, "# card used: 4111-1111-1111-1111.", set())
+    assert [f.masked for f in found] == ["4111********1111"]
+
+
+# --- Tokens and unquoted config secrets (review of #17/#29) ----------------------------------
+
+@pytest.mark.parametrize("text", [
+    f'token = "{_SYNTHETIC_TOKEN}"',
+    f'headers = {{"Authorization": "Bearer {_SYNTHETIC_TOKEN}"}}',
+    f"requests.get(url, auth=('me', '{_SYNTHETIC_TOKEN}'))",
+    'pat = "github_pat_' + "A1b2C3d4E5f6" * 3 + '"',
+])
+def test_github_tokens_are_found_anywhere_once(text):
+    found = scan_line("src/app.py", 1, text, set())
+    assert [f.rule for f in found] == ["github_token"]
+    assert _SYNTHETIC_TOKEN not in repr(found)
+
+
+@pytest.mark.parametrize("text, found", [
+    ('auth_token = "x9Kd8s7Fq2Lm4Np6"', True),
+    ('bearer = "x9Kd8s7Fq2Lm4Np6"', True),
+    ('access_token = "x9Kd8s7Fq2Lm4Np6"', True),   # also a credential keyword: reported once
+    ('token = "your-token-here"', False),          # placeholder, no digits
+    ('token = "abc123"', False),                   # too short for a token
+    ('token = "x9Kd8s7F q2Lm4Np6"', False),        # contains a space: prose, not a token
+    ('token_name = "x9Kd8s7Fq2Lm4Np6"', False),    # the key is not a token
+])
+def test_token_assignments_need_a_real_looking_value(text, found):
+    rules = [f.rule for f in scan_line("src/app.py", 1, text, set())]
+    assert rules == (["hardcoded_credential"] if found else [])
+
+
+@pytest.mark.parametrize("line, found", [
+    ("password: hunter2secret", True),
+    ("api_token: x9Kd8s7Fq2Lm4Np6", True),
+    ("password: changeme", False),        # plain word: a placeholder
+    ("password: abc123", False),          # shorter than 8
+    ("password: ${DB_PASSWORD}", False),  # an environment reference
+])
+def test_unquoted_yaml_secrets(line, found):
+    assert bool(scan_line("config/app.yaml", 1, line, set())) is found
+
+
+def test_unquoted_rule_only_applies_to_config_files():
+    assert scan_line("src/app.py", 1, "password: hunter2secret", set()) == []
+
+
+# --- One status vocabulary for every security check -----------------------------------------
+
+def test_security_checks_only_use_the_shared_statuses():
+    import re
+    from pathlib import Path
+
+    from tester_agent.security import status as status_module
+    package = Path(status_module.__file__).parent
+    for module in ("secret_scan.py", "static_analysis.py"):
+        source = (package / module).read_text(encoding="utf-8")
+        assert not re.search(r'"status":\s*"', source), f"{module} uses a raw status string"
+    assert status_module.STATUSES == {"passed", "findings", "not_run", "not_applicable", "error"}
+
+
+def test_line_and_history_scans_report_findings_not_a_verdict(tmp_path, monkeypatch):
+    assert scan_lines({"a.py": {1: f"x = '{TEST_PAN}'"}}, [])["status"] == "findings"
+    _mock_report(monkeypatch, 10, [GOOD_FINDING])
+    assert scan_git_history(tmp_path, "a" * 40)["status"] == "findings"
+
+
+# --- History scan: each failure has its own code ---------------------------------------------
+
+def _mock_git(monkeypatch, fail_on=None, gitleaks_code=0, report="[]", timeout_on=None, head="b" * 40):
+    monkeypatch.setattr("tester_agent.security.secret_scan.shutil.which", lambda name: name)
+    def run(args, **kwargs):
+        if timeout_on and timeout_on in args:
+            raise subprocess.TimeoutExpired(args, 1)
+        if fail_on and fail_on in args:
+            if kwargs.get("check"):
+                raise subprocess.CalledProcessError(1, args)
+            return subprocess.CompletedProcess(args, 1, stdout="")
+        if args[0] == "git":
+            return subprocess.CompletedProcess(args, 0, stdout=head + "\n" if "rev-parse" in args else "")
+        with open(args[args.index("--report-path") + 1], "w", encoding="utf-8") as out:
+            out.write(report)
+        return subprocess.CompletedProcess(args, gitleaks_code)
+    monkeypatch.setattr("tester_agent.security.secret_scan.subprocess.run", run)
+
+
+@pytest.mark.parametrize("setup, code", [
+    ({"fail_on": "rev-parse"}, "head_unreadable"),
+    ({"head": "not-a-commit"}, "head_unreadable"),
+    ({"fail_on": "merge-base"}, "base_not_ancestor"),
+    ({"fail_on": "clone"}, "clone_failed"),
+    ({"fail_on": "status"}, "snapshot_failed"),
+    ({"gitleaks_code": 2}, "gitleaks_failed"),
+    ({"report": "{broken"}, "invalid_report"),
+    ({"gitleaks_code": 10, "report": "[]"}, "invalid_report"),
+    ({"timeout_on": "clone"}, "timeout"),
+])
+def test_each_history_scan_failure_has_its_own_code(tmp_path, monkeypatch, setup, code):
+    _mock_git(monkeypatch, **setup)
+    assert scan_git_history(tmp_path, "a" * 40) == {"status": "error", "findings": [], "error": code}
+
+
+def test_the_same_token_twice_on_a_line_is_one_finding():
+    found = scan_line("src/app.py", 1, f'a = "{_SYNTHETIC_TOKEN}"; b = "{_SYNTHETIC_TOKEN}"', set())
+    assert [f.rule for f in found] == ["github_token"]
