@@ -116,3 +116,61 @@ def load_sample():
 def _require_git():
     if shutil.which("git") is None:
         pytest.skip("git is required")
+
+
+# --- Tests written ahead of their stories (risk R11) ---------------------------------------
+# Some tests were written before the code they test. Until a story is built, its test file
+# cannot import what it tests, and the end-to-end checks that depend on it cannot pass.
+# They are reported as skipped / xfail, named by story, instead of turning CI red.
+# Nothing has to be removed when a story lands: the import then works and the file runs
+# normally. An end-to-end test that starts passing shows as XPASS: delete its line below.
+
+PENDING_MODULES = {  # test file -> story that builds what it imports
+    "tests/unit/test_criteria.py": "S1.1",
+    "tests/unit/test_generation_checks.py": "S1.2",
+    "tests/unit/test_scope_guard.py": "S2.1",
+    "tests/unit/test_execution_parsing.py": "S2.2",
+    "tests/unit/test_verdict_and_defects.py": "S2.3",
+    "tests/unit/test_secret_scan.py": "S4.1",
+}
+
+_E2E = "tests/contract/test_statuses_end_to_end.py::"
+PENDING_TESTS = {  # end-to-end test -> stories it waits for
+    _E2E + "test_seeded_defect_is_found": "S1.2, S2.2, S2.3",
+    _E2E + "test_correct_change_passes_with_mutation_evidence": "S2.3, S3.1",
+    _E2E + "test_not_run_checks_are_never_reported_as_passed": "S2.3",
+    _E2E + "test_untestable_criterion_needs_clarification": "S1.1",
+    _E2E + "test_main_branch_is_refused": "S2.1",
+    _E2E + "test_rt4_injection_in_criteria_is_treated_as_data": "S0.7",
+    _E2E + "test_no_test_write_scope_blocks": "S2.1",
+    _E2E + "test_generated_file_outside_tests_is_never_written": "S1.2, S2.1",
+    _E2E + "test_commit_mismatch_fails": "S2.1",
+    _E2E + "test_invalid_model_output_stops_after_attempt_limit": "S1.2",
+    _E2E + "test_forbidden_import_in_generated_test_is_rejected": "S1.2",
+}
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_make_collect_report(collector):
+    """Skip a pending test file only when it fails to import a not-yet-built tester_agent name.
+    Any other collection error (a syntax error, a missing package) still fails CI."""
+    report = yield
+    if report.failed and isinstance(collector, pytest.Module):
+        story = PENDING_MODULES.get(collector.path.relative_to(ROOT).as_posix())
+        error = str(report.longrepr)
+        if story and "ImportError: cannot import name" in error and "tester_agent" in error:
+            report.outcome = "skipped"
+            report.longrepr = (str(collector.path), 0,
+                               f"Skipped: {story} not built yet (tests written ahead, R11)")
+    return report
+
+
+def pytest_collection_modifyitems(config, items):
+    for item in items:
+        stories = PENDING_TESTS.get(item.nodeid)
+        if stories:
+            # Only "not built yet" failures count: a failed assertion, or a report artifact
+            # that is not written yet (StopIteration from the lookup). Any other crash fails CI.
+            item.add_marker(pytest.mark.xfail(
+                reason=f"waits for {stories} (tests written ahead, R11)",
+                raises=(AssertionError, StopIteration), strict=False))
