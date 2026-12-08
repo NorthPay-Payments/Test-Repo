@@ -963,3 +963,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | With and without the comma, every pattern gives the same condition and response, with no trailing comma or space. Team 4's sample criterion is now testable and gets its over-limit scenario; their check now reports `inconclusive` (checks not built yet) instead of `untestable_criterion`. Full suite 543 passed. |
 | What I changed and why | After review: also made "THEN" optional in IF rules ("IF ..., THE SYSTEM SHALL ..."), the same trap as the comma. A cosmic-ray run does not mutate inside regex strings, so for this change it only showed the rest of `criteria.py` was unaffected; the evidence for the patterns is the tests plus nine hand-made regex mutants (comma required again, THEN required again, greedy condition, optional spaces), all now killed, two after adding tests for keywords glued to other words. A second review found "IF ..., then, THE SYSTEM SHALL ..." left ", then" on the condition, which silently dropped a refund rule's boundary scenario; THEN may now be followed by a comma, with three tests that fail without the fix. |
 | Outcome | Small PR to main. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 82 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Close S0.6 and check Team 4's demo with our real Tester |
+| Development stage | Integration and sprint review |
+| Prompt (verbatim or summarized) | Kiefer (Team 4) confirmed the packaging fix works and sent a `run_demo.py` report (9/13): NP-101, NP-102, NP-103 and NP-101-RECORDED ended `needs_clarification`. "what about the bugs?" |
+| What the AI produced | Ran every acceptance criterion from Team 4's recorded NP-101 to NP-103 plans through our parser: all testable. Read `run_demo.py` and `evaluate.py` in full, then ran `run_demo.py` with our real Tester on current main: the same 9/13, and the audit log shows all four misses are our Tester answering `inconclusive` ("verification checks are not implemented yet"), not an error. Sprint 1 review updated: S0.6 done, 23 of 23 points. |
+| What I verified | No `untestable_criterion` on any ticket, including the canned plan without commas (fixed in #33). The nine passes are stopped by Team 4's stand-in agents or manager guardrails before reaching the Tester. |
+| What I changed and why | Did not return `succeeded` early by running only the repo's existing tests: with no generated test per criterion, that would contradict our own contract (an untested criterion is inconclusive). S1.2, S2.2 and S2.3 turn the four misses into passes. |
+| Outcome | Small docs PR; epic E0 (#24) updated. |

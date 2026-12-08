@@ -11,10 +11,10 @@ Prepared 2026-12-05 by the Scrum Master (Ryan Fagan).
 | S0.3 Agree and freeze contract v1.0 | 3 | #6, #14 | Done: frozen as v1.0, agreed with Team 4 (Kiefer) on 2026-12-05 |
 | S0.4 Load trusted configuration | 2 | #7 | Done |
 | S0.5 Walking skeleton | 3 | #8 | Done |
-| S0.6 Team 4 entry point | 3 | #11 | Code merged; not done until Team 4 confirms the install and import (T0.6.2) |
+| S0.6 Team 4 entry point | 3 | #11, #22 | Done: Team 4 (Kiefer) confirmed the pip install and import on 2026-12-08 (T0.6.2); #22 fixed the packaged config they found missing |
 | S6.1 Draft design diagrams | 2 | #10 | Done |
 
-**Velocity:** 23 points committed. 20 points completed, 3 pending (S0.6, until Team 4 confirms T0.6.2).
+**Velocity:** 23 points committed, 23 completed. S0.6 closed on 2026-12-08, early in Sprint 2, once Team 4 confirmed T0.6.2.
 
 ## What we showed
 
@@ -30,5 +30,5 @@ Prepared 2026-12-05 by the Scrum Master (Ryan Fagan).
 
 ## Not done, carried forward
 
-- Telling Team 4 how to install and import the adapter (T0.6.2). #11 has merged; S0.6 counts as done once Team 4 confirms it works.
+- ~~Telling Team 4 how to install and import the adapter (T0.6.2).~~ Done 2026-12-08: Team 4 found the default config missing from a pip install, #22 fixed it, and they confirmed it works. In Team 4's `run_demo.py` our real Tester then answers every ticket that reaches it with `inconclusive` until S1.2, S2.2 and S2.3 are built.
 - The project plan beyond the technical risks (#13, owned by the Product Owner).
