@@ -686,6 +686,34 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 ---
 
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 43 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S0.6 fix: default config for an installed package (Team 4's T0.6.2 test run) |
+| Development stage | Integration |
+| Prompt (verbatim or summarized) | Kiefer (Team 4) reported that a pip install from GitHub crashes in `adapter.run` with `ConfigError: config file not found`, because the default config was found relative to the source tree; he asked to ship it inside the package. |
+| What the AI produced | `config.default_config_path()`: `TESTER_CONFIG` if set, else `config/tester.config.yaml` in a source checkout, else `src/tester_agent/tester.config.yaml` shipped as package data. The shipped copy has the same settings, but its paths start with `~`, so nothing is ever written inside site-packages; `~` is now expanded. The adapter and CLI use the new default. Six config tests, and a README line. |
+| What I verified | Ran Team 4's `check_real_tester.py` (Govern-Repo 1221366, read in full first) against our main with an editable install: all passed, which is why the bug was missed. Then installed this branch with a normal `pip install .` into a fresh virtual environment, as Team 4 does: the installed copy finds the shipped config, and the same check passes every step, including a whole NP-101 ticket through their manager. Full suite: 147 passed; Ruff clean. |
+| What I changed and why | Kept the source-checkout config first, so development, CI and the CLI behave as before. Added the `TESTER_CONFIG` override as well, since it costs one line. |
+| Outcome | Accepted; PR for review, then Team 4 reinstalls and confirms T0.6.2. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 42 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S0.3 follow-up: settle Team 4's freeze conditions |
+| Development stage | Contract and integration |
+| Prompt (verbatim or summarized) | "start", after reading Team 4's freeze ADR 0001 in Govern-Repo, whose conditions 1, 2, 3, 4, 5 and 7 were waiting on Team 3. |
+| What the AI produced | Sample result envelopes and the section 3 example now give artifact `uri`s relative to `artifacts_dir` (`run-0007/t-004/...`), as the section 4 text already said. Section 1 uses Team 4's lowercase manager codes. Section 4 says changed lines are found by diffing the working tree against `base_commit`, so an uncommitted patch works. Section 6 records the answer to each of the seven conditions. |
+| What I verified | Each condition against ADR 0001 and Govern-Repo `orchestrator.py`, `sandbox.py` and `check_real_tester.py` (the Tester gets the patch applied but not committed). 67 contract and sample tests pass, including the samples run through Team 4's own `validate_result`; the rest of the suite is unchanged. |
+| What I changed and why | Recorded these as clarifications agreed before the freeze, not a version change: they align the samples with the existing text and Team 4's code. Left the upstream Builder contract copy unchanged (Team 2's document). |
+| Outcome | Accepted; PR for review, then a message to Team 4. |
+
+---
+
 | Field | Gueris Arriaza |
 |---|---|
 | Entry # / date | 50 / Dec 5, 2026 |
