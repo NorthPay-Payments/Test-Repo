@@ -321,3 +321,39 @@ def test_zero_limit_does_not_clear_computed_scenarios():
     ])
     assert zero.boundary_values == ["-0.01", "0.00", "0.01"]
     assert CUMULATIVE in over.boundary_scenarios and AT_LIMIT in within.boundary_scenarios
+
+
+# --- Pinned by mutation testing (cosmic-ray run on PR #16: these behaviours had no test) -----
+
+@pytest.mark.parametrize("text", [
+    "WHEN a refund is less than or equal to the refundable balance, THE SYSTEM SHALL reject it with 422",
+    "WHEN a refund exceeds the refundable balance, THE SYSTEM SHALL accept it",
+])
+def test_precision_case_only_for_rules_that_accept_within_the_limit(text):
+    assert PRECISION not in parse_criterion(1, text).boundary_scenarios
+
+
+def test_cumulative_case_needs_a_rule_that_accepts():
+    over, _ = parse_all([
+        "WHEN a refund exceeds the refundable balance, THE SYSTEM SHALL return 422",
+        "WHEN a refund is less than or equal to the refundable balance, THE SYSTEM SHALL reject it",
+    ])
+    assert CUMULATIVE not in over.boundary_scenarios
+
+
+@pytest.mark.parametrize("condition", [
+    "a refund exceeds the refundable balance without approval",
+    "a refund never exceeds the refundable balance",
+])
+def test_negation_next_to_a_valid_comparison_gives_no_scenario(condition):
+    assert parse_criterion(1, f"WHEN {condition}, THE SYSTEM SHALL return 422").boundary_scenarios == []
+
+
+def test_money_limit_after_an_unrelated_number_is_still_found():
+    c = parse_criterion(1, "WHEN the retry count exceeds 3 and the refund amount is over $500, THE SYSTEM SHALL return 422.")
+    assert c.boundary_values == ["499.99", "500.00", "500.01"]
+
+
+def test_computed_limit_without_a_refund_subject_gives_no_scenario():
+    c = parse_criterion(1, "WHEN the fee exceeds the refundable balance, THE SYSTEM SHALL return 422")
+    assert c.boundary_scenarios == []
