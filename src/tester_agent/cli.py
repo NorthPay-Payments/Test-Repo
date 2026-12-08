@@ -19,7 +19,7 @@ import json
 import sys
 from pathlib import Path
 
-from .config import DEFAULT_CONFIG, ConfigError, load_config
+from .config import ConfigError, load_config
 from .contract import EnvelopeRejected, parse_task
 from .pipeline import TesterAgent
 
@@ -69,7 +69,9 @@ def main(argv: list[str] | None = None) -> int:
     v.set_defaults(func=_validate)
     run = sub.add_parser("run", help="run the Tester on a task envelope")
     run.add_argument("--task", required=True, help="path to a task envelope (JSON)")
-    run.add_argument("--config", default=DEFAULT_CONFIG, help="path to trusted configuration (YAML)")
+    run.add_argument("--config", default=None,
+                     help="path to trusted configuration (YAML); default: TESTER_CONFIG, then "
+                          "config/tester.config.yaml in a checkout, then the copy in the package")
     run.set_defaults(func=_run)
     args = parser.parse_args(argv)
     return args.func(args)
