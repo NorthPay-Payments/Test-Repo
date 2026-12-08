@@ -1,10 +1,11 @@
-# The Tester's own secret-scanner tests need synthetic "secrets" as test vectors.
+# The Tester's own secret-scanner and static-analysis tests need synthetic "secrets" as test vectors.
 # They are allow-listed here by path only; everything else uses the default rules.
 [extend]
 useDefault = true
 
 [allowlist]
-description = "Synthetic test vectors for the Tester's secret scanner (no real credentials)"
+description = "Synthetic test vectors for the Tester's secret-scanner and static-analysis tests (no real credentials)"
 paths = [
   '''tests/unit/test_secret_scan\.py''',
+  '''tests/unit/test_static_analysis\.py''',  # S4.2: sensitive file names must not be echoed
 ]
