@@ -392,3 +392,28 @@ def test_team4_sample_criterion_is_testable_with_scenarios():
     """Team 4's check_real_tester.py sends this criterion, with no comma."""
     c = parse_criterion(1, "WHEN a refund exceeds the refundable balance THE SYSTEM SHALL return 422")
     assert c.testable and OVER_LIMIT in c.boundary_scenarios
+
+
+@pytest.mark.parametrize("text", [
+    "IF the payment is not captured, THEN THE SYSTEM SHALL return 409",
+    "IF the payment is not captured THEN THE SYSTEM SHALL return 409",
+    "IF the payment is not captured, THE SYSTEM SHALL return 409",
+    "IF the payment is not captured THE SYSTEM SHALL return 409",
+])
+def test_if_rules_parse_with_or_without_then_and_comma(text):
+    c = parse_criterion(1, text)
+    assert c.pattern == "unwanted" and c.testable
+    assert (c.condition, c.response) == ("the payment is not captured", "return 409")
+
+
+def test_a_then_inside_the_condition_is_kept():
+    c = parse_criterion(1, "IF a refund is retried and then cancelled, THEN THE SYSTEM SHALL return 409")
+    assert c.condition == "a refund is retried and then cancelled" and c.response == "return 409"
+
+
+@pytest.mark.parametrize("text", [
+    "WHEN a payment is capturedTHE SYSTEM SHALL return 200",
+    "IF the payment is not captured, THENTHE SYSTEM SHALL return 409",
+])
+def test_keywords_glued_to_other_words_are_not_ears(text):
+    assert parse_criterion(1, text).pattern == "unknown"
