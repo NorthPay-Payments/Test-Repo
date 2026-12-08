@@ -1,0 +1,34 @@
+# Default trusted settings SHIPPED INSIDE the package, for a normal `pip install` (how Team 4
+# installs the Tester). A source checkout uses config/tester.config.yaml instead, and the
+# TESTER_CONFIG environment variable overrides both (config.default_config_path).
+# Keep every non-path setting equal to config/tester.config.yaml: a test checks it.
+# Paths start with ~ (the user's home folder), so nothing is ever written inside site-packages.
+# Under Team 4, the repository path, base_commit, approval and artifacts_dir come from its config.
+# Secrets such as GEMINI_API_KEY belong in the environment, never here.
+
+repository:
+  path: ~/.northpay-tester/repo  # replaced by Team 4's repo_path
+  # Full 40-character commit the workspace must be on. Team 4 passes it in its config;
+  # leave null for standalone runs.
+  base_commit: null
+
+approvals:
+  # Recorded plan approvals (written by the demo; Team 4 passes its own in config).
+  file: ~/.northpay-tester/approvals.json  # standalone only; Team 4 passes its approval
+
+checks:
+  flaky_reruns: 2          # extra runs of a failing test before calling it flaky
+  mutation_testing: true   # best-effort; skipped first when the budget is short (ADR-0007)
+  coverage_threshold: 0.8  # minimum changed-line coverage (0.0 to 1.0)
+
+llm:
+  provider: mock           # mock | replay | gemini | ollama (ADR-0003); tests and CI use mock
+  responses_dir: ~/.northpay-tester/recordings
+  prompt_template: ~/.northpay-tester/prompts/test_generation.v1.md
+  gemini_model: gemini-3.1-flash-lite
+  ollama_model: qwen2.5:7b
+  ollama_host: http://localhost:11434
+
+artifacts:
+  # Standalone runs write reports here. Under Team 4, their artifacts_dir is used (ADR-0007).
+  root: ~/.northpay-tester/artifacts  # step log only when Team 4 gives no artifacts_dir
