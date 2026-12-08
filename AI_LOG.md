@@ -602,6 +602,90 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 ---
 
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 55 / Dec 5, 2026 (provisional) |
+| Tool, model, mode | Codex (GPT-6), coding assistant |
+| Slice | T4.2.1 standalone Bandit wrapper |
+| Development stage | Test-driven implementation and verification |
+| Prompt (verbatim or summarized) | Implement a standalone Bandit JSON wrapper for explicitly selected Python files, with path validation, suppression resistance, safe output, tests and no pipeline integration. |
+| What the AI produced | A bounded, no-shell wrapper with explicit result states, trusted temporary CLI configuration, inline-suppression override, validated normalized findings and focused regression tests. |
+| What I verified | Codex observed the initial import failure and a failing out-of-range finding test before their fixes. Afterward, 20 targeted tests passed with warnings treated as errors, including a real Bandit 1.9.4 run against synthetic code with target suppression settings. Repository-wide Ruff passed; Bandit found no issues and noted the existing demo nosec warning. |
+| What I changed and why | Returned only rule, severity, confidence and validated relative location; excluded Bandit's source context and issue text. No Python changes return not_applicable; missing tools and failures cannot be mistaken for clean scans. |
+| Outcome | Wrapper is standalone. Added-line classification, verdict integration, verified upstream diff scope and concurrent workspace mutation defenses remain for later integration; Bandit is currently a development dependency and must be provisioned in runtime environments. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 56 / Dec 5, 2026 (provisional) |
+| Tool, model, mode | Codex (GPT-6), coding assistant; independent review supplied by the user |
+| Slice | T4.2.1 metadata, metrics and executable review fixes |
+| Development stage | Test-driven review follow-up |
+| Prompt (verbatim or summarized) | Protect sensitive filenames, verify each requested file using Bandit metrics, and remove untrusted PATH executable resolution; verify with the installed Bandit. |
+| What the AI produced | Narrow sensitive-path redaction, fail-closed per-file metrics validation, isolated Python module invocation instead of PATH lookup, and regression tests. |
+| What I verified | Codex confirmed installed Bandit 1.9.4 produced per-file metric keys in one- and two-file scans. Five new regressions failed before the fix. Afterward, 26 targeted tests passed with warnings treated as errors, including a real two-file Bandit run with a workspace executable decoy and suppression settings. Repository-wide Ruff passed; Bandit found no issues and reported the existing demo nosec warning. |
+| What I changed and why | Omitted recognizable sensitive file paths from findings, required metrics for every selected file, and invoked the current trusted interpreter with -I -m bandit instead of searching PATH. |
+| Outcome | The current interpreter and its installed packages remain a trust assumption; missing Bandit is unavailable, and interpreters inside the scanned repository are rejected. Filename redaction is heuristic, concurrent workspace changes remain unguarded, and S2.2 tool-runner and S2.3 verdict integration remain future work. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 57 / Dec 5, 2026 (provisional) |
+| Tool, model, mode | Codex (GPT-6), coding assistant |
+| Slice | T4.2.2 standalone added-line classification |
+| Development stage | Test-driven implementation and verification |
+| Prompt (verbatim or summarized) | Classify Bandit findings against an explicit added-line map, preserve severities and scanner states, classify before sensitive-path redaction, and test missing diff information. |
+| What the AI produced | A standalone classify_bandit entry point that validates complete file-to-line mappings and adds separate per-finding and aggregate blocking flags while retaining scan-only behavior. |
+| What I verified | The new tests initially failed to collect because the classification entry point did not exist. After implementation, 43 wrapper and classification tests passed with warnings treated as errors, including the existing real Bandit wrapper test. Repository-wide Ruff passed; Bandit found no issues and noted the existing demo nosec warning. |
+| What I changed and why | Classified Medium and High findings on added lines as blocking before redacting filenames; kept Low and unchanged-line findings nonblocking and preserved severity, confidence and rule. Missing, incomplete or invalid maps return an error. |
+| Outcome | Classification is standalone, not an end-to-end verdict. S2.2 must supply verified added lines, S2.3 must integrate findings, and the frozen-contract conflict for an unchanged-line High finding remains unresolved. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 58 / Dec 5, 2026 (provisional) |
+| Tool, model, mode | ChatGPT (model not recorded), independent review; Codex (GPT-6), coding assistant |
+| Slice | S4.2 final standalone review and manual verification |
+| Development stage | Independent review and manual testing |
+| Prompt (verbatim or summarized) | Record ChatGPT's independent review of the complete 143-line static_analysis.py implementation and the user's manual Windows verification. |
+| What the AI produced | ChatGPT independently reviewed the complete wrapper and added-line classification and confirmed they satisfy the applicable standalone S4.2 requirements, as reported by the user. Codex recorded the review and verification. |
+| What I verified | The user manually ran these commands on Windows with Python 3.13.1: `python -m pytest tests/unit/test_static_analysis.py -v -W error` returned 43 passed in 1.70 seconds, with zero failures or skips; `python -m ruff check .` passed; `python -m bandit -r src` reported zero security findings, zero files skipped and 843 lines scanned, with the existing B603 nosec warning in demo.py:42. Codex did not rerun these manually reported commands. |
+| What I changed and why | Updated the AI log to distinguish the independent review and human-executed verification from earlier Codex checks. The full pytest suite was not rerun because of previously identified collection errors involving unfinished stories. |
+| Outcome | Both standalone subtasks T4.2.1 and T4.2.2 are implemented and verified. End-to-end integration remains pending S2.2 verified diff information, S2.3 verdict integration, runtime Bandit availability and resolution of the unchanged-line High severity frozen-contract conflict. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 71 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S4.2 review fix: Bandit as a runtime dependency (PR #18) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "i will help him push into his branch", after the PR #18 review found Bandit only in the dev extras. |
+| What the AI produced | Moved `bandit>=1.7` from the `dev` extras to the main dependencies in `pyproject.toml`, so Team 4's plain `pip install` includes it. |
+| What I verified | Installed the branch with a plain `pip install .` into a fresh virtual environment: Bandit 1.9.4 is present, and `classify_bandit` flags a `shell=True` call on an added line as high and blocking. CI still installs it through the main dependencies. |
+| What I changed and why | Nothing else on the Quality Lead's branch; the rest of S4.2 is his. |
+| Outcome | Pushed to PR #18 with the author's agreement, for his review. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 75 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S4.2 follow-up: tests for checks found untested by mutation testing (after PR #18) |
+| Development stage | Testing |
+| Prompt (verbatim or summarized) | Agreed to merge PR #18 under the new last-day rule and add the missing tests in a follow-up PR. |
+| What the AI produced | Twenty-four tests (52 cases) in `tests/unit/test_static_analysis.py`, each pinning one defensive check of the Bandit wrapper on its own: invalid timeouts, each unsafe path form, bare strings as file lists, added-line numbers inside the file, "Bandit missing" only on exit 1 with no output, exit code agreeing with findings, report, metrics and finding fields checked part by part, a file reported twice, `_totals` first, relative report paths, findings on any real line, the scrubbed environment, and an untrusted interpreter. |
+| What I verified | A cosmic-ray run on `static_analysis.py` killed 212 of 324 mutants; about 54 survivors were equivalent (type hints; path joins for relative paths that real runs never produce) and about 58 were untested branches of defensive checks. A rerun with these tests killed 280 of 324 (86%, up from 65%); of the 44 left, 28 are type hints and about 10 equivalent; the last six real gaps (no-extension file, folder named like a .py file, relative interpreter, exit 0 with the missing-Bandit message, a finding one line past the end) were added and each checked by applying its mutant by hand. All 95 tests pass. |
+| What I changed and why | No change to the wrapper itself: every check already behaved correctly; the tests stop a future edit from weakening one unnoticed. |
+| Outcome | Follow-up PR after #18 merges. |
+
+---
+
 | Field | Ryan Fagan |
 |---|---|
 | Entry # / date | 42 / Dec 8, 2026 |
