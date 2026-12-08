@@ -37,7 +37,8 @@ Owners proposed by Ryan Fagan on 2026-12-08, pending the Scrum Master's and the 
 
 ## Carried over from Sprint 1
 
-- S0.6 Team 4 entry point (3 points, Ryan Fagan): code merged in #11; PR #22 fixes the pip-install config bug Team 4 found. Done when Team 4 confirms T0.6.2.
+- S0.6 Team 4 entry point (3 points, Ryan Fagan): done 2026-12-08. #22 fixed the pip-install config bug Team 4 found, and Team 4 confirmed T0.6.2. Counts toward Sprint 2.
+- S0.3 Agree and freeze contract v1.0 (3 points, Ryan Fagan): waiting on Team 4's ADR 0001: condition 5 (a real verdict on an uncommitted patch, shown once S2.2 measures changed lines), condition 6 (Team 2's `repair_context`) and the envelope version.
 
 ## Capacity and risks
 
