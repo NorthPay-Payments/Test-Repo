@@ -1,6 +1,6 @@
 """Checks that run before the Tester does any work.
 
-S0.6: the recorded human plan approval. S2.1 adds the branch and commit checks here.
+S0.6: the recorded human plan approval. S2.1: the protected-branch and commit checks.
 
 Approval records use Team 4's shape (contract section 4):
 ``{gate, run_id, approved, approved_by, approved_at, why}``. Team 4 passes one record in
@@ -13,7 +13,10 @@ import json
 from pathlib import Path
 from typing import Any
 
+from tester_agent.tools.git import head_commit
+
 PLAN_GATE = "PLAN_APPROVAL"
+PROTECTED_BRANCHES = frozenset({"main", "master"})
 
 
 def plan_approval_problem(records: list[Any], run_id: str) -> str | None:
@@ -41,3 +44,24 @@ def load_approval_records(path: Path) -> list[Any]:
     except (OSError, ValueError):
         return []
     return data if isinstance(data, list) else []
+
+
+def protected_branch_problem(branch: str) -> str | None:
+    """The envelope's target branch, not the workspace's: Team 4's review workspace is a clone
+    of main, so its own branch says nothing about where the change is going."""
+    if branch.strip().lower().removeprefix("refs/heads/") in PROTECTED_BRANCHES:
+        return f"The target branch '{branch}' is protected; the Tester never works on it."
+    return None
+
+
+def commit_problem(repo: Path, base_commit: str | None) -> str | None:
+    """The workspace must be on the commit Team 4 recorded in trusted config. Without a
+    base_commit (a standalone run) there is nothing to compare against."""
+    if base_commit is None:
+        return None
+    head = head_commit(repo)
+    if head is None:
+        return "Could not read the workspace's current commit."
+    if head != base_commit:
+        return f"The workspace is on commit {head[:7]}, not the expected {base_commit[:7]}."
+    return None
