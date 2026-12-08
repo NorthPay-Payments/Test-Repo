@@ -18,7 +18,7 @@ from pathlib import Path
 from time import perf_counter
 from typing import Any
 
-from .config import DEFAULT_CONFIG, TesterConfig, load_config
+from .config import TesterConfig, load_config
 from .contract import EnvelopeRejected, parse_task, validate_result
 from .pipeline import TesterAgent
 
@@ -66,8 +66,9 @@ def artifacts_dir_problem(artifacts_dir: Any, repo_path: str) -> str | None:
 
 
 def _base_config() -> TesterConfig:
-    """The Tester's own settings (model provider, check settings). Team 4 overrides the rest."""
-    return load_config(DEFAULT_CONFIG)
+    """The Tester's own settings (model provider, check settings). Team 4 overrides the rest.
+    Installed with pip, this is the copy shipped in the package (config.default_config_path)."""
+    return load_config()
 
 
 def _failed(run_id: str, task_id: str, started: float, code: str, message: str) -> dict:

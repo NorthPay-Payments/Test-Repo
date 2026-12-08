@@ -31,6 +31,10 @@ tester-agent = "tester_agent.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+# The default trusted settings must ship inside the package: a pip install has no config/ folder.
+tester_agent = ["tester.config.yaml"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
