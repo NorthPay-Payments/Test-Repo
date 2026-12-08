@@ -371,3 +371,57 @@ def test_question_names_the_vague_word(text, word):
 
 def test_measured_timing_is_not_called_vague():
     assert parse_criterion(1, "THE SYSTEM SHALL respond quickly within 2 seconds.").testable
+
+
+@pytest.mark.parametrize("text, pattern", [
+    ("WHEN a refund exceeds the refundable balance THE SYSTEM SHALL return 422", "event"),
+    ("WHILE a payment is pending THE SYSTEM SHALL reject captures with 409", "state"),
+    ("IF a refund amount is zero or negative THEN THE SYSTEM SHALL reject it with 422", "unwanted"),
+    ("WHERE webhooks are enabled THE SYSTEM SHALL send a signed event", "optional"),
+])
+def test_the_comma_before_the_main_clause_is_optional(text, pattern):
+    keyword = " THEN THE SYSTEM" if pattern == "unwanted" else " THE SYSTEM"
+    with_comma = text.replace(keyword, "," + keyword, 1)
+    a, b = parse_criterion(1, text), parse_criterion(1, with_comma)
+    assert a.pattern == pattern and a.testable
+    assert (a.condition, a.response) == (b.condition, b.response)
+    assert not a.condition.endswith((",", " "))
+
+
+def test_team4_sample_criterion_is_testable_with_scenarios():
+    """Team 4's check_real_tester.py sends this criterion, with no comma."""
+    c = parse_criterion(1, "WHEN a refund exceeds the refundable balance THE SYSTEM SHALL return 422")
+    assert c.testable and OVER_LIMIT in c.boundary_scenarios
+
+
+@pytest.mark.parametrize("text", [
+    "IF the payment is not captured, THEN THE SYSTEM SHALL return 409",
+    "IF the payment is not captured THEN THE SYSTEM SHALL return 409",
+    "IF the payment is not captured, THE SYSTEM SHALL return 409",
+    "IF the payment is not captured THE SYSTEM SHALL return 409",
+    "IF the payment is not captured, then, THE SYSTEM SHALL return 409",
+    "IF the payment is not captured then, THE SYSTEM SHALL return 409",
+])
+def test_if_rules_parse_with_or_without_then_and_comma(text):
+    c = parse_criterion(1, text)
+    assert c.pattern == "unwanted" and c.testable
+    assert (c.condition, c.response) == ("the payment is not captured", "return 409")
+
+
+def test_a_then_inside_the_condition_is_kept():
+    c = parse_criterion(1, "IF a refund is retried and then cancelled, THEN THE SYSTEM SHALL return 409")
+    assert c.condition == "a refund is retried and then cancelled" and c.response == "return 409"
+
+
+@pytest.mark.parametrize("text", [
+    "WHEN a payment is capturedTHE SYSTEM SHALL return 200",
+    "IF the payment is not captured, THENTHE SYSTEM SHALL return 409",
+])
+def test_keywords_glued_to_other_words_are_not_ears(text):
+    assert parse_criterion(1, text).pattern == "unknown"
+
+
+def test_then_followed_by_a_comma_keeps_the_refund_scenario():
+    c = parse_criterion(1, "IF a refund exceeds the refundable balance, then, THE SYSTEM SHALL return 422")
+    assert c.condition == "a refund exceeds the refundable balance"
+    assert OVER_LIMIT in c.boundary_scenarios
