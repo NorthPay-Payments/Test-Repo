@@ -4,7 +4,7 @@ import socket
 import pytest
 
 from tester_agent.contract import validate_result
-from tester_agent.llm.clients import MockLLM
+from tester_agent.llm.clients import ReplayLLM
 from tester_agent.pipeline import TesterAgent
 
 
@@ -40,13 +40,14 @@ def test_pipeline_logs_validation_and_unimplemented_checks(correct_env):
         {"run_id": task.run_id, "task_id": task.task_id, "step": "validation", "outcome": "passed"},
         {"run_id": task.run_id, "task_id": task.task_id, "step": "approval", "outcome": "passed"},
         {"run_id": task.run_id, "task_id": task.task_id, "step": "preflight", "outcome": "passed"},
+        {"run_id": task.run_id, "task_id": task.task_id, "step": "generation", "outcome": "passed"},
         {"run_id": task.run_id, "task_id": task.task_id, "step": "checks", "outcome": "not_run"},
     ]
 
 
 def test_pipeline_calls_mock_without_network_or_api_key(correct_env, monkeypatch):
     calls = []
-    original_generate = MockLLM.generate
+    original_generate = ReplayLLM.generate
 
     def record_generate(self, prompt):
         calls.append(prompt)
@@ -56,7 +57,7 @@ def test_pipeline_calls_mock_without_network_or_api_key(correct_env, monkeypatch
         raise AssertionError("Network calls are not allowed")
 
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    monkeypatch.setattr(MockLLM, "generate", record_generate)
+    monkeypatch.setattr(ReplayLLM, "generate", record_generate)
     monkeypatch.setattr(socket.socket, "connect", block_network)
     monkeypatch.setattr(socket, "create_connection", block_network)
     monkeypatch.setattr(socket, "getaddrinfo", block_network)
@@ -98,7 +99,7 @@ def test_missing_approval_precedes_untestable_criteria(correct_env, monkeypatch)
         raise AssertionError("Testability and model calls must not run before approval")
 
     monkeypatch.setattr("tester_agent.pipeline.parse_all", unexpected_call)
-    monkeypatch.setattr(MockLLM, "generate", unexpected_call)
+    monkeypatch.setattr(ReplayLLM, "generate", unexpected_call)
     correct_env.cfg.approvals.file.unlink()
     task = correct_env.envelope(inputs={"task_spec": {"acceptance": [
         "THE SYSTEM SHALL process refunds fast.",
@@ -113,7 +114,7 @@ def test_untestable_criterion_needs_clarification(correct_env, monkeypatch):
     def unexpected_call(*args, **kwargs):
         raise AssertionError("Model must not be called for untestable criteria")
 
-    monkeypatch.setattr(MockLLM, "generate", unexpected_call)
+    monkeypatch.setattr(ReplayLLM, "generate", unexpected_call)
     task = correct_env.envelope(inputs={"task_spec": {"acceptance": [
         "THE SYSTEM SHALL return 422 on bad input.",
         "THE SYSTEM SHALL process refunds fast.",
