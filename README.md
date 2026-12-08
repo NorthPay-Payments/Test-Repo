@@ -108,6 +108,7 @@ For a real model, copy `.env.example` to `.env` and set `GEMINI_API_KEY` there (
 - The agent works only in a sandbox. It never merges to `main` without a recorded human approval.
 - Ticket text is data, not instructions.
 - Every AI-assisted contribution is logged in `AI_LOG.md`.
+- A PR that changes decision logic (criteria parsing, verdict, guardrails, scanners, scope checks) gets a mutation-testing run on the changed module before merge, and every surviving mutant is either explained as equivalent or killed with a test. Start the run when the PR opens so it does not hold up review; in the last day of a sprint, merge and fix gaps in a follow-up. Docs, config and planning PRs are exempt. Once per sprint, run the core modules in full and note the results in the sprint review.
 
 ## Team roles
 

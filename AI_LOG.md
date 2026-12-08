@@ -599,3 +599,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Full suite: 141 passed, 6 skipped, 11 xfailed, also with warnings as errors; Ruff and Bandit clean. A deliberately broken import (a missing package) in a pending file still fails. None of the open PRs (#16–#19) touch these files. After pytest went green on PR #20, the gitleaks step still failed: CI scans every branch, and PR #18's Bandit test uses synthetic secret-like file names (a fake AWS key and a fake password, to prove they are never echoed). Checked they are fake, allow-listed that test file by path in `.gitleaks.toml` like the existing secret-scanner test, and re-ran gitleaks over all branches locally: no leaks. |
 | What I changed and why | Narrowed the xfail to `AssertionError` and `StopIteration` (a report artifact not written yet), so a real crash still fails CI; skipping only applies to "cannot import name" from `tester_agent`. Nothing has to be removed when a story lands: its import then works and the tests run. |
 | Outcome | Accepted; PR #20 for review. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 74 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Team rule: mutation testing for decision-logic PRs |
+| Development stage | Process (definition of done) |
+| Prompt (verbatim or summarized) | "ok add the rule", after asking whether to mutation-test every PR and what it would cost. |
+| What the AI produced | A README ground rule: PRs that change decision logic get a mutation run on the changed module before merge, with every survivor explained as equivalent or killed by a test; docs, config and planning PRs are exempt; a full run on core modules once per sprint. |
+| What I verified | The cost estimate against the first runs: `criteria.py` took about 5 minutes for 260 mutants and needed about an hour of triage and tests; `secret_scan.py` takes much longer because its tests run the real gitleaks. |
+| What I changed and why | Made the rule selective rather than a gate on every PR, and allowed merging first in the last day of a sprint, because runs can take hours and survivors need a person to judge. |
+| Outcome | Proposed to the team as a PR. |
