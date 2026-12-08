@@ -809,3 +809,87 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | A cosmic-ray run on `secret_scan.py` killed 415 of 605 mutants (69%); about 70 survivors were equivalent (type hints, subprocess flags under mocks) and about 120 were real gaps, mostly in card detection, masking and the allow-list. A full rerun takes about four hours (the real gitleaks tests), so 18 key mutants were applied by hand: 15 are now killed, 2 are equivalent (later checks enforce the same rule) and 1 is a design question for the author: a card split 13 + 3 digits ("4111111111111 111") is not detected. 141 tests pass. |
 | What I changed and why | Wrote a Luhn check-digit helper independent of `luhn_ok`, so the tests do not trust the code under test. Did not pin the 13 + 3 behaviour as a test. After comparing with real card layouts, the team kept it (no card uses 13 + 3, and joining mixed groups would add Luhn false alarms) and recorded the decision in a code comment in `scan_line`, including the one known gap: 19-digit UnionPay written 6-13. Added tests for the Amex 4-6-5 and Diners 4-6-4 layouts. The only change to `secret_scan.py` is that comment. |
 | Outcome | Follow-up PR after #17 merges. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 45 / Dec 5, 2026 |
+| Tool, model, mode | ChatGPT (model not recorded), chat assistant; Codex (GPT-6), coding assistant |
+| Slice | S1.1 criteria parsing, monetary boundaries and testability |
+| Development stage | Test-driven implementation and verification |
+| Prompt (verbatim or summarized) | The earlier ChatGPT session assisted the initial S1.1 implementation; the exact prompts and model are not available here. Subsequent prompts asked Codex to repair the nested precision test, expand monetary parsing, review the golden tickets, and return clarification before model or test execution for untestable criteria. |
+| What the AI produced | The user brought an initial ChatGPT-assisted EARS parser, monetary implementation and tests into this session. Codex extended monetary boundary and refund scenario parsing, focused regression tests, a bounded testability heuristic, clarification questions, and an early pipeline result. |
+| What I verified | Codex executed the tests: the new testability and pipeline tests failed before implementation; afterward, 42 S1.1, pipeline and CLI tests passed with warnings treated as errors, and Ruff passed on the changed Python files. All four golden envelopes were included. The user reported prior human-run T1.1.1 and monetary tests passing; those earlier executions were not observed by Codex. |
+| What I changed and why | Kept monetary arithmetic in Decimal and added guards against several unrelated refund outcomes; these guards do not cover every compound condition. Flagged recognizable subjective or unspecified outcomes and returned needs_clarification with questions before a model call. |
+| Outcome | Tests pass; the heuristic and monetary-language coverage remain bounded. PR #11 also changes the pipeline and its approval guard must be reconciled before integration. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 46 / Dec 5, 2026 |
+| Tool, model, mode | Codex (GPT-6), coding assistant |
+| Slice | S1.1 final review and clarification logging |
+| Development stage | Review, test-driven fix and verification |
+| Prompt (verbatim or summarized) | Review the complete S1.1 diff and contract, log early clarification, investigate testability and monetary scenarios, and run relevant checks. |
+| What the AI produced | A regression test and step logging for the early clarification path, plus an assessment of remaining heuristic and scenario limitations. |
+| What I verified | Codex ran the log test, which failed before the fix, and checked the frozen contract: it specifies needs_clarification / untestable_criterion; questions appear in the summary and error message. Codex edge-case probes exposed both testability misclassification and incorrect scenarios for compound refund conditions. |
+| What I changed and why | Logged successful validation and the testability outcome without copying criterion text; corrected entry 41 to qualify its claim about unrelated outcomes. |
+| Outcome | Review findings require further S1.1 work; approval-before-testability ordering must be reconciled after PR #11 merges. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 47 / Dec 5, 2026 |
+| Tool, model, mode | Codex (GPT-6), coding assistant |
+| Slice | S1.1 testability and cumulative refund review fixes |
+| Development stage | Test-driven implementation and verification |
+| Prompt (verbatim or summarized) | Fix measured timing and vague security classification; avoid unsupported outcomes for compound or conflicting refund criteria while preserving NP-101 scenarios. |
+| What the AI produced | Regression tests, a bounded timing and security heuristic, exact matching for supported refund conditions, and cross-criterion checks before adding the cumulative scenario. |
+| What I verified | Codex ran the focused tests, which exposed four failures before the fix. Afterward, 48 S1.1, pipeline and CLI tests passed with warnings treated as errors. Codex ran repository-wide Ruff and Bandit; Ruff passed and Bandit found no issues, with the existing demo nosec warning. Full pytest stopped at six collection errors for unfinished adapter, execution, generation, guardrail, security and reporting components. |
+| What I changed and why | Generate an accepted earlier refund only when a supported acceptance rule is present; suppress assumed scenarios when other refund rules are not recognized. Kept Decimal arithmetic. |
+| Outcome | The reported examples are addressed. Testability and monetary-language coverage remain conservative heuristics, and PR #11 approval ordering remains to be reconciled. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 48 / Dec 5, 2026 |
+| Tool, model, mode | Codex (GPT-6), coding assistant; independent review supplied by the user |
+| Slice | S1.1 independent code review follow-up |
+| Development stage | Review, implementation and verification |
+| Prompt (verbatim or summarized) | The user supplied an independent review of all five changed files and requested ubiquitous money boundaries, compatible refund rules, contract artifact review, test improvements, AI log attribution and comparison with unchanged main. |
+| What the AI produced | Targeted parser and regression-test updates; checked the frozen artifact types and fallback; cleaned criteria.py formatting and comparison patterns. |
+| What I verified | Codex executed 50 S1.1, pipeline and CLI tests with warnings treated as errors; repository-wide Ruff passed and Bandit reported no issues, with the existing demo nosec warning. Codex ran full pytest on unchanged main at a78782b: the same six collection errors occurred, plus the missing S1.1 parser. Human verification of these new checks has not been reported. |
+| What I changed and why | Added ubiquitous boundaries and recognized the explicit audit-only refund rule as compatible while retaining conservative suppression for unknown refund rules. The clarification result retains an empty artifacts list: the frozen contract has no step-log artifact type and its no-artifacts-dir fallback returns no artifacts. Added zero-token and zero-iteration assertions. |
+| Outcome | Testability, money formats and compatible-rule recognition remain bounded; approval-before-testability must be reconciled after PR #11. Entry numbers were provisional before integration with main. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 49 / Dec 5, 2026 |
+| Tool, model, mode | Codex (GPT-6), coding assistant |
+| Slice | S1.1 merge conflict resolution with main |
+| Development stage | Integration and verification |
+| Prompt (verbatim or summarized) | Resolve the AI log, pipeline and pipeline test conflicts; preserve approval before testability and provider validation; verify without completing the merge commit. |
+| What the AI produced | Combined the approval guard and S1.1 clarification path, preserved both sets of tests, added ordering regressions, and appended and renumbered the S1.1 AI entries after main's entries. |
+| What I verified | Codex ran 71 criteria, pipeline, CLI, preflight and adapter tests with warnings treated as errors. Gueris independently ran 66 criteria, pipeline and adapter tests, all passing. Repository-wide Ruff passed and Bandit reported no findings, with the existing demo nosec warning. Full pytest stopped at five collection errors associated with unfinished Sprint 2 components. The merged pipeline, regression tests and staged changes were also reviewed with ChatGPT. |
+| What I changed and why | Used main's shared result builder and approval guard; the testability check runs after approval and before provider selection. |
+| Outcome | Conflicts resolved locally for review; the merge commit and push remain pending. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 73 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S1.1 review fix: boundary scenarios from a rule's parts, not exact NP-101 sentences (PR #16) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "push changes onto 16", after the PR #16 review found scenarios only for the golden ticket's exact wording. |
+| What the AI produced | Replaced the exact-sentence `allowed` set and the two exact-match scenario functions in `generation/criteria.py` with structural recognition: a refund subject, a comparison (above, within, equal, including `<=`, "is larger than", "equals"), a computed limit (captured minus earlier refunds, refundable balance), and an accept or reject outcome. Kept the author's safety rules: compound or negated conditions and unclear outcomes give no scenarios; a fixed refund limit or contradictory rules clear assumed scenarios; the cumulative scenario needs an accepting rule. 30 new tests, including Team 1's real Planner output for NP-101. |
+| What I verified | Reran the review's experiment: real Planner NP-101 now gives 6 scenarios (was 0); golden NP-101 reworded with "is larger than" gives 4 (was 0); golden NP-101 unchanged at 4. All 43 existing S1.1 tests pass unchanged (73 total); full suite 217 passed with warnings as errors; Ruff and Bandit clean. |
+| What I changed and why | Fixed my own bug where "less than or equal to" counted as a compound "or" condition. A follow-up probe with tricky wordings found that conditions inside the response ("return 422 unless an admin approves", "accept it only if", "return 200 with an error") still produced a plain outcome; such qualified outcomes now give no scenario, with four tests. Checking the results against the backlog found a gap that predated the change: a "zero or negative" refund rule is a money limit but got no boundary values; it now gets -0.01, 0.00 and 0.01, and does not count as a conflicting fixed limit, so golden NP-101 keeps its scenarios. A cosmic-ray mutation run on `criteria.py` killed 222 of 260 mutants; of the 38 survivors about 29 were equivalent (type hints, `==` vs `is` on strings) and 9 showed untested behaviour (precision and cumulative scenarios need an accepting rule, negation beside a valid comparison, a money limit after an unrelated number), now pinned by seven tests; a rerun killed 227 of 260, and the last two gaps were checked by applying those mutants by hand. The 100.00 and 60.00 amounts stay, as documented example amounts for a computed limit rather than conditions for recognising it. |
+| Outcome | Pushed to PR #16 for the author's review. |
