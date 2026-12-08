@@ -585,3 +585,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Preserved AI log entries 1–33 and renumbered my previous entry to 34. Reviewed the planning document diff and confirmed that all nine stories and their original point values were preserved. |
 | What I changed and why | Resolved the AI log conflict and revised the sprint plan based on Ryan's feedback. Separated the 16 required priority points from the remaining 21 proposed points to avoid overcommitting the team. |
 | Outcome | Planning document revised. Final story assignments and sprint commitment remain pending team agreement. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 41 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | CI: report tests written ahead of their stories as pending (risk R11) |
+| Development stage | Testing infrastructure |
+| Prompt (verbatim or summarized) | "fix the red CI" |
+| What the AI produced | Found CI red on `main` and on every PR: 6 unit test files import functions that are not built yet, and 11 end-to-end tests expect checks that do not exist. Added two pytest hooks to `tests/conftest.py`: a listed test file that fails to import a not-yet-built `tester_agent` name is skipped with its story (S1.1, S1.2, S2.1, S2.2, S2.3, S4.1); the 11 end-to-end tests are marked xfail with the stories they wait for. |
+| What I verified | Full suite: 141 passed, 6 skipped, 11 xfailed, also with warnings as errors; Ruff and Bandit clean. A deliberately broken import (a missing package) in a pending file still fails. None of the open PRs (#16–#19) touch these files. |
+| What I changed and why | Narrowed the xfail to `AssertionError` and `StopIteration` (a report artifact not written yet), so a real crash still fails CI; skipping only applies to "cannot import name" from `tester_agent`. Nothing has to be removed when a story lands: its import then works and the tests run. |
+| Outcome | Accepted; PR for review. |
