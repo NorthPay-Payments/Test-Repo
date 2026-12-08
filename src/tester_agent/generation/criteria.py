@@ -62,6 +62,9 @@ _REJECT = re.compile(r"\b(?:reject|refuse|deny|decline|return\s+4\d\d)\b", re.IG
 _ACCEPT = re.compile(
     r"\b(?:accept|allow|approve|create\s+the\s+refund|return\s+20[01])\b", re.IGNORECASE,
 )
+# An outcome with its own condition ("return 422 unless an admin approves") or an error despite
+# a success code is not a plain accept or reject, so no scenario is assumed for it.
+_QUALIFIED = re.compile(r"\b(?:unless|except|only\s+if|if|provided|error)\b", re.IGNORECASE)
 # Example amounts for scenarios: the rule is about the computed limit, not these numbers.
 _CAPTURED = Decimal("100.00")
 _EARLIER = Decimal("60.00")
@@ -71,7 +74,7 @@ _CENT = Decimal("0.01")
 def _outcome(response: str) -> str:
     """'accepted', 'rejected', or '' when the response is unclear, negated or both."""
     first = re.split(r"\band\b", response, maxsplit=1, flags=re.IGNORECASE)[0]
-    if _NEGATION.search(first):
+    if _NEGATION.search(first) or _QUALIFIED.search(response):
         return ""
     accept, reject = bool(_ACCEPT.search(first)), bool(_REJECT.search(first))
     if accept == reject:

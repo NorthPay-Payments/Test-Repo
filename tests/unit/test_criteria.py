@@ -277,3 +277,14 @@ def test_contradictory_refund_rules_produce_no_assumed_scenarios():
         "WHEN a refund exceeds the refundable balance, THE SYSTEM SHALL accept it",
     ])
     assert all(not c.boundary_scenarios for c in criteria)
+
+
+@pytest.mark.parametrize("response", [
+    "return 422 unless an admin approves it",
+    "return 422 except for test merchants",
+    "accept it only if a supervisor approves",
+    "return 200 with an error message",
+])
+def test_qualified_outcomes_produce_no_scenarios(response):
+    c = parse_criterion(1, f"WHEN a refund exceeds the refundable balance, THE SYSTEM SHALL {response}")
+    assert c.testable and c.boundary_scenarios == []
