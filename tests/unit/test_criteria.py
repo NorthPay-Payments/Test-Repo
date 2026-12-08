@@ -357,3 +357,17 @@ def test_money_limit_after_an_unrelated_number_is_still_found():
 def test_computed_limit_without_a_refund_subject_gives_no_scenario():
     c = parse_criterion(1, "WHEN the fee exceeds the refundable balance, THE SYSTEM SHALL return 422")
     assert c.boundary_scenarios == []
+
+
+@pytest.mark.parametrize("text, word", [
+    ("THE SYSTEM SHALL process refunds fast.", "fast"),
+    ("WHEN a refund arrives, THE SYSTEM SHALL handle it APPROPRIATELY.", "appropriately"),
+    ("THE SYSTEM SHALL respond Quickly.", "quickly"),
+])
+def test_question_names_the_vague_word(text, word):
+    questions = clarification_questions(parse_all([text]))
+    assert len(questions) == 1 and f"('{word}')" in questions[0]
+
+
+def test_measured_timing_is_not_called_vague():
+    assert parse_criterion(1, "THE SYSTEM SHALL respond quickly within 2 seconds.").testable

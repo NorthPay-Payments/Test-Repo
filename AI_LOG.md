@@ -921,3 +921,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | 29 new tests; placeholders ("your-token-here", "changeme", short values, `${VAR}`, values with spaces, keys that only contain "token") are not flagged; a test fails if either scanner uses a raw status string. Broke 11 rules by hand: all caught after adding a same-token-twice test. Full suite 437 passed; Ruff and Bandit clean. |
 | What I changed and why | Named the outcome "findings" rather than "failed", because a check reports what it saw and the verdict decides whether it blocks (low Bandit findings do not). Kept the token rule stricter than the password rule, because "token" names many harmless settings. |
 | Outcome | Second commit on the same PR as entry 77. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 79 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S1.1 follow-up: clarification questions name the vague word |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "yes", after S1.1 merged and the end-to-end test written ahead for it still failed. |
+| What the AI produced | `_testability_problem` now names the vague word it found, e.g. "uses subjective or unmeasured language ('fast')". The end-to-end test `test_untestable_criterion_needs_clarification` passes, so its line comes out of the pending list in `tests/conftest.py`. Three new tests. |
+| What I verified | The end-to-end test expected the question to say "fast"; S1.1 returned the right status and code but a generic message. The named word is lower-cased from S1.1's own fixed list, never copied from ticket text. Measured timing ("quickly within 2 seconds") is still testable. Full suite 486 passed, 10 xfailed (was 11). |
+| What I changed and why | Nothing else; a reviewer reading the question can now see which word to replace. |
+| Outcome | Small PR to main. |
