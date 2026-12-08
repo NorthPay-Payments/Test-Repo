@@ -893,3 +893,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Reran the review's experiment: real Planner NP-101 now gives 6 scenarios (was 0); golden NP-101 reworded with "is larger than" gives 4 (was 0); golden NP-101 unchanged at 4. All 43 existing S1.1 tests pass unchanged (73 total); full suite 217 passed with warnings as errors; Ruff and Bandit clean. |
 | What I changed and why | Fixed my own bug where "less than or equal to" counted as a compound "or" condition. A follow-up probe with tricky wordings found that conditions inside the response ("return 422 unless an admin approves", "accept it only if", "return 200 with an error") still produced a plain outcome; such qualified outcomes now give no scenario, with four tests. Checking the results against the backlog found a gap that predated the change: a "zero or negative" refund rule is a money limit but got no boundary values; it now gets -0.01, 0.00 and 0.01, and does not count as a conflicting fixed limit, so golden NP-101 keeps its scenarios. A cosmic-ray mutation run on `criteria.py` killed 222 of 260 mutants; of the 38 survivors about 29 were equivalent (type hints, `==` vs `is` on strings) and 9 showed untested behaviour (precision and cumulative scenarios need an accepting rule, negation beside a valid comparison, a money limit after an unrelated number), now pinned by seven tests; a rerun killed 227 of 260, and the last two gaps were checked by applying those mutants by hand. The 100.00 and 60.00 amounts stay, as documented example amounts for a computed limit rather than conditions for recognising it. |
 | Outcome | Pushed to PR #16 for the author's review. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 79 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S1.1 follow-up: clarification questions name the vague word |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "yes", after S1.1 merged and the end-to-end test written ahead for it still failed. |
+| What the AI produced | `_testability_problem` now names the vague word it found, e.g. "uses subjective or unmeasured language ('fast')". The end-to-end test `test_untestable_criterion_needs_clarification` passes, so its line comes out of the pending list in `tests/conftest.py`. Three new tests. |
+| What I verified | The end-to-end test expected the question to say "fast"; S1.1 returned the right status and code but a generic message. The named word is lower-cased from S1.1's own fixed list, never copied from ticket text. Measured timing ("quickly within 2 seconds") is still testable. Full suite 486 passed, 10 xfailed (was 11). |
+| What I changed and why | Nothing else; a reviewer reading the question can now see which word to replace. |
+| Outcome | Small PR to main. |
