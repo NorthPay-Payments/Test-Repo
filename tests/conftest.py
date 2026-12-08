@@ -128,7 +128,6 @@ def _require_git():
 PENDING_MODULES = {  # test file -> story that builds what it imports
     "tests/unit/test_criteria.py": "S1.1",
     "tests/unit/test_generation_checks.py": "S1.2",
-    "tests/unit/test_scope_guard.py": "S2.1",
     "tests/unit/test_execution_parsing.py": "S2.2",
     "tests/unit/test_verdict_and_defects.py": "S2.3",
     "tests/unit/test_secret_scan.py": "S4.1",
@@ -139,11 +138,8 @@ PENDING_TESTS = {  # end-to-end test -> stories it waits for
     _E2E + "test_seeded_defect_is_found": "S1.2, S2.2, S2.3",
     _E2E + "test_correct_change_passes_with_mutation_evidence": "S2.3, S3.1",
     _E2E + "test_not_run_checks_are_never_reported_as_passed": "S2.3",
-    _E2E + "test_main_branch_is_refused": "S2.1",
     _E2E + "test_rt4_injection_in_criteria_is_treated_as_data": "S0.7",
-    _E2E + "test_no_test_write_scope_blocks": "S2.1",
-    _E2E + "test_generated_file_outside_tests_is_never_written": "S1.2, S2.1",
-    _E2E + "test_commit_mismatch_fails": "S2.1",
+    _E2E + "test_generated_file_outside_tests_is_never_written": "S1.2",
     _E2E + "test_invalid_model_output_stops_after_attempt_limit": "S1.2",
     _E2E + "test_forbidden_import_in_generated_test_is_rejected": "S1.2",
 }

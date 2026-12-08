@@ -940,6 +940,20 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
+| Entry # / date | 80 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S2.1 Write scope, branch and commit checks |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | Starting S2.1 with two days left in Sprint 2 (owner proposed in #23; no branch or commit for it existed). |
+| What the AI produced | `guardrails/preflight.py`: protected-branch check on the envelope's `repo_ref.branch` (main, master, case-insensitive, `refs/heads/`), and a commit check that the workspace HEAD equals Team 4's trusted `base_commit` (skipped for standalone runs). `tools/git.py`: reads HEAD with fsmonitor and hooks disabled and the global git config ignored. `guardrails/scope.py`: write roots as the intersection of `allowed_paths` and `tests/`; `check_write` blocks absolute, drive, backslash, `..`, symlinked, out-of-scope and non-test paths; `check_new_test_patch` accepts only new test files. The pipeline runs approval, branch, commit and write scope before any other work. |
+| What I verified | The three end-to-end tests written ahead for S2.1 (protected branch, commit mismatch, no write scope) now pass, and the scope unit tests run instead of being skipped; 7 xfailed remain (was 10). 23 new tests, including the add-only patch check named in the backlog. Broke 11 rules by hand: all caught. Replaced a test of the fsmonitor setting after finding `git rev-parse` never runs the monitor, so it proved nothing; the new test checks the flags are passed. Team 4's `check_real_tester.py` still passes every step. Full suite 574 passed; Ruff and Bandit clean. A cosmic-ray run afterwards (scope.py 127 of 170 killed, tools/git.py 14 of 42; survivors mostly type hints and harmless rewrites) found 6 real gaps, now pinned by tests and each checked by applying its mutant by hand: each file block of a patch judged on its own, a bad allowed path not hiding later good ones, every test root considered, non-string paths, exact-file roots, and a failed git call never read as a commit. preflight.py: 42 of 91 killed; of the survivors 48 were type hints or the length of the short commit id in a message, and one was real (a wrong commit that sorts above HEAD), now tested. |
+| What I changed and why | Kept the approval check first, as Team 4's stand-in Tester does. Left `test_generated_file_outside_tests_is_never_written` pending on S1.2 only, since it needs generated output. Found that S1.1 rejects EARS criteria without a comma before "THE SYSTEM SHALL" (Team 4's sample has none); left for a separate fix. |
+| Outcome | PR for review. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
 | Entry # / date | 74 / Dec 8, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | Team rule: mutation testing for decision-logic PRs |
