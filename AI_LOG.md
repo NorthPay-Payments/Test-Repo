@@ -949,3 +949,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | The three end-to-end tests written ahead for S2.1 (protected branch, commit mismatch, no write scope) now pass, and the scope unit tests run instead of being skipped; 7 xfailed remain (was 10). 23 new tests, including the add-only patch check named in the backlog. Broke 11 rules by hand: all caught. Replaced a test of the fsmonitor setting after finding `git rev-parse` never runs the monitor, so it proved nothing; the new test checks the flags are passed. Team 4's `check_real_tester.py` still passes every step. Full suite 574 passed; Ruff and Bandit clean. A cosmic-ray run afterwards (scope.py 127 of 170 killed, tools/git.py 14 of 42; survivors mostly type hints and harmless rewrites) found 6 real gaps, now pinned by tests and each checked by applying its mutant by hand: each file block of a patch judged on its own, a bad allowed path not hiding later good ones, every test root considered, non-string paths, exact-file roots, and a failed git call never read as a commit. preflight.py: 42 of 91 killed; of the survivors 48 were type hints or the length of the short commit id in a message, and one was real (a wrong commit that sorts above HEAD), now tested. |
 | What I changed and why | Kept the approval check first, as Team 4's stand-in Tester does. Left `test_generated_file_outside_tests_is_never_written` pending on S1.2 only, since it needs generated output. Found that S1.1 rejects EARS criteria without a comma before "THE SYSTEM SHALL" (Team 4's sample has none); left for a separate fix. |
 | Outcome | PR for review. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 81 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S1.1 follow-up: the comma before "THE SYSTEM SHALL" is optional |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "yes", after Team 4's `check_real_tester.py` showed our Tester calling their sample criterion untestable. |
+| What the AI produced | The four conditional EARS patterns accept the main clause after a comma or plain whitespace, so "WHEN a refund exceeds the refundable balance THE SYSTEM SHALL return 422" parses like the comma form. Five new tests. |
+| What I verified | With and without the comma, every pattern gives the same condition and response, with no trailing comma or space. Team 4's sample criterion is now testable and gets its over-limit scenario; their check now reports `inconclusive` (checks not built yet) instead of `untestable_criterion`. Full suite 543 passed. |
+| What I changed and why | After review: also made "THEN" optional in IF rules ("IF ..., THE SYSTEM SHALL ..."), the same trap as the comma. A cosmic-ray run does not mutate inside regex strings, so for this change it only showed the rest of `criteria.py` was unaffected; the evidence for the patterns is the tests plus nine hand-made regex mutants (comma required again, THEN required again, greedy condition, optional spaces), all now killed, two after adding tests for keywords glued to other words. A second review found "IF ..., then, THE SYSTEM SHALL ..." left ", then" on the condition, which silently dropped a refund rule's boundary scenario; THEN may now be followed by a comma, with three tests that fail without the fix. |
+| Outcome | Small PR to main. |
