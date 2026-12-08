@@ -1,6 +1,5 @@
 """Detect and mask synthetic or real payment card numbers in changed lines."""
 
-import hashlib
 import json
 import os
 import re
@@ -158,8 +157,26 @@ def scan_lines(lines, allowlist, *, repo_root: Path | None = None):
     return {"status": "failed" if findings else "passed", "scope": "changed_lines_only", "findings": findings}
 
 
+_SECRET_LIKE_SEGMENT = re.compile(r"(?=[A-Za-z0-9_+/=-]*[0-9])(?=[A-Za-z0-9_+/=-]*[A-Za-z])[A-Za-z0-9_+/=-]{16,}")
+
+
+def _safe_path(path: str) -> str:
+    """Show the file path so the Builder knows what to fix, but redact any part of it that
+    looks like a secret (a long token mixing letters and digits, an AWS key, a card number)."""
+    parts = []
+    for part in path.replace("\\", "/").split("/"):
+        stem = part.rsplit(".", 1)[0]
+        risky = (_SECRET_LIKE_SEGMENT.search(stem) or _AWS.search(part)
+                 or any(luhn_ok(run.group()) for run in _NUMBER_RUN.finditer(part)))
+        parts.append("[redacted]" if risky else part)
+    return "/".join(parts)
+
+
 def scan_git_history(repo_path: str | Path, base_commit: str) -> dict:
-    """Run a redacted Gitleaks scan over base..HEAD without exposing process output."""
+    """Run a redacted Gitleaks scan over base..HEAD plus any uncommitted changes, without
+    exposing process output. Team 4 hands over the Builder's patch applied but NOT committed
+    (contract section 1), so those changes are snapshotted as a commit in the isolated clone
+    and scanned too; the workspace and its index are never modified."""
     executable = shutil.which("gitleaks")
     if executable is None:
         return {"status": "not_run", "findings": [], "error": "gitleaks_unavailable"}
@@ -192,6 +209,37 @@ def scan_git_history(repo_path: str | Path, base_commit: str) -> dict:
                 cwd=work, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                 check=True, timeout=120, env=env,
             )
+            scan_head = head
+            # Keep only the checkout's line-ending setting from the user's git config: without it,
+            # every CRLF checkout on Windows looks modified and old lines would be scanned as new.
+            autocrlf = subprocess.run(  # nosec B603
+                [git_executable, "config", "--get", "core.autocrlf"], cwd=repo_path,
+                capture_output=True, text=True, check=False, timeout=30,
+            ).stdout
+            autocrlf = (autocrlf or "").strip().lower()
+            eol = ["-c", f"core.autocrlf={autocrlf if autocrlf in {'true', 'input'} else 'false'}"]
+            dirty = subprocess.run(  # nosec B603
+                [git_executable, *eol, "status", "--porcelain", "--untracked-files=all"], cwd=repo_path,
+                capture_output=True, text=True, check=True, timeout=30, env=env,
+            ).stdout
+            if dirty and dirty.strip():
+                # Snapshot the working tree into the isolated clone, through a private index.
+                snap_env = {**env, "GIT_DIR": str(isolated_repo),
+                            "GIT_WORK_TREE": str(Path(repo_path).resolve()),
+                            "GIT_INDEX_FILE": str(work / "snapshot.index")}
+                def snap(*args: str) -> str:
+                    return subprocess.run(  # nosec B603
+                        [git_executable, *eol, *args], cwd=repo_path, capture_output=True, text=True,
+                        check=True, timeout=60, env=snap_env,
+                    ).stdout.strip()
+                snap("read-tree", head)
+                snap("add", "--all")
+                tree = snap("write-tree")
+                if tree != snap("rev-parse", f"{head}^{{tree}}"):  # identical content: scan HEAD
+                    scan_head = snap("-c", "user.name=Tester", "-c", "user.email=tester@invalid",
+                                     "commit-tree", tree, "-p", head, "-m", "uncommitted changes")
+                    if not re.fullmatch(r"[0-9a-f]{40}", scan_head):
+                        raise ValueError("invalid snapshot")
             config_file = work / "trusted.toml"
             config_file.write_text("[extend]\nuseDefault = true\n", encoding="utf-8")
             ignore_file = work / ".gitleaksignore"
@@ -202,7 +250,7 @@ def scan_git_history(repo_path: str | Path, base_commit: str) -> dict:
                 "--config", str(config_file), "--gitleaks-ignore-path", str(ignore_file),
                 "--ignore-gitleaks-allow",
                 "--report-path", str(report_file),
-                f"--log-opts=--full-history --diff-merges=first-parent --no-ext-diff --no-textconv --text {base_commit}..{head}",
+                f"--log-opts=--full-history --diff-merges=first-parent --no-ext-diff --no-textconv --text {base_commit}..{scan_head}",
                 str(isolated_repo),
             ], cwd=work, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False, timeout=120, env=env)
             if result.returncode not in (0, 10):
@@ -217,8 +265,7 @@ def scan_git_history(repo_path: str | Path, base_commit: str) -> dict:
                 if (not isinstance(path, str) or not isinstance(line, int) or isinstance(line, bool)
                         or line < 1 or not isinstance(rule, str) or not re.fullmatch(r"[a-zA-Z0-9_-]+", rule)):
                     raise ValueError("invalid scanner finding")
-                path_id = hashlib.sha256(path.encode("utf-8")).hexdigest()
-                findings.append({"file": f"sha256:{path_id}", "line": line, "rule": "gitleaks",
+                findings.append({"file": _safe_path(path), "line": line, "rule": "gitleaks",
                                  "severity": "critical", "masked": "[redacted]"})
             return {"status": "failed" if findings else "passed", "findings": findings}
     except (OSError, subprocess.SubprocessError, ValueError, TypeError, AttributeError):

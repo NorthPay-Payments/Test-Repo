@@ -669,3 +669,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | The user reported Windows Gitleaks 8.30.1 and Python 3.13.1: the actual secret-deleted-in-later-commit test passed (1 passed, 75 deselected, 1.96 s), and the complete scanner test file passed (76 passed, zero skipped, 5.81 s). These runs were independently executed and reported by the user, not rerun by Codex. |
 | What I changed and why | Updated this log only; no pipeline or frozen-contract changes were made. |
 | Outcome | The real-binary history test is verified for the reported environment. History allow-list reconciliation, safe actionable location handling and pipeline integration remain design work. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 72 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S4.1 review fix: scan the Builder's uncommitted patch (PR #17) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "i will help him push into his branch", after the PR #17 review found that `scan_git_history` reported `passed` on Team 4's real hand-off. |
+| What the AI produced | `scan_git_history` now also scans uncommitted and untracked changes: it snapshots the working tree into its isolated bare clone through a private index (`read-tree`, `add --all`, `write-tree`, `commit-tree`) and scans `base..snapshot`. The workspace and its index are never modified. Findings show the file path, with any secret-looking part redacted, instead of a SHA-256 hash. Four new tests with the real gitleaks binary plus path-redaction cases. |
+| What I verified | Reran the review's experiment: a fake AWS key in an uncommitted new file is now `failed` with the file shown, where it was `passed` before. New tests: a secret in a modified or new untracked file is found, a clean change passes, HEAD and `git status` are unchanged afterwards. All 75 existing S4.1 tests still pass (81 total); full suite 222 passed; Ruff and Bandit clean. |
+| What I changed and why | Found that the scanner's git-config scrub also dropped `core.autocrlf`, so every CRLF checkout on Windows looked modified and old lines would have been scanned as new; kept the scrub and passed only the line-ending setting through. If the snapshot equals HEAD, HEAD is scanned. Kept the author's hashing intent by redacting secret-like path parts. |
+| Outcome | Pushed to PR #17 with the author's agreement, for his review. |

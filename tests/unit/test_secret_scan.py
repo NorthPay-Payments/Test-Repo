@@ -398,3 +398,53 @@ def test_comma_separated_spaced_cards_are_both_found():
 
 def test_ambiguous_long_spaced_run_is_not_split():
     assert not scan_line("f.py", 1, "4111 1111 1111 1111 5555 5555 5555 4444", set())
+
+
+# --- Team 4 hands over the Builder's patch applied but NOT committed (contract section 1) ---
+
+def _committed_repo(tmp_path):
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True, text=True).stdout.strip()
+    git("init", "-q")
+    git("config", "user.name", "Synthetic Test")
+    git("config", "user.email", "synthetic@example.invalid")
+    (tmp_path / "app.py").write_text("safe = True\n", encoding="utf-8")
+    git("add", "app.py")
+    git("commit", "-qm", "base")
+    return git, git("rev-parse", "HEAD")
+
+
+_SYNTHETIC_TOKEN = "ghp_" + "A1b2C3d4" * 4 + "Wxyz"
+
+
+@pytest.mark.skipif(shutil.which("gitleaks") is None, reason="actual gitleaks binary is not installed")
+@pytest.mark.parametrize("where", ["modified_file", "new_untracked_file"])
+def test_uncommitted_secret_is_found(tmp_path, where):
+    git, base = _committed_repo(tmp_path)
+    target = tmp_path / ("app.py" if where == "modified_file" else "refunds.py")
+    target.write_text(f'token = "{_SYNTHETIC_TOKEN}"\n', encoding="utf-8")
+    status_before = git("status", "--porcelain", "--untracked-files=all")
+    report = scan_git_history(tmp_path, base)
+    assert report["status"] == "failed" and report["findings"]
+    assert report["findings"][0]["file"] == target.name  # the Builder can see which file to fix
+    assert _SYNTHETIC_TOKEN not in repr(report)
+    # The workspace is never changed: same HEAD, nothing staged, same files.
+    assert git("rev-parse", "HEAD") == base
+    assert git("status", "--porcelain", "--untracked-files=all") == status_before
+
+
+@pytest.mark.skipif(shutil.which("gitleaks") is None, reason="actual gitleaks binary is not installed")
+def test_uncommitted_clean_change_passes(tmp_path):
+    _git, base = _committed_repo(tmp_path)
+    (tmp_path / "app.py").write_text("safe = True\nrefunds = []\n", encoding="utf-8")
+    assert scan_git_history(tmp_path, base) == {"status": "passed", "findings": []}
+
+
+@pytest.mark.parametrize("path, shown", [
+    ("app/refunds.py", "app/refunds.py"),
+    ("src/SyntheticSecretValue123456.py", "src/[redacted]"),
+    ("AKIAABCDEFGHIJKLMNOP/x.py", "[redacted]/x.py"),
+])
+def test_finding_paths_are_shown_but_secret_like_parts_redacted(path, shown):
+    from tester_agent.security.secret_scan import _safe_path
+    assert _safe_path(path) == shown
