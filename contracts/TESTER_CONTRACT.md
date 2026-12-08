@@ -23,7 +23,7 @@ result: dict = run(task: dict, repo_path: str, config: dict)
 | `repo_path` | A throwaway clone of `main` with the Builder's patch applied but **not committed**. Team 4 deletes it after the call. |
 | `config` | Trusted settings from Team 4's `make_config()` (section 4). |
 
-Team 4 waits at most `budget.max_seconds`, then checks the returned dict with `validate_result`. A timeout, an exception or an invalid result becomes a `failed` result written by Team 4 (`AGENT_TIMEOUT`, `AGENT_ERROR`, `AGENT_PROTOCOL_ERROR`).
+Team 4 waits at most `budget.max_seconds`, then checks the returned dict with `validate_result`. A timeout, an exception or an invalid result becomes a `failed` result written by Team 4 (`agent_timeout`, `agent_error`, `agent_protocol_error`).
 
 The Tester can also run standalone: `tester-agent run --task task.json`, with trusted settings from `config/tester.config.yaml`.
 
@@ -86,7 +86,7 @@ Unknown fields anywhere are rejected. The Tester is **stricter** than Team 4's `
     ],
     "summary": "Verdict fail: 1 blocking defect. 9 tests run, changed-line coverage 100%."
   },
-  "artifacts": [ { "type": "test_report", "uri": "artifacts/run-0007/t-004/test_report.json" } ],
+  "artifacts": [ { "type": "test_report", "uri": "run-0007/t-004/test_report.json" } ],
   "metrics": { "iterations": 1, "tokens": 0, "seconds": 1.4 },
   "errors": [ { "code": "defects_found", "message": "1 blocking defect: D1 (high) against AC2" } ]
 }
@@ -106,7 +106,7 @@ Team 4's `make_config()` passes:
 | Key | Tester use |
 | --- | --- |
 | `approval` | The recorded plan approval: `{gate, run_id, approved, approved_by, approved_at, why}`. Only `gate` `PLAN_APPROVAL`, this `run_id` and `approved` set to the boolean `true` count; anything else gives `blocked_by_guardrail` / `approval_missing`. |
-| `base_commit` | The commit the workspace must be on. If `HEAD` differs, the result is `failed` / `commit_mismatch`. |
+| `base_commit` | The commit the workspace must be on. If `HEAD` differs, the result is `failed` / `commit_mismatch`. The Tester finds the changed lines by diffing the working tree against `base_commit`, so the Builder's patch is seen whether or not it is committed. |
 | `check_commands` | The repo's own test command (currently `python -m unittest discover -s tests`). The Tester runs tests with pytest, which also runs unittest tests. |
 | `approved_dependencies` | Packages generated tests may import, on top of the standard library. |
 | `artifacts_dir` | **In Team 4's `make_config()` (Govern-Repo commit `0f4ac3c`, 2026-12-05).** An absolute folder that outlives the run. The Tester writes artifacts under `<artifacts_dir>/<run_id>/<task_id>/`; each artifact `uri` is relative to `artifacts_dir`. If it is relative, blank or inside `repo_path`, the result is `failed` / `artifacts_dir_invalid` before any work. Until Team 4 adds it, the Tester returns no artifacts and `summary` carries the results. |
@@ -135,6 +135,7 @@ Team 4 routes on `status` and the first error code. A `succeeded` Tester result 
 3. **Generated tests:** ~~who commits them?~~ **Agreed 2026-12-04 (ADR-0007):** the Tester returns a `generated_tests` patch; after a `succeeded` Tester result, Team 4 applies it to the prepared repo with the same scope and secret checks as the Builder's patch, and commits it before the merge gate. Implemented in Govern-Repo commit `0f4ac3c`, 2026-12-05.
 4. **Budget:** ~~4,000 tokens and 60 seconds~~ **Agreed 2026-12-04 (ADR-0007):** 20,000 tokens and 120 seconds for the Tester, sized to Target_Repo. Implemented in Govern-Repo commit `0f4ac3c`, 2026-12-05 (`AGENT_BUDGETS`). When time runs short, the Tester still skips best-effort checks first.
 5. **Target repo:** ~~please share the link~~ **Answered:** the private `NorthPay-Payments/Target_Repo` (`app.py` + unittest tests in `tests/`, standard library only).
+6. **Freeze conditions (Team 4's ADR 0001, Govern-Repo):** answered 2026-12-08. (1) An artifact `uri` is relative to `artifacts_dir` (`run-0007/t-004/test_report.json`); the samples now use that form. (2) Section 1 uses Team 4's lowercase manager codes. (3) A bad `artifacts_dir` gives `failed` / `artifacts_dir_invalid` (section 4). (4) `blocked_by_guardrail` goes to a human and never retries the Builder (section 5). (5) Changed lines are found against `base_commit` in the working tree, so an uncommitted patch works (section 4). (6) `repair_context` is Team 2's to confirm. (7) The contract tests pass against the real `adapter.run` (`tests/contract/test_team4_adapter.py`, PR #11). These are clarifications agreed before the freeze; the contract version is unchanged.
 
 ## 7. Contract tests
 
