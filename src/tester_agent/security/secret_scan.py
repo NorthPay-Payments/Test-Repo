@@ -95,6 +95,12 @@ def scan_line(file: str, line: int, text: str, allowlist: set[str], *, repo_root
     if (re.search(r"\b(?:print|(?:logger|logging)\.(?:debug|info|warning|error|critical|exception|log))\s*\(", text, re.IGNORECASE)
             or re.match(r"\s*(?:DEBUG|INFO|WARN(?:ING)?|ERROR|CRITICAL)\b", text, re.IGNORECASE)):
         allowlist = set()
+    # Digit groups separated by spaces are joined only when each group is a whole card (12-19
+    # digits) or every group is short (< 12) and together they make 12-19 digits. That covers
+    # every standard layout: 4-4-4-4 (Visa, Mastercard, Discover, JCB), 4-6-5 (Amex), 4-6-4
+    # (Diners) and unspaced numbers. Deliberately not joined: mixed long + short groups such as
+    # 13 + 3, which no card uses and which would add Luhn false alarms (about 1 in 10 random
+    # numbers pass). Known gap: 19-digit UnionPay written 6-13 is not detected.
     for run in _NUMBER_RUN.finditer(text):
         parts = list(re.finditer(r"[0-9]+", run.group()))
         if len(parts) == 1:
