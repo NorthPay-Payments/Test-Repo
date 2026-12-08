@@ -146,3 +146,64 @@ def test_head_is_read_without_the_workspaces_monitor_hooks_or_global_config(tmp_
     assert "core.fsmonitor=false" in seen["args"]
     assert any(str(a).startswith("core.hooksPath=") for a in seen["args"])
     assert "GIT_DIR" not in seen["env"] and seen["env"]["GIT_CONFIG_NOSYSTEM"] == "1"
+
+
+# --- Pinned by mutation testing (cosmic-ray run on #32) --------------------------------------
+
+def test_a_modified_file_cannot_hide_before_a_new_one(tmp_path):
+    """Each file in the patch is judged on its own block: an edit to an existing test followed
+    by a new file must not borrow the new file's "new file mode" line."""
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_existing.py").write_text("def test_old():\n    assert True\n", encoding="utf-8")
+    modify = ("diff --git a/tests/test_existing.py b/tests/test_existing.py\nindex 1111111..2222222 100644\n"
+              "--- a/tests/test_existing.py\n+++ b/tests/test_existing.py\n@@ -1,2 +1,3 @@\n"
+              "+import pytest\n def test_old():\n")
+    with pytest.raises(ScopeViolation, match="test_existing"):
+        check_new_test_patch(tmp_path, modify + _new_file("tests/test_new.py"), ["tests/"])
+    with pytest.raises(ScopeViolation, match="test_existing"):
+        check_new_test_patch(tmp_path, _new_file("tests/test_new.py") + modify, ["tests/"])
+
+
+def test_one_bad_allowed_path_does_not_hide_the_good_ones():
+    assert effective_write_roots(["/abs/", "tests/../x/", "tests/"], ["tests/"]) == ["tests/"]
+
+
+def test_every_test_root_is_considered():
+    assert effective_write_roots(["tests/", "spec/"], ["spec/", "tests/"]) == ["tests/", "spec/"]
+
+
+@pytest.mark.parametrize("path", [5, None, b"tests/test_x.py"])
+def test_a_non_string_path_is_a_scope_violation_not_a_crash(tmp_path, path):
+    with pytest.raises(ScopeViolation):
+        check_write(tmp_path, path, ["tests/"])
+
+
+@pytest.mark.parametrize("path", ["tests/test_zzz.py", "tests/test_aaa.py", "tests/test_refunds.py.bak"])
+def test_an_exact_file_root_matches_only_that_file(tmp_path, path):
+    with pytest.raises(ScopeViolation):
+        check_write(tmp_path, path, ["tests/test_refunds.py"])
+
+
+@pytest.mark.parametrize("code, stdout", [(1, "a" * 40), (128, "a" * 40), (0, "not-a-commit")])
+def test_head_is_unreadable_unless_git_succeeds_with_a_commit(tmp_path, monkeypatch, code, stdout):
+    from tester_agent.tools import git as git_tools
+    monkeypatch.setattr(git_tools.subprocess, "run",
+                        lambda args, **kwargs: subprocess.CompletedProcess(args, code, stdout=stdout))
+    assert git_tools.head_commit(tmp_path) is None
+
+
+def test_each_file_block_is_checked_on_its_own_even_without_the_existence_backstop(tmp_path):
+    """A modification block must fail as "not a new file" by itself, not only because the
+    file already exists: here the modified file is absent, so only the block check can catch it."""
+    ghost = ("diff --git a/tests/test_ghost.py b/tests/test_ghost.py\nindex 1111111..2222222 100644\n"
+             "--- a/tests/test_ghost.py\n+++ b/tests/test_ghost.py\n@@ -1 +1,2 @@\n+x = 1\n def test_g():\n")
+    for patch in (ghost + _new_file("tests/test_new.py"), _new_file("tests/test_new.py") + ghost):
+        with pytest.raises(ScopeViolation, match="only add new files"):
+            check_new_test_patch(tmp_path, patch, ["tests/"])
+
+
+@pytest.mark.parametrize("wrong", ["0" * 40, "f" * 40])
+def test_any_other_commit_is_a_mismatch(tmp_path, wrong):
+    """Both a commit id that sorts before HEAD and one that sorts after it are mismatches."""
+    _repo(tmp_path)
+    assert "not the expected" in commit_problem(tmp_path, wrong)
