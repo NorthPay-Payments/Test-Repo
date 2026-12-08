@@ -76,7 +76,7 @@ def test_missing_and_timeout_do_not_pass(tmp_path, source, monkeypatch):
     def missing(args, **kwargs):
         return subprocess.CompletedProcess(args, 1, stdout="", stderr="No module named bandit\n")
     monkeypatch.setattr("tester_agent.security.static_analysis.subprocess.run", missing)
-    assert run_bandit(tmp_path, ["app.py"])["status"] == "unavailable"
+    assert run_bandit(tmp_path, ["app.py"])["status"] == "not_run"
     def timeout(*args, **kwargs):
         raise subprocess.TimeoutExpired(args[0], 1, output="synthetic secret")
     monkeypatch.setattr("tester_agent.security.static_analysis.subprocess.run", timeout)
@@ -225,7 +225,7 @@ def test_classification_preserves_non_scan_states(tmp_path, source, monkeypatch)
     def missing(args, **kwargs):
         return subprocess.CompletedProcess(args, 1, stdout="", stderr="No module named bandit\n")
     monkeypatch.setattr("tester_agent.security.static_analysis.subprocess.run", missing)
-    assert classify_bandit(tmp_path, ["app.py"], {"app.py": set()})["status"] == "unavailable"
+    assert classify_bandit(tmp_path, ["app.py"], {"app.py": set()})["status"] == "not_run"
     _mock_bandit(monkeypatch, "malformed report", 0)
     assert classify_bandit(tmp_path, ["app.py"], {"app.py": set()})["status"] == "error"
 

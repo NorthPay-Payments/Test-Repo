@@ -898,6 +898,34 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
+| Entry # / date | 77 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S4.1 must-fixes from review: real-gitleaks tests in CI, cards with dashes or dots, git hardening |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "start pr", after a review of the merged scanner listed two must-fix items: CI never ran the real-gitleaks tests, and cards written with "-" or "." were not detected. |
+| What the AI produced | CI installs gitleaks 8.24.2 on PATH before pytest and sets REQUIRE_GITLEAKS=1, so the real-gitleaks tests fail instead of skipping if it is missing; the final secret-scan step reuses the same binary. `scan_line` now finds cards written with one separator ("-" or ".") throughout and a real card layout (4-4-4-4, 4-4-4-4-3, 4-6-5, 4-6-4), with the same Luhn, amount and allow-list rules. Every git call in the scanned workspace passes `core.fsmonitor=false` and an empty hooks path. |
+| What I verified | Before the change: "4111-1111-1111-1111" and "4111.1111.1111.1111" were missed, and CI skipped the 4 real-gitleaks tests (gitleaks was installed only after pytest, off PATH). After: 23 new tests; dates, timestamps, IP addresses, versions, phone numbers, ISBNs, European amounts, non-card layouts, mixed separators, money context and longer tokens are not flagged. With REQUIRE_GITLEAKS=1 and no binary, those tests fail (5 cases). Broke each new rule by hand: 4 caught, 2 equivalent. Full suite 408 passed; Ruff and Bandit clean. |
+| What I changed and why | Required a real card layout rather than any 12-19 digits, to keep false alarms down. Left the `token =` and unquoted-YAML gaps, the status words and the error codes from the same review for later PRs. |
+| Outcome | PR for review. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 78 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Security package: tokens, unquoted config secrets, one status vocabulary, history-scan error codes |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "implement this too": the remaining review items after the two must-fixes. |
+| What the AI produced | `security/status.py` with one vocabulary for every check (passed, findings, not_run, not_applicable, error); the secret scan's "failed" becomes "findings" and Bandit's "unavailable" becomes "not_run" with `bandit_unavailable`, so the verdict (S2.3) decides what blocks. A GitHub-token rule (ghp_/gho_/ghu_/ghs_/ghr_, github_pat_) that works anywhere on a line; a `...token = "..."` rule for values of 16+ characters mixing letters and digits; unquoted config secrets that mix letters and digits ("hunter2secret"), with "token" keys too; one finding per value. `scan_git_history` split into helpers, with one error code per failure: head_unreadable, base_not_ancestor, clone_failed, snapshot_failed, gitleaks_failed, invalid_report, timeout. |
+| What I verified | 29 new tests; placeholders ("your-token-here", "changeme", short values, `${VAR}`, values with spaces, keys that only contain "token") are not flagged; a test fails if either scanner uses a raw status string. Broke 11 rules by hand: all caught after adding a same-token-twice test. Full suite 437 passed; Ruff and Bandit clean. |
+| What I changed and why | Named the outcome "findings" rather than "failed", because a check reports what it saw and the verdict decides whether it blocks (low Bandit findings do not). Kept the token rule stricter than the password rule, because "token" names many harmless settings. |
+| Outcome | Second commit on the same PR as entry 77. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
 | Entry # / date | 44 / Dec 8, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | Sprint 2 planning: propose story owners |
