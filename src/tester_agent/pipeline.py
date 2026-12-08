@@ -7,7 +7,13 @@ from tester_agent.config import TesterConfig
 from tester_agent.contract.models import ResultEnvelope, TaskEnvelope
 from tester_agent.contract.validation import parse_task, validate_result
 from tester_agent.generation.criteria import clarification_questions, parse_all
-from tester_agent.guardrails.preflight import load_approval_records, plan_approval_problem
+from tester_agent.guardrails.preflight import (
+    commit_problem,
+    load_approval_records,
+    plan_approval_problem,
+    protected_branch_problem,
+)
+from tester_agent.guardrails.scope import TEST_ROOTS, effective_write_roots
 from tester_agent.llm.clients import MockLLM
 from tester_agent.step_logger import StepLogger
 
@@ -45,6 +51,25 @@ class TesterAgent:
                 "approval_missing", problem,
             )
         logger.log_step("approval", "passed")
+
+        # S2.1: never test a change aimed at a protected branch, test exactly the commit
+        # Team 4 recorded, and have somewhere to write tests before doing any work.
+        problem = protected_branch_problem(task.inputs.repo_ref.branch)
+        if problem:
+            logger.log_step("branch", "blocked")
+            return _result(task, start, "blocked_by_guardrail", f"Stopped: {problem}",
+                           "protected_branch", problem)
+        problem = commit_problem(self.config.repository.path, self.config.repository.base_commit)
+        if problem:
+            logger.log_step("commit", "failed")
+            return _result(task, start, "failed", f"Stopped: {problem}", "commit_mismatch", problem)
+        if not effective_write_roots(task.constraints.allowed_paths, TEST_ROOTS):
+            problem = ("allowed_paths gives the Tester nowhere to write tests: none of "
+                       f"{task.constraints.allowed_paths} is inside {list(TEST_ROOTS)}.")
+            logger.log_step("write_scope", "blocked")
+            return _result(task, start, "blocked_by_guardrail", f"Stopped: {problem}",
+                           "no_test_write_scope", problem)
+        logger.log_step("preflight", "passed")
 
         questions = clarification_questions(parse_all(task.inputs.task_spec.acceptance))
         if questions:
