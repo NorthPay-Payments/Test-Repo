@@ -220,3 +220,60 @@ def test_conflicting_refund_criteria_do_not_produce_assumed_scenarios():
         "WHEN a refund is over $50, THE SYSTEM SHALL reject it.",
     ])
     assert all(not c.boundary_scenarios for c in criteria)
+
+
+# --- Scenarios come from a rule's parts, not from exact NP-101 sentences (PR #16 review) ------
+
+# Team 1's real Planner output for NP-101 (Govern-Repo fixtures/planner/plans/NP-101.json).
+REAL_PLANNER_NP101 = [
+    ("WHEN POST /payments/{id}/refunds is called with an amount <= the refundable balance, "
+    "THE SYSTEM SHALL create the refund and return 201 with refund_id and remaining_refundable"),
+    ("IF the refund amount exceeds captured_amount minus earlier refunds, "
+    "THEN THE SYSTEM SHALL return 422 and create no refund"),
+    ('WHEN the refund amount equals the refundable balance exactly, '
+    'THE SYSTEM SHALL accept it and set payment status to "refunded"'),
+    "IF the payment is not captured, THEN THE SYSTEM SHALL return 409",
+    "IF the payment id does not exist, THEN THE SYSTEM SHALL return 404",
+]
+AT_LIMIT = {"captured": "100.00", "refunds": ["100.00"], "expected": ["accepted"]}
+OVER_LIMIT = {"captured": "100.00", "refunds": ["100.01"], "expected": ["rejected"]}
+CUMULATIVE = {"captured": "100.00", "refunds": ["60.00", "40.01"], "expected": ["accepted", "rejected"]}
+PRECISION = {"captured": "0.30", "refunds": ["0.10"] * 3, "expected": ["accepted"] * 3}
+
+
+def test_real_planner_wording_produces_scenarios():
+    within, above, exact, not_captured, missing = parse_all(REAL_PLANNER_NP101)
+    assert all(c.testable for c in (within, above, exact, not_captured, missing))
+    assert AT_LIMIT in within.boundary_scenarios and PRECISION in within.boundary_scenarios
+    assert OVER_LIMIT in above.boundary_scenarios and CUMULATIVE in above.boundary_scenarios
+    assert AT_LIMIT in exact.boundary_scenarios and PRECISION in exact.boundary_scenarios
+    assert not_captured.boundary_scenarios == [] and missing.boundary_scenarios == []
+
+
+@pytest.mark.parametrize("comparison", [
+    "exceeds", "is greater than", "is larger than", "is more than", "is over", ">",
+])
+@pytest.mark.parametrize("limit", [
+    "the captured amount minus earlier refunds", "captured_amount minus previous refunds",
+    "the refundable balance", "the remaining refundable amount",
+])
+def test_any_wording_of_an_over_limit_rule(comparison, limit):
+    over, _ = parse_all([
+        f"IF a refund {comparison} {limit}, THEN THE SYSTEM SHALL return 422",
+        f"WHEN a refund is at most {limit}, THE SYSTEM SHALL accept it",
+    ])
+    assert OVER_LIMIT in over.boundary_scenarios and CUMULATIVE in over.boundary_scenarios
+
+
+@pytest.mark.parametrize("comparison", ["is less than or equal to", "is at most", "<=", "equals"])
+def test_any_wording_of_a_within_limit_rule(comparison):
+    c = parse_criterion(1, f"WHEN the refund amount {comparison} the refundable balance, THE SYSTEM SHALL accept it")
+    assert AT_LIMIT in c.boundary_scenarios and PRECISION in c.boundary_scenarios
+
+
+def test_contradictory_refund_rules_produce_no_assumed_scenarios():
+    criteria = parse_all([
+        "WHEN a refund exceeds the refundable balance, THE SYSTEM SHALL return 422",
+        "WHEN a refund exceeds the refundable balance, THE SYSTEM SHALL accept it",
+    ])
+    assert all(not c.boundary_scenarios for c in criteria)

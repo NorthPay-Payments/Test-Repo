@@ -669,3 +669,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Codex ran 71 criteria, pipeline, CLI, preflight and adapter tests with warnings treated as errors. Gueris independently ran 66 criteria, pipeline and adapter tests, all passing. Repository-wide Ruff passed and Bandit reported no findings, with the existing demo nosec warning. Full pytest stopped at five collection errors associated with unfinished Sprint 2 components. The merged pipeline, regression tests and staged changes were also reviewed with ChatGPT. |
 | What I changed and why | Used main's shared result builder and approval guard; the testability check runs after approval and before provider selection. |
 | Outcome | Conflicts resolved locally for review; the merge commit and push remain pending. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 73 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S1.1 review fix: boundary scenarios from a rule's parts, not exact NP-101 sentences (PR #16) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "push changes onto 16", after the PR #16 review found scenarios only for the golden ticket's exact wording. |
+| What the AI produced | Replaced the exact-sentence `allowed` set and the two exact-match scenario functions in `generation/criteria.py` with structural recognition: a refund subject, a comparison (above, within, equal, including `<=`, "is larger than", "equals"), a computed limit (captured minus earlier refunds, refundable balance), and an accept or reject outcome. Kept the author's safety rules: compound or negated conditions and unclear outcomes give no scenarios; a fixed refund limit or contradictory rules clear assumed scenarios; the cumulative scenario needs an accepting rule. 30 new tests, including Team 1's real Planner output for NP-101. |
+| What I verified | Reran the review's experiment: real Planner NP-101 now gives 6 scenarios (was 0); golden NP-101 reworded with "is larger than" gives 4 (was 0); golden NP-101 unchanged at 4. All 43 existing S1.1 tests pass unchanged (73 total); full suite 217 passed with warnings as errors; Ruff and Bandit clean. |
+| What I changed and why | Fixed my own bug where "less than or equal to" counted as a compound "or" condition. The 100.00 and 60.00 amounts stay, as documented example amounts for a computed limit rather than conditions for recognising it. |
+| Outcome | Pushed to PR #16 for the author's review. |

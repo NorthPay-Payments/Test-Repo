@@ -40,10 +40,66 @@ _LIMIT = re.compile(
 )
 
 
-def _accepts_refund(response: str) -> bool:
-    return bool(
-        re.fullmatch(r"accept(?: it)?(?: and return the remaining refundable balance)?", response)
-    )
+# --- Computed refund limits ("captured amount minus earlier refunds", "the refundable balance").
+# Recognised by their parts, not by exact sentences, so any EARS wording of the same rule works:
+# a refund subject, a comparison, a computed limit, and an accept or reject outcome.
+_REFUND_SUBJECT = re.compile(r"\brefunds?\b", re.IGNORECASE)
+_COMPUTED_LIMIT = re.compile(
+    r"\b(?:(?:the\s+)?captured(?:[\s_]+amount)?\s+minus\s+(?:the\s+)?(?:sum\s+of\s+)?"
+    r"(?:earlier|previous|prior)\s+refunds"
+    r"|(?:the\s+)?(?:remaining\s+)?refundable(?:\s+(?:balance|amount))?)\b",
+    re.IGNORECASE,
+)
+_ABOVE = r"exceeds|is\s+(?:greater|more|larger|higher)\s+than|is\s+(?:above|over)|>(?!=)"
+_WITHIN = r"is\s+less\s+than\s+or\s+equal\s+to|is\s+at\s+most|is\s+within|<="
+_EQUAL = r"equals|is\s+equal\s+to|=="
+_COMPUTED_RULE = re.compile(
+    rf"(?P<kind>{_ABOVE}|{_WITHIN}|{_EQUAL})\s+(?:to\s+)?(?P<limit>.+)$", re.IGNORECASE,
+)
+_NEGATION = re.compile(r"\b(?:not|no|never|without)\b|n't\b", re.IGNORECASE)
+_COMPOUND = re.compile(r"\b(?:and|or|unless|but|except)\b", re.IGNORECASE)
+_REJECT = re.compile(r"\b(?:reject|refuse|deny|decline|return\s+4\d\d)\b", re.IGNORECASE)
+_ACCEPT = re.compile(
+    r"\b(?:accept|allow|approve|create\s+the\s+refund|return\s+20[01])\b", re.IGNORECASE,
+)
+# Example amounts for scenarios: the rule is about the computed limit, not these numbers.
+_CAPTURED = Decimal("100.00")
+_EARLIER = Decimal("60.00")
+_CENT = Decimal("0.01")
+
+
+def _outcome(response: str) -> str:
+    """'accepted', 'rejected', or '' when the response is unclear, negated or both."""
+    first = re.split(r"\band\b", response, maxsplit=1, flags=re.IGNORECASE)[0]
+    if _NEGATION.search(first):
+        return ""
+    accept, reject = bool(_ACCEPT.search(first)), bool(_REJECT.search(first))
+    if accept == reject:
+        return ""
+    return "accepted" if accept else "rejected"
+
+
+def _computed_rule(criterion: Criterion) -> tuple[str, str] | None:
+    """(comparison, outcome) for a single, positive condition on a computed refund limit."""
+    condition = criterion.condition
+    if not condition or not _REFUND_SUBJECT.search(condition) or _NEGATION.search(condition):
+        return None
+    match = _COMPUTED_RULE.search(condition)
+    # "and"/"or" outside the comparison ("less than or equal to") makes it a compound condition.
+    if not match or _COMPOUND.search(condition[:match.start()] + " " + match.group("limit")):
+        return None
+    if not _COMPUTED_LIMIT.fullmatch(match.group("limit").strip().rstrip(".")
+                                                  .removesuffix(" exactly").strip()):
+        return None
+    outcome = _outcome(criterion.response)
+    if not outcome:
+        return None
+    kind = match.group("kind").lower()
+    if re.fullmatch(_ABOVE, kind, re.IGNORECASE):
+        return "above", outcome
+    if re.fullmatch(_WITHIN, kind, re.IGNORECASE):
+        return "within", outcome
+    return "equal", outcome
 
 
 def _testability_problem(response: str) -> str:
@@ -87,71 +143,21 @@ def _extract_money_boundaries(criterion: Criterion) -> None:
 
 
 def _extract_computed_boundaries(criterion: Criterion) -> None:
-    """Derive cumulative refund scenarios for computed limits."""
-    condition = criterion.condition.lower()
-
-    if not re.fullmatch(
-        r"a refund (?:exceeds|is less than or equal to) the captured amount minus earlier refunds",
-        condition,
-    ):
+    """Single-refund scenarios for a computed refund limit, from the rule's parts."""
+    rule = _computed_rule(criterion)
+    if rule is None:
         return
-
-    captured = Decimal("100.00")
-    cent = Decimal("0.01")
-
-    response = criterion.response.lower()
-    if "exceeds" in criterion.comparators and re.fullmatch(
-        r"(?:reject(?: it)?|return 422)", response
-    ):
-        criterion.boundary_scenarios.extend(
-            [
-                {
-                    "captured": str(captured),
-                    "refunds": [str(captured + cent)],
-                    "expected": ["rejected"],
-                },
-            ]
-        )
-
-    elif "less than or equal to" in criterion.comparators and _accepts_refund(response):
-        criterion.boundary_scenarios.append(
-            {
-                "captured": str(captured),
-                "refunds": [str(captured)],
-                "expected": ["accepted"],
-            }
-        )
-
-
-def _extract_precision_scenario(criterion: Criterion) -> None:
-    """Generate a scenario that exposes floating-point errors."""
-    condition = criterion.condition.lower()
-    if not (
-        condition == "a refund is less than or equal to the captured amount minus earlier refunds"
-        and "less than or equal to" in criterion.comparators
-        and _accepts_refund(criterion.response.lower())
-    ):
-        return
-
-    captured = Decimal("0.30")
-    refund = Decimal("0.10")
-    remaining = captured
-    expected = []
-
-    for _ in range(3):
-        if refund <= remaining:
-            expected.append("accepted")
-            remaining -= refund
-        else:
-            expected.append("rejected")
-
+    comparison, outcome = rule
+    amount = _CAPTURED + _CENT if comparison == "above" else _CAPTURED
     criterion.boundary_scenarios.append(
-        {
-            "captured": str(captured),
-            "refunds": [str(refund)] * 3,
-            "expected": expected,
-        }
+        {"captured": str(_CAPTURED), "refunds": [str(amount)], "expected": [outcome]}
     )
+    if outcome == "accepted" and comparison in {"within", "equal"}:
+        # Three refunds of 0.10 against a 0.30 capture: float arithmetic leaves 0.30 - 0.20 a
+        # hair under 0.10 and wrongly rejects the third; Decimal accepts all three.
+        criterion.boundary_scenarios.append(
+            {"captured": "0.30", "refunds": ["0.10"] * 3, "expected": ["accepted"] * 3}
+        )
 
 
 def parse_criterion(index: int, text: str) -> Criterion:
@@ -177,7 +183,6 @@ def parse_criterion(index: int, text: str) -> Criterion:
         criterion.testable = not criterion.problem
         _extract_money_boundaries(criterion)
         _extract_computed_boundaries(criterion)
-        _extract_precision_scenario(criterion)
         return criterion
 
     criterion.problem = "Criterion does not follow a recognized EARS pattern."
@@ -185,49 +190,36 @@ def parse_criterion(index: int, text: str) -> Criterion:
 
 
 def parse_all(criteria: list[str]) -> list[Criterion]:
-    """Parse all criteria and assign sequential identifiers."""
+    """Parse all criteria and assign sequential identifiers.
+
+    Cross-criterion rules: the cumulative scenario (earlier refund accepted, the next one cent
+    over the remainder rejected) needs a rule that accepts refunds within the limit. Assumed
+    scenarios are dropped when another refund rule could change their outcome: a fixed money
+    limit on refunds, or two rules that contradict each other."""
     parsed = [parse_criterion(index, text) for index, text in enumerate(criteria, start=1)]
-    refund_rules = [c for c in parsed if re.search(r"\brefunds?\b", c.text, re.IGNORECASE)]
-    allowed = {
-        ("a refund exceeds the captured amount minus earlier refunds", "return 422"),
-        (
-            "a refund is less than or equal to the captured amount minus earlier refunds",
-            "accept it",
-        ),
-        (
-            "a refund is less than or equal to the captured amount minus earlier refunds",
-            "accept it and return the remaining refundable balance",
-        ),
-        ("a refund amount is zero or negative", "reject it with 422"),
-        (
-            "a refund is created",
-            "write an audit log entry with payment id, amount, actor, and timestamp",
-        ),
-    }
-    if any((c.condition.lower(), c.response.lower()) not in allowed for c in refund_rules):
+    rules = {c.id: _computed_rule(c) for c in parsed}
+    computed = {cid: rule for cid, rule in rules.items() if rule}
+    fixed_refund_limit = any(c.boundary_values and _REFUND_SUBJECT.search(c.text) for c in parsed)
+    outcomes = {}
+    for comparison, outcome in computed.values():
+        side = "above" if comparison == "above" else "within"
+        outcomes.setdefault(side, set()).add(outcome)
+    contradictory = any(len(found) > 1 for found in outcomes.values())
+    if fixed_refund_limit or contradictory:
         for criterion in parsed:
-            criterion.boundary_scenarios.clear()
+            if criterion.id in computed:
+                criterion.boundary_scenarios.clear()
         return parsed
-    accepted = any(
-        c.condition.lower().startswith("a refund is less than or equal to")
-        and _accepts_refund(c.response.lower())
-        for c in refund_rules
-    )
-    if accepted:
-        for criterion in refund_rules:
-            if (
-                criterion.condition.lower()
-                == "a refund exceeds the captured amount minus earlier refunds"
-                and criterion.response.lower() == "return 422"
-            ):
-                captured, earlier, cent = Decimal("100.00"), Decimal("60.00"), Decimal("0.01")
-                criterion.boundary_scenarios.append(
-                    {
-                        "captured": str(captured),
-                        "refunds": [str(earlier), str(captured - earlier + cent)],
-                        "expected": ["accepted", "rejected"],
-                    }
-                )
+    accepts_within = any(rule[0] in {"within", "equal"} and rule[1] == "accepted"
+                         for rule in computed.values())
+    if accepts_within:
+        for criterion in parsed:
+            if computed.get(criterion.id) == ("above", "rejected"):
+                criterion.boundary_scenarios.append({
+                    "captured": str(_CAPTURED),
+                    "refunds": [str(_EARLIER), str(_CAPTURED - _EARLIER + _CENT)],
+                    "expected": ["accepted", "rejected"],
+                })
     return parsed
 
 
