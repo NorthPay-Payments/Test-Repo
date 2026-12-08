@@ -655,3 +655,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | The user manually ran these commands on Windows with Python 3.13.1: `python -m pytest tests/unit/test_static_analysis.py -v -W error` returned 43 passed in 1.70 seconds, with zero failures or skips; `python -m ruff check .` passed; `python -m bandit -r src` reported zero security findings, zero files skipped and 843 lines scanned, with the existing B603 nosec warning in demo.py:42. Codex did not rerun these manually reported commands. |
 | What I changed and why | Updated the AI log to distinguish the independent review and human-executed verification from earlier Codex checks. The full pytest suite was not rerun because of previously identified collection errors involving unfinished stories. |
 | Outcome | Both standalone subtasks T4.2.1 and T4.2.2 are implemented and verified. End-to-end integration remains pending S2.2 verified diff information, S2.3 verdict integration, runtime Bandit availability and resolution of the unchanged-line High severity frozen-contract conflict. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 71 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S4.2 review fix: Bandit as a runtime dependency (PR #18) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "i will help him push into his branch", after the PR #18 review found Bandit only in the dev extras. |
+| What the AI produced | Moved `bandit>=1.7` from the `dev` extras to the main dependencies in `pyproject.toml`, so Team 4's plain `pip install` includes it. |
+| What I verified | Installed the branch with a plain `pip install .` into a fresh virtual environment: Bandit 1.9.4 is present, and `classify_bandit` flags a `shell=True` call on an added line as high and blocking. CI still installs it through the main dependencies. |
+| What I changed and why | Nothing else on the Quality Lead's branch; the rest of S4.2 is his. |
+| Outcome | Pushed to PR #18 with the author's agreement, for his review. |
