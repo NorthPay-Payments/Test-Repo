@@ -9,6 +9,8 @@ import tempfile
 from dataclasses import asdict, dataclass
 from pathlib import Path, PurePosixPath
 
+from .status import ERROR, FINDINGS, NOT_RUN, PASSED
+
 
 @dataclass(frozen=True)
 class Finding:
@@ -54,9 +56,27 @@ _CREDENTIAL = re.compile(
     r"['\"](?P<value>[^'\"\r\n]+)['\"]", re.IGNORECASE,
 )
 _UNQUOTED = re.compile(
-    r"^\s*(?:export\s+)?(?:[A-Za-z][A-Za-z0-9]*[_-])*(?:api[_-]?key|password|passwd|secret|access[_-]?token)"
+    r"^\s*(?:export\s+)?(?:[A-Za-z][A-Za-z0-9]*[_-])*(?:api[_-]?key|password|passwd|secret|token)"
     r"\s*[:=]\s*(?P<value>[A-Za-z0-9_./+\-=]{8,})\s*(?:#.*)?$", re.IGNORECASE,
 )
+_SEPARATED = re.compile(r"(?<![\w.\-])[0-9]+(?P<sep>[-.])[0-9]+(?:(?P=sep)[0-9]+)+(?![\w\-]|\.[0-9])")
+# Group sizes of real card layouts: Visa/Mastercard/Discover/JCB, 19-digit Visa, Amex, Diners.
+_CARD_LAYOUTS = {(4, 4, 4, 4), (4, 4, 4, 4, 3), (4, 6, 5), (4, 6, 4)}
+# GitHub tokens are recognisable anywhere: classic (ghp_, gho_, ghu_, ghs_, ghr_) and fine-grained.
+_GITHUB_TOKEN = re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36,255}|github_pat_[A-Za-z0-9_]{22,255})\b")
+# Any other "...token = '...'" assignment, kept stricter than passwords (see _looks_generated).
+_TOKEN_ASSIGN = re.compile(
+    r"\b(?:[A-Za-z][A-Za-z0-9]*[_-])*(?:token|bearer)['\"]?\s*[:=]\s*['\"](?P<value>[^'\"\r\n]+)['\"]",
+    re.IGNORECASE,
+)
+
+
+def _looks_generated(value: str, minimum: int = 16) -> bool:
+    """Long enough and mixing letters and digits, like a real token rather than a placeholder."""
+    return (len(value) >= minimum and bool(re.search(r"[A-Za-z]", value))
+            and bool(re.search(r"[0-9]", value)) and not re.search(r"\s", value))
+
+
 _PRIVATE_KEY = re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----")
 
 
@@ -101,42 +121,69 @@ def scan_line(file: str, line: int, text: str, allowlist: set[str], *, repo_root
     # (Diners) and unspaced numbers. Deliberately not joined: mixed long + short groups such as
     # 13 + 3, which no card uses and which would add Luhn false alarms (about 1 in 10 random
     # numbers pass). Known gap: 19-digit UnionPay written 6-13 is not detected.
+    candidates = []
     for run in _NUMBER_RUN.finditer(text):
         parts = list(re.finditer(r"[0-9]+", run.group()))
         if len(parts) == 1:
-            candidates = [(run.start(), run.end(), run.group())]
+            candidates.append((run.start(), run.end(), run.group()))
         elif all(12 <= len(part.group()) <= 19 for part in parts):
-            candidates = [(run.start() + part.start(), run.start() + part.end(), part.group())
-                          for part in parts]
+            candidates.extend((run.start() + part.start(), run.start() + part.end(), part.group())
+                              for part in parts)
         elif all(len(part.group()) < 12 for part in parts) and 12 <= sum(len(p.group()) for p in parts) <= 19:
-            candidates = [(run.start(), run.end(), run.group().replace(" ", ""))]
-        else:
+            candidates.append((run.start(), run.end(), run.group().replace(" ", "")))
+    # Cards written with "-" or "." (4111-1111-1111-1111) count only with one separator
+    # throughout and a real card layout, so dates, IP addresses, phone numbers, versions and
+    # amounts such as 1.234.567 are not mistaken for cards.
+    for match in _SEPARATED.finditer(text):
+        groups = match.group().split(match.group("sep"))
+        if tuple(len(group) for group in groups) in _CARD_LAYOUTS:
+            candidates.append((match.start(), match.end(), "".join(groups)))
+    for start, end, digits in candidates:
+        sensitive_values.extend((text[start:end], digits))
+        before, after = text[:start], text[end:]
+        if (re.search(r"[$£€]\s*$|\bUSD\s+$|[0-9]\.$", before, re.IGNORECASE)
+                or re.match(r"\.[0-9]", after)
+                or re.search(r"\bDecimal\s*\(\s*['\"]?$", before, re.IGNORECASE)):
             continue
-        for start, end, digits in candidates:
-            sensitive_values.extend((text[start:end], digits))
-            before, after = text[:start], text[end:]
-            if (re.search(r"[$£€]\s*$|\bUSD\s+$|[0-9]\.$", before, re.IGNORECASE)
-                    or re.match(r"\.[0-9]", after)
-                    or re.search(r"\bDecimal\s*\(\s*['\"]?$", before, re.IGNORECASE)):
-                continue
-            if luhn_ok(digits) and not _fixture_allowed(file, text[start:end], allowlist, text, repo_root):
-                findings.append(Finding(file, line, "payment_card_number", "critical", _mask_card(digits)))
+        if luhn_ok(digits) and not _fixture_allowed(file, text[start:end], allowlist, text, repo_root):
+            findings.append(Finding(file, line, "payment_card_number", "critical", _mask_card(digits)))
     for match in _AWS.finditer(text):
         value = match.group()
         sensitive_values.append(value)
         if not _fixture_allowed(file, value, allowlist, text, repo_root):
             findings.append(Finding(file, line, "aws_access_key", "critical", mask(value)))
+    reported = set()  # one finding per value, even when several rules match it
+    for match in _GITHUB_TOKEN.finditer(text):
+        value = match.group()
+        sensitive_values.append(value)
+        if value not in reported and not _fixture_allowed(file, value, allowlist, text, repo_root):
+            reported.add(value)
+            findings.append(Finding(file, line, "github_token", "critical", mask(value)))
     for match in _CREDENTIAL.finditer(text):
         value = match.group("value")
         sensitive_values.append(value)
-        if not _AWS.fullmatch(value) and not _fixture_allowed(file, value, allowlist, text, repo_root):
+        if (value not in reported and not _AWS.fullmatch(value)
+                and not _fixture_allowed(file, value, allowlist, text, repo_root)):
+            reported.add(value)
+            findings.append(Finding(file, line, "hardcoded_credential", "critical", mask(value)))
+    for match in _TOKEN_ASSIGN.finditer(text):
+        value = match.group("value")
+        if not _looks_generated(value):
+            continue  # placeholders such as "your-token-here" are not secrets
+        sensitive_values.append(value)
+        if (value not in reported and not _AWS.fullmatch(value)
+                and not _fixture_allowed(file, value, allowlist, text, repo_root)):
+            reported.add(value)
             findings.append(Finding(file, line, "hardcoded_credential", "critical", mask(value)))
     if file.lower().endswith((".env", ".yaml", ".yml", ".ini", ".conf", ".properties")):
         match = _UNQUOTED.fullmatch(text)
-        if match and re.search(r"[-+/=.]", match.group("value")):
+        # An unquoted config value counts if it has a special character or mixes letters and
+        # digits ("hunter2secret"); plain words such as "changeme" are treated as placeholders.
+        if match and (re.search(r"[-+/=.]", match.group("value")) or _looks_generated(match.group("value"), 8)):
             value = match.group("value")
             sensitive_values.append(value)
-            if not _fixture_allowed(file, value, allowlist, text, repo_root):
+            if value not in reported and not _fixture_allowed(file, value, allowlist, text, repo_root):
+                reported.add(value)
                 findings.append(Finding(file, line, "hardcoded_credential", "critical", mask(value)))
     for match in _PRIVATE_KEY.finditer(text):
         value = match.group()
@@ -160,9 +207,12 @@ def scan_lines(lines, allowlist, *, repo_root: Path | None = None):
     allowed = set(allowlist)
     findings = [asdict(finding) for file, numbered in lines.items()
                 for line, text in numbered.items() for finding in scan_line(file, line, text, allowed, repo_root=repo_root)]
-    return {"status": "failed" if findings else "passed", "scope": "changed_lines_only", "findings": findings}
+    return {"status": FINDINGS if findings else PASSED, "scope": "changed_lines_only", "findings": findings}
 
 
+# The workspace's own .git/config is not ours: never let it start a file-system monitor or
+# run hooks while we read it ("git status" and "git add" would otherwise honour both).
+_NO_REPO_HOOKS = ["-c", "core.fsmonitor=false", "-c", f"core.hooksPath={os.devnull}"]
 _SECRET_LIKE_SEGMENT = re.compile(r"(?=[A-Za-z0-9_+/=-]*[0-9])(?=[A-Za-z0-9_+/=-]*[A-Za-z])[A-Za-z0-9_+/=-]{16,}")
 
 
@@ -178,101 +228,137 @@ def _safe_path(path: str) -> str:
     return "/".join(parts)
 
 
+class _ScanError(Exception):
+    """A history-scan step failed; ``code`` says which, without any process output."""
+
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
+
+
+def _run(argv: list[str], code: str, *, check: bool, **kwargs) -> subprocess.CompletedProcess:
+    """Run one step; a non-zero exit (with check=True) or an OS error becomes _ScanError(code)."""
+    try:
+        # A fixed argument list, never a shell string.
+        return subprocess.run(argv, check=check, **kwargs)  # nosec B603
+    except (subprocess.CalledProcessError, OSError):
+        raise _ScanError(code) from None
+
+
+def _resolve_head(git: str, repo_path, base_commit: str, env: dict) -> str:
+    head = _run([git, *_NO_REPO_HOOKS, "rev-parse", "--verify", "HEAD^{commit}"], "head_unreadable",
+                cwd=repo_path, capture_output=True, text=True, check=True, timeout=30, env=env).stdout
+    head = (head or "").strip()
+    if not re.fullmatch(r"[0-9a-f]{40}", head):
+        raise _ScanError("head_unreadable")
+    _run([git, *_NO_REPO_HOOKS, "merge-base", "--is-ancestor", base_commit, head], "base_not_ancestor",
+         cwd=repo_path, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=30, env=env)
+    return head
+
+
+def _snapshot(git: str, repo_path, head: str, isolated_repo: Path, work: Path, env: dict) -> str:
+    """Commit any uncommitted or untracked changes into the isolated clone (never the workspace)
+    through a private index, and return the commit to scan up to."""
+    # Keep only the checkout's line-ending setting from the user's git config: without it,
+    # every CRLF checkout on Windows looks modified and old lines would be scanned as new.
+    autocrlf = _run([git, "config", "--get", "core.autocrlf"], "snapshot_failed", cwd=repo_path,
+                    capture_output=True, text=True, check=False, timeout=30).stdout
+    autocrlf = (autocrlf or "").strip().lower()
+    eol = [*_NO_REPO_HOOKS, "-c", f"core.autocrlf={autocrlf if autocrlf in {'true', 'input'} else 'false'}"]
+    dirty = _run([git, *eol, "status", "--porcelain", "--untracked-files=all"], "snapshot_failed",
+                 cwd=repo_path, capture_output=True, text=True, check=True, timeout=30, env=env).stdout
+    if not (dirty and dirty.strip()):
+        return head
+    snap_env = {**env, "GIT_DIR": str(isolated_repo), "GIT_WORK_TREE": str(Path(repo_path).resolve()),
+                "GIT_INDEX_FILE": str(work / "snapshot.index")}
+
+    def snap(*args: str) -> str:
+        return _run([git, *eol, *args], "snapshot_failed", cwd=repo_path, capture_output=True,
+                    text=True, check=True, timeout=60, env=snap_env).stdout.strip()
+
+    snap("read-tree", head)
+    snap("add", "--all")
+    tree = snap("write-tree")
+    if tree == snap("rev-parse", f"{head}^{{tree}}"):  # identical content: scan HEAD
+        return head
+    commit = snap("-c", "user.name=Tester", "-c", "user.email=tester@invalid",
+                  "commit-tree", tree, "-p", head, "-m", "uncommitted changes")
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise _ScanError("snapshot_failed")
+    return commit
+
+
+def _run_gitleaks(gitleaks: str, isolated_repo: Path, work: Path, base_commit: str, scan_head: str,
+                  env: dict) -> list[dict]:
+    """Run gitleaks with our own trusted config over base..scan_head; return masked findings."""
+    config_file = work / "trusted.toml"
+    config_file.write_text("[extend]\nuseDefault = true\n", encoding="utf-8")
+    ignore_file = work / ".gitleaksignore"
+    ignore_file.write_text("", encoding="utf-8")
+    report_file = work / "report.json"
+    result = _run([
+        gitleaks, "git", "--redact=100", "--exit-code=10", "--report-format=json",
+        "--config", str(config_file), "--gitleaks-ignore-path", str(ignore_file),
+        "--ignore-gitleaks-allow", "--report-path", str(report_file),
+        f"--log-opts=--full-history --diff-merges=first-parent --no-ext-diff --no-textconv --text {base_commit}..{scan_head}",
+        str(isolated_repo),
+    ], "gitleaks_failed", cwd=work, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
+        timeout=120, env=env)
+    if result.returncode not in (0, 10):
+        raise _ScanError("gitleaks_failed")
+    try:
+        raw = json.loads(report_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise _ScanError("invalid_report") from None
+    if (not isinstance(raw, list) or (result.returncode == 10 and not raw)
+            or (result.returncode == 0 and raw)):
+        raise _ScanError("invalid_report")
+    findings = []
+    for item in raw:
+        path, line, rule = (item.get("File"), item.get("StartLine"), item.get("RuleID")) if isinstance(item, dict) \
+            else (None, None, None)
+        if (not isinstance(path, str) or not isinstance(line, int) or isinstance(line, bool)
+                or line < 1 or not isinstance(rule, str) or not re.fullmatch(r"[a-zA-Z0-9_-]+", rule)):
+            raise _ScanError("invalid_report")
+        findings.append({"file": _safe_path(path), "line": line, "rule": "gitleaks",
+                         "severity": "critical", "masked": "[redacted]"})
+    return findings
+
+
 def scan_git_history(repo_path: str | Path, base_commit: str) -> dict:
     """Run a redacted Gitleaks scan over base..HEAD plus any uncommitted changes, without
     exposing process output. Team 4 hands over the Builder's patch applied but NOT committed
     (contract section 1), so those changes are snapshotted as a commit in the isolated clone
-    and scanned too; the workspace and its index are never modified."""
-    executable = shutil.which("gitleaks")
-    if executable is None:
-        return {"status": "not_run", "findings": [], "error": "gitleaks_unavailable"}
-    git_executable = shutil.which("git")
-    if git_executable is None:
-        return {"status": "not_run", "findings": [], "error": "git_unavailable"}
+    and scanned too; the workspace and its index are never modified.
+
+    Error codes: invalid_base_commit, head_unreadable, base_not_ancestor, clone_failed,
+    snapshot_failed, gitleaks_failed, invalid_report, timeout."""
+    gitleaks = shutil.which("gitleaks")
+    if gitleaks is None:
+        return {"status": NOT_RUN, "findings": [], "error": "gitleaks_unavailable"}
+    git = shutil.which("git")
+    if git is None:
+        return {"status": NOT_RUN, "findings": [], "error": "git_unavailable"}
     if not isinstance(base_commit, str) or not re.fullmatch(r"[0-9a-f]{40}", base_commit):
-        return {"status": "error", "findings": [], "error": "invalid_base_commit"}
+        return {"status": ERROR, "findings": [], "error": "invalid_base_commit"}
     env = {key: value for key, value in os.environ.items()
            if not key.upper().startswith(("GIT_", "GITLEAKS_"))}
     env.update({"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
                 "GIT_CONFIG_SYSTEM": os.devnull, "GIT_TERMINAL_PROMPT": "0", "GIT_NO_REPLACE_OBJECTS": "1"})
     try:
-        head = subprocess.run(  # nosec B603
-            [git_executable, "rev-parse", "--verify", "HEAD^{commit}"], cwd=repo_path,
-            capture_output=True, text=True, check=True, timeout=30, env=env,
-        ).stdout.strip()
-        if not re.fullmatch(r"[0-9a-f]{40}", head):
-            raise ValueError("invalid head")
-        subprocess.run(  # nosec B603
-            [git_executable, "merge-base", "--is-ancestor", base_commit, head], cwd=repo_path,
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=30, env=env,
-        )
+        head = _resolve_head(git, repo_path, base_commit, env)
         with tempfile.TemporaryDirectory(prefix="tester-gitleaks-") as directory:
             work = Path(directory)
             isolated_repo = work / "history.git"
-            subprocess.run(  # nosec B603
-                [git_executable, "clone", "--bare", "--no-local", "--no-hardlinks", "--",
-                 str(Path(repo_path).resolve()), str(isolated_repo)],
-                cwd=work, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                check=True, timeout=120, env=env,
-            )
-            scan_head = head
-            # Keep only the checkout's line-ending setting from the user's git config: without it,
-            # every CRLF checkout on Windows looks modified and old lines would be scanned as new.
-            autocrlf = subprocess.run(  # nosec B603
-                [git_executable, "config", "--get", "core.autocrlf"], cwd=repo_path,
-                capture_output=True, text=True, check=False, timeout=30,
-            ).stdout
-            autocrlf = (autocrlf or "").strip().lower()
-            eol = ["-c", f"core.autocrlf={autocrlf if autocrlf in {'true', 'input'} else 'false'}"]
-            dirty = subprocess.run(  # nosec B603
-                [git_executable, *eol, "status", "--porcelain", "--untracked-files=all"], cwd=repo_path,
-                capture_output=True, text=True, check=True, timeout=30, env=env,
-            ).stdout
-            if dirty and dirty.strip():
-                # Snapshot the working tree into the isolated clone, through a private index.
-                snap_env = {**env, "GIT_DIR": str(isolated_repo),
-                            "GIT_WORK_TREE": str(Path(repo_path).resolve()),
-                            "GIT_INDEX_FILE": str(work / "snapshot.index")}
-                def snap(*args: str) -> str:
-                    return subprocess.run(  # nosec B603
-                        [git_executable, *eol, *args], cwd=repo_path, capture_output=True, text=True,
-                        check=True, timeout=60, env=snap_env,
-                    ).stdout.strip()
-                snap("read-tree", head)
-                snap("add", "--all")
-                tree = snap("write-tree")
-                if tree != snap("rev-parse", f"{head}^{{tree}}"):  # identical content: scan HEAD
-                    scan_head = snap("-c", "user.name=Tester", "-c", "user.email=tester@invalid",
-                                     "commit-tree", tree, "-p", head, "-m", "uncommitted changes")
-                    if not re.fullmatch(r"[0-9a-f]{40}", scan_head):
-                        raise ValueError("invalid snapshot")
-            config_file = work / "trusted.toml"
-            config_file.write_text("[extend]\nuseDefault = true\n", encoding="utf-8")
-            ignore_file = work / ".gitleaksignore"
-            ignore_file.write_text("", encoding="utf-8")
-            report_file = work / "report.json"
-            result = subprocess.run([  # nosec B603
-                executable, "git", "--redact=100", "--exit-code=10", "--report-format=json",
-                "--config", str(config_file), "--gitleaks-ignore-path", str(ignore_file),
-                "--ignore-gitleaks-allow",
-                "--report-path", str(report_file),
-                f"--log-opts=--full-history --diff-merges=first-parent --no-ext-diff --no-textconv --text {base_commit}..{scan_head}",
-                str(isolated_repo),
-            ], cwd=work, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False, timeout=120, env=env)
-            if result.returncode not in (0, 10):
-                raise ValueError("scanner failed")
-            raw = json.loads(report_file.read_text(encoding="utf-8"))
-            if (not isinstance(raw, list) or (result.returncode == 10 and not raw)
-                    or (result.returncode == 0 and raw)):
-                raise ValueError("invalid scanner report")
-            findings = []
-            for item in raw:
-                path, line, rule = item.get("File"), item.get("StartLine"), item.get("RuleID")
-                if (not isinstance(path, str) or not isinstance(line, int) or isinstance(line, bool)
-                        or line < 1 or not isinstance(rule, str) or not re.fullmatch(r"[a-zA-Z0-9_-]+", rule)):
-                    raise ValueError("invalid scanner finding")
-                findings.append({"file": _safe_path(path), "line": line, "rule": "gitleaks",
-                                 "severity": "critical", "masked": "[redacted]"})
-            return {"status": "failed" if findings else "passed", "findings": findings}
+            _run([git, *_NO_REPO_HOOKS, "clone", "--bare", "--no-local", "--no-hardlinks", "--",
+                  str(Path(repo_path).resolve()), str(isolated_repo)], "clone_failed",
+                 cwd=work, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=120, env=env)
+            scan_head = _snapshot(git, repo_path, head, isolated_repo, work, env)
+            findings = _run_gitleaks(gitleaks, isolated_repo, work, base_commit, scan_head, env)
+        return {"status": FINDINGS if findings else PASSED, "findings": findings}
+    except _ScanError as e:
+        return {"status": ERROR, "findings": [], "error": e.code}
+    except subprocess.TimeoutExpired:
+        return {"status": ERROR, "findings": [], "error": "timeout"}
     except (OSError, subprocess.SubprocessError, ValueError, TypeError, AttributeError):
-        return {"status": "error", "findings": [], "error": "gitleaks_execution_failed"}
+        return {"status": ERROR, "findings": [], "error": "gitleaks_failed"}
