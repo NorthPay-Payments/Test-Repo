@@ -702,6 +702,20 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
+| Entry # / date | 42 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S0.3 follow-up: settle Team 4's freeze conditions |
+| Development stage | Contract and integration |
+| Prompt (verbatim or summarized) | "start", after reading Team 4's freeze ADR 0001 in Govern-Repo, whose conditions 1, 2, 3, 4, 5 and 7 were waiting on Team 3. |
+| What the AI produced | Sample result envelopes and the section 3 example now give artifact `uri`s relative to `artifacts_dir` (`run-0007/t-004/...`), as the section 4 text already said. Section 1 uses Team 4's lowercase manager codes. Section 4 says changed lines are found by diffing the working tree against `base_commit`, so an uncommitted patch works. Section 6 records the answer to each of the seven conditions. |
+| What I verified | Each condition against ADR 0001 and Govern-Repo `orchestrator.py`, `sandbox.py` and `check_real_tester.py` (the Tester gets the patch applied but not committed). 67 contract and sample tests pass, including the samples run through Team 4's own `validate_result`; the rest of the suite is unchanged. |
+| What I changed and why | Recorded these as clarifications agreed before the freeze, not a version change: they align the samples with the existing text and Team 4's code. Left the upstream Builder contract copy unchanged (Team 2's document). |
+| Outcome | Accepted; PR for review, then a message to Team 4. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
 | Entry # / date | 74 / Dec 8, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | Team rule: mutation testing for decision-logic PRs |
