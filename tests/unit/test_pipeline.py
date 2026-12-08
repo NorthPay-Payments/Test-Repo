@@ -39,6 +39,7 @@ def test_pipeline_logs_validation_and_unimplemented_checks(correct_env):
     assert entries == [
         {"run_id": task.run_id, "task_id": task.task_id, "step": "validation", "outcome": "passed"},
         {"run_id": task.run_id, "task_id": task.task_id, "step": "approval", "outcome": "passed"},
+        {"run_id": task.run_id, "task_id": task.task_id, "step": "preflight", "outcome": "passed"},
         {"run_id": task.run_id, "task_id": task.task_id, "step": "checks", "outcome": "not_run"},
     ]
 
@@ -135,6 +136,7 @@ def test_untestable_criterion_needs_clarification(correct_env, monkeypatch):
     assert entries == [
         {"run_id": task.run_id, "task_id": task.task_id, "step": "validation", "outcome": "passed"},
         {"run_id": task.run_id, "task_id": task.task_id, "step": "approval", "outcome": "passed"},
+        {"run_id": task.run_id, "task_id": task.task_id, "step": "preflight", "outcome": "passed"},
         {"run_id": task.run_id, "task_id": task.task_id, "step": "testability", "outcome": "needs_clarification"},
     ]
 

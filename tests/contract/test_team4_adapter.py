@@ -127,3 +127,11 @@ def test_rejected_envelope_without_ids_raises(seeded_env):
     """With no run_id/task_id there is no one to address a result to; Team 4 records agent_error."""
     with pytest.raises(Exception, match="invalid_envelope|not_an_object"):
         team4_run({"agent": "tester"}, str(seeded_env.repo), _team4_config(seeded_env))
+
+
+def test_team4_wrong_base_commit_fails_before_any_work(seeded_env):
+    config = {**_team4_config(seeded_env), "base_commit": "f" * 40}
+    result = _call(seeded_env, config)
+    assert result["status"] == "failed"
+    assert result["errors"][0]["code"] == "commit_mismatch"
+    assert result["outputs"]["defects"] == []
