@@ -448,3 +448,202 @@ def test_uncommitted_clean_change_passes(tmp_path):
 def test_finding_paths_are_shown_but_secret_like_parts_redacted(path, shown):
     from tester_agent.security.secret_scan import _safe_path
     assert _safe_path(path) == shown
+
+
+# --- Pinned by mutation testing (cosmic-ray run on PR #17: these rules had no exact test) ---------
+
+def _luhn_complete(body: str) -> str:
+    """Append the Luhn check digit to a synthetic body (computed independently of luhn_ok)."""
+    total = 0
+    for index, char in enumerate(reversed(body)):
+        digit = int(char) * (1 if index % 2 else 2)   # the check digit will shift positions by one
+        total += digit - 9 if digit > 9 else digit
+    return body + str((10 - total % 10) % 10)
+
+
+@pytest.mark.parametrize("pan", [
+    TEST_PAN, "4012888888881881", "5555555555554444", "378282246310005", "6011111111111117",
+    _luhn_complete("41111111111"), _luhn_complete("411111111111111111"),   # 12 and 19 digits
+])
+def test_known_valid_card_numbers_pass_luhn(pan):
+    assert luhn_ok(pan)
+    last = pan[-1]
+    assert not luhn_ok(pan[:-1] + str((int(last) + 1) % 10))   # one wrong digit fails
+
+
+@pytest.mark.parametrize("value", [
+    "79927398713",                              # Luhn-valid, but 11 digits
+    _luhn_complete("4111111111111111111"),      # Luhn-valid, but 20 digits
+    "000000000000",                             # all zeros
+    "4111-1111-1111-1111", " 4111111111111111", "", None,
+])
+def test_luhn_rejects_wrong_lengths_zeros_and_non_digits(value):
+    assert not luhn_ok(value)
+
+
+@pytest.mark.parametrize("pan, masked", [
+    (TEST_PAN, "4111********1111"),
+    (_luhn_complete("41111111111"), "4111****" + _luhn_complete("41111111111")[-4:]),
+    (_luhn_complete("411111111111111111"), "4111" + "*" * 11 + _luhn_complete("411111111111111111")[-4:]),
+])
+def test_cards_are_masked_to_first_and_last_four(pan, masked):
+    found = scan_line("src/app.py", 1, f"pan = '{pan}'", set())
+    assert [f.masked for f in found] == [masked]
+
+
+def test_spaced_card_is_masked_without_spaces():
+    found = scan_line("src/app.py", 1, "pan = '4111 1111 1111 1111'", set())
+    assert [f.masked for f in found] == ["4111********1111"]
+
+
+def test_only_the_card_after_a_currency_sign_is_skipped():
+    """Each card's own context is checked: the plain card is found, the $-prefixed one is an amount."""
+    found = scan_line("src/app.py", 1, "ids 4111111111111111 $5555555555554444", set())
+    assert [f.masked for f in found] == ["4111********1111"]
+
+
+def test_two_cards_in_one_run_are_both_found():
+    found = scan_line("src/app.py", 1, "pans 4111111111111111 5555555555554444", set())
+    assert sorted(f.masked for f in found) == ["4111********1111", "5555********4444"]
+
+
+@pytest.mark.parametrize("text", [
+    f"price = ${TEST_PAN}", f"total = USD {TEST_PAN}", f"x = {TEST_PAN}.00",
+    f"x = 1.{TEST_PAN}", f'x = Decimal("{TEST_PAN}")',
+])
+def test_amounts_are_not_cards(text):
+    assert scan_line("src/app.py", 1, text, set()) == []
+
+
+# Allow-list: only an exact value, assigned on its own line, in a real file under tests/fixtures/.
+
+@pytest.fixture
+def fixture_repo(tmp_path):
+    for rel in ["tests/fixtures/data.py", "tests/fixtures/logs/data.py", "tests/fixtures/data.log",
+                "tests/fixtures/data.jsonl", "tests/data.py", "src/fixtures/data.py"]:
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(f'card = "{TEST_PAN}"\n', encoding="utf-8")
+    return tmp_path
+
+
+def _allowed(repo, file, text=f'card = "{TEST_PAN}"', allow=frozenset({TEST_PAN}), root=True):
+    return scan_line(file, 1, text, set(allow), repo_root=repo if root else None) == []
+
+
+def test_exact_value_in_a_fixture_file_is_allowed(fixture_repo):
+    assert _allowed(fixture_repo, "tests/fixtures/data.py")
+
+
+@pytest.mark.parametrize("file", [
+    "tests/fixtures/logs/data.py", "tests/fixtures/data.log", "tests/fixtures/data.jsonl",
+    "tests/data.py", "src/fixtures/data.py", "tests/fixtures/../fixtures/data.py",
+    "/tests/fixtures/data.py", "C:tests/fixtures/data.py", "tests/fixtures/missing.py",
+])
+def test_allow_list_only_applies_inside_real_fixture_files(fixture_repo, file):
+    assert not _allowed(fixture_repo, file)
+
+
+def test_allow_list_needs_the_exact_value_a_plain_assignment_and_a_repo(fixture_repo):
+    assert not _allowed(fixture_repo, "tests/fixtures/data.py", allow={"5555555555554444"})
+    assert not _allowed(fixture_repo, "tests/fixtures/data.py", text=f'check(card="{TEST_PAN}")')
+    assert not _allowed(fixture_repo, "tests/fixtures/data.py", root=False)
+
+
+@pytest.mark.parametrize("text", [f'print("{TEST_PAN}")', f"INFO card {TEST_PAN}", f'logger.debug("{TEST_PAN}")'])
+def test_logging_lines_are_never_allow_listed(fixture_repo, text):
+    assert not _allowed(fixture_repo, "tests/fixtures/data.py", text=text)
+
+
+@pytest.mark.parametrize("line, found", [("API_KEY=abcdefghij", False), ("API_KEY=abc/defghij", True)])
+def test_unquoted_env_value_needs_a_special_character(line, found):
+    assert bool(scan_line("config/app.env", 1, line, set())) is found
+
+
+def test_card_number_in_a_file_name_is_redacted():
+    found = scan_line(f"src/data_{TEST_PAN}.py", 1, "key = 'AKIAABCDEFGHIJKLMNOP'", set())
+    assert found and TEST_PAN not in found[0].file and "[redacted]" in found[0].file
+
+
+# History scan: inputs and gitleaks' report are checked before anything is trusted.
+
+@pytest.mark.parametrize("base", ["z" * 40, "A" * 40, "a" * 39, None])
+def test_invalid_base_commit_is_rejected_before_any_git_call(tmp_path, monkeypatch, base):
+    monkeypatch.setattr("tester_agent.security.secret_scan.shutil.which", lambda name: name)
+    def run(*args, **kwargs):
+        raise AssertionError("git must not run")
+    monkeypatch.setattr("tester_agent.security.secret_scan.subprocess.run", run)
+    assert scan_git_history(tmp_path, base) == {"status": "error", "findings": [], "error": "invalid_base_commit"}
+
+
+@pytest.mark.skipif(shutil.which("gitleaks") is None, reason="actual gitleaks binary is not installed")
+def test_base_that_is_not_an_ancestor_is_an_error(tmp_path):
+    git, _base = _committed_repo(tmp_path)
+    git("checkout", "-q", "-b", "side")
+    (tmp_path / "side.py").write_text("x = 1\n", encoding="utf-8")
+    git("add", "side.py")
+    git("commit", "-qm", "side")
+    side = git("rev-parse", "HEAD")
+    git("checkout", "-q", "-")
+    assert scan_git_history(tmp_path, side)["status"] == "error"
+
+
+def _mock_report(monkeypatch, code, report):
+    monkeypatch.setattr("tester_agent.security.secret_scan.shutil.which", lambda name: name)
+    def run(args, **kwargs):
+        if args[0] == "git":
+            return subprocess.CompletedProcess(args, 0, stdout="b" * 40 + "\n")
+        with open(args[args.index("--report-path") + 1], "w", encoding="utf-8") as out:
+            json.dump(report, out)
+        return subprocess.CompletedProcess(args, code)
+    monkeypatch.setattr("tester_agent.security.secret_scan.subprocess.run", run)
+
+
+GOOD_FINDING = {"RuleID": "generic-api-key", "File": "app.py", "StartLine": 1}
+
+
+@pytest.mark.parametrize("code, report", [(10, []), (0, [GOOD_FINDING]), (1, [])])
+def test_exit_code_must_agree_with_the_report(tmp_path, monkeypatch, code, report):
+    _mock_report(monkeypatch, code, report)
+    assert scan_git_history(tmp_path, "a" * 40)["status"] == "error"
+
+
+@pytest.mark.parametrize("change", [
+    {"StartLine": 0}, {"StartLine": True}, {"StartLine": "1"}, {"File": 5}, {"RuleID": "bad rule"}, {"RuleID": 3},
+])
+def test_each_gitleaks_finding_field_is_checked(tmp_path, monkeypatch, change):
+    _mock_report(monkeypatch, 10, [{**GOOD_FINDING, **change}])
+    assert scan_git_history(tmp_path, "a" * 40)["status"] == "error"
+
+
+def test_a_valid_gitleaks_finding_is_reported(tmp_path, monkeypatch):
+    _mock_report(monkeypatch, 10, [GOOD_FINDING])
+    report = scan_git_history(tmp_path, "a" * 40)
+    assert report["status"] == "failed"
+    assert report["findings"] == [{"file": "app.py", "line": 1, "rule": "gitleaks",
+                                   "severity": "critical", "masked": "[redacted]"}]
+
+
+def test_a_folder_under_fixtures_is_not_an_allowed_file(fixture_repo):
+    (fixture_repo / "tests" / "fixtures" / "cards").mkdir()
+    assert not _allowed(fixture_repo, "tests/fixtures/cards")
+
+
+def test_a_log_level_line_is_never_allow_listed_even_as_an_assignment(fixture_repo):
+    assert _allowed(fixture_repo, "tests/fixtures/data.py", text=f'CARD = "{TEST_PAN}"')
+    assert not _allowed(fixture_repo, "tests/fixtures/data.py", text=f'INFO = "{TEST_PAN}"')
+
+
+def test_each_card_in_a_spaced_run_gets_its_own_context():
+    # The second card's context is the text right before *it*, not an offset from the run's start:
+    # a "$" 17 characters before the run must not turn the second card into an "amount".
+    text = "$" + "x" * 17 + "4111111111111111 5555555555554444"
+    found = scan_line("src/app.py", 1, text, set())
+    assert sorted(f.masked for f in found) == ["4111********1111", "5555********4444"]
+
+
+@pytest.mark.parametrize("spaced, masked", [
+    ("3782 822463 10005", "3782*******0005"),    # Amex test card, 4-6-5
+    ("3056 930902 5904", "3056******5904"),      # Diners test card, 4-6-4
+])
+def test_standard_card_layouts_are_found(spaced, masked):
+    assert [f.masked for f in scan_line("src/app.py", 1, f"pan = '{spaced}'", set())] == [masked]
