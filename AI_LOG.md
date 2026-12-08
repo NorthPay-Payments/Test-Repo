@@ -798,6 +798,20 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 ---
 
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 76 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S4.1 follow-up: tests for scanner rules found untested by mutation testing (after PR #17) |
+| Development stage | Testing |
+| Prompt (verbatim or summarized) | "yes", to writing follow-up tests for PR #17 after its mutation run. |
+| What the AI produced | Tests that pin the secret scanner's exact rules: Luhn on known valid cards, 12- and 19-digit limits, all zeros, one wrong digit; masking to the first and last four digits; spaced cards; amounts ($, USD, decimals, `Decimal(...)`) not treated as cards; each card in a spaced run judged by its own context; the fixture allow-list (exact value, plain assignment, a real file under `tests/fixtures/`, never logs, `.log`/`.jsonl`, folders or log-level lines); the unquoted `.env` rule; card numbers in file names redacted; invalid or non-ancestor base commits; gitleaks exit codes and finding fields. |
+| What I verified | A cosmic-ray run on `secret_scan.py` killed 415 of 605 mutants (69%); about 70 survivors were equivalent (type hints, subprocess flags under mocks) and about 120 were real gaps, mostly in card detection, masking and the allow-list. A full rerun takes about four hours (the real gitleaks tests), so 18 key mutants were applied by hand: 15 are now killed, 2 are equivalent (later checks enforce the same rule) and 1 is a design question for the author: a card split 13 + 3 digits ("4111111111111 111") is not detected. 141 tests pass. |
+| What I changed and why | Wrote a Luhn check-digit helper independent of `luhn_ok`, so the tests do not trust the code under test. Did not pin the 13 + 3 behaviour as a test. After comparing with real card layouts, the team kept it (no card uses 13 + 3, and joining mixed groups would add Luhn false alarms) and recorded the decision in a code comment in `scan_line`, including the one known gap: 19-digit UnionPay written 6-13. Added tests for the Amex 4-6-5 and Diners 4-6-4 layouts. The only change to `secret_scan.py` is that comment. |
+| Outcome | Follow-up PR after #17 merges. |
+
+---
+
 | Field | Gueris Arriaza |
 |---|---|
 | Entry # / date | 45 / Dec 5, 2026 |
