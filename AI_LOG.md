@@ -809,3 +809,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | A cosmic-ray run on `secret_scan.py` killed 415 of 605 mutants (69%); about 70 survivors were equivalent (type hints, subprocess flags under mocks) and about 120 were real gaps, mostly in card detection, masking and the allow-list. A full rerun takes about four hours (the real gitleaks tests), so 18 key mutants were applied by hand: 15 are now killed, 2 are equivalent (later checks enforce the same rule) and 1 is a design question for the author: a card split 13 + 3 digits ("4111111111111 111") is not detected. 141 tests pass. |
 | What I changed and why | Wrote a Luhn check-digit helper independent of `luhn_ok`, so the tests do not trust the code under test. Did not pin the 13 + 3 behaviour as a test. After comparing with real card layouts, the team kept it (no card uses 13 + 3, and joining mixed groups would add Luhn false alarms) and recorded the decision in a code comment in `scan_line`, including the one known gap: 19-digit UnionPay written 6-13. Added tests for the Amex 4-6-5 and Diners 4-6-4 layouts. The only change to `secret_scan.py` is that comment. |
 | Outcome | Follow-up PR after #17 merges. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 77 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S4.1 must-fixes from review: real-gitleaks tests in CI, cards with dashes or dots, git hardening |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "start pr", after a review of the merged scanner listed two must-fix items: CI never ran the real-gitleaks tests, and cards written with "-" or "." were not detected. |
+| What the AI produced | CI installs gitleaks 8.24.2 on PATH before pytest and sets REQUIRE_GITLEAKS=1, so the real-gitleaks tests fail instead of skipping if it is missing; the final secret-scan step reuses the same binary. `scan_line` now finds cards written with one separator ("-" or ".") throughout and a real card layout (4-4-4-4, 4-4-4-4-3, 4-6-5, 4-6-4), with the same Luhn, amount and allow-list rules. Every git call in the scanned workspace passes `core.fsmonitor=false` and an empty hooks path. |
+| What I verified | Before the change: "4111-1111-1111-1111" and "4111.1111.1111.1111" were missed, and CI skipped the 4 real-gitleaks tests (gitleaks was installed only after pytest, off PATH). After: 23 new tests; dates, timestamps, IP addresses, versions, phone numbers, ISBNs, European amounts, non-card layouts, mixed separators, money context and longer tokens are not flagged. With REQUIRE_GITLEAKS=1 and no binary, those tests fail (5 cases). Broke each new rule by hand: 4 caught, 2 equivalent. Full suite 408 passed; Ruff and Bandit clean. |
+| What I changed and why | Required a real card layout rather than any 12-19 digits, to keep false alarms down. Left the `token =` and unquoted-YAML gaps, the status words and the error codes from the same review for later PRs. |
+| Outcome | PR for review. |

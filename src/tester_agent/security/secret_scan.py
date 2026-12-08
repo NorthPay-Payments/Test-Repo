@@ -57,6 +57,9 @@ _UNQUOTED = re.compile(
     r"^\s*(?:export\s+)?(?:[A-Za-z][A-Za-z0-9]*[_-])*(?:api[_-]?key|password|passwd|secret|access[_-]?token)"
     r"\s*[:=]\s*(?P<value>[A-Za-z0-9_./+\-=]{8,})\s*(?:#.*)?$", re.IGNORECASE,
 )
+_SEPARATED = re.compile(r"(?<![\w.\-])[0-9]+(?P<sep>[-.])[0-9]+(?:(?P=sep)[0-9]+)+(?![\w\-]|\.[0-9])")
+# Group sizes of real card layouts: Visa/Mastercard/Discover/JCB, 19-digit Visa, Amex, Diners.
+_CARD_LAYOUTS = {(4, 4, 4, 4), (4, 4, 4, 4, 3), (4, 6, 5), (4, 6, 4)}
 _PRIVATE_KEY = re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----")
 
 
@@ -101,26 +104,32 @@ def scan_line(file: str, line: int, text: str, allowlist: set[str], *, repo_root
     # (Diners) and unspaced numbers. Deliberately not joined: mixed long + short groups such as
     # 13 + 3, which no card uses and which would add Luhn false alarms (about 1 in 10 random
     # numbers pass). Known gap: 19-digit UnionPay written 6-13 is not detected.
+    candidates = []
     for run in _NUMBER_RUN.finditer(text):
         parts = list(re.finditer(r"[0-9]+", run.group()))
         if len(parts) == 1:
-            candidates = [(run.start(), run.end(), run.group())]
+            candidates.append((run.start(), run.end(), run.group()))
         elif all(12 <= len(part.group()) <= 19 for part in parts):
-            candidates = [(run.start() + part.start(), run.start() + part.end(), part.group())
-                          for part in parts]
+            candidates.extend((run.start() + part.start(), run.start() + part.end(), part.group())
+                              for part in parts)
         elif all(len(part.group()) < 12 for part in parts) and 12 <= sum(len(p.group()) for p in parts) <= 19:
-            candidates = [(run.start(), run.end(), run.group().replace(" ", ""))]
-        else:
+            candidates.append((run.start(), run.end(), run.group().replace(" ", "")))
+    # Cards written with "-" or "." (4111-1111-1111-1111) count only with one separator
+    # throughout and a real card layout, so dates, IP addresses, phone numbers, versions and
+    # amounts such as 1.234.567 are not mistaken for cards.
+    for match in _SEPARATED.finditer(text):
+        groups = match.group().split(match.group("sep"))
+        if tuple(len(group) for group in groups) in _CARD_LAYOUTS:
+            candidates.append((match.start(), match.end(), "".join(groups)))
+    for start, end, digits in candidates:
+        sensitive_values.extend((text[start:end], digits))
+        before, after = text[:start], text[end:]
+        if (re.search(r"[$£€]\s*$|\bUSD\s+$|[0-9]\.$", before, re.IGNORECASE)
+                or re.match(r"\.[0-9]", after)
+                or re.search(r"\bDecimal\s*\(\s*['\"]?$", before, re.IGNORECASE)):
             continue
-        for start, end, digits in candidates:
-            sensitive_values.extend((text[start:end], digits))
-            before, after = text[:start], text[end:]
-            if (re.search(r"[$£€]\s*$|\bUSD\s+$|[0-9]\.$", before, re.IGNORECASE)
-                    or re.match(r"\.[0-9]", after)
-                    or re.search(r"\bDecimal\s*\(\s*['\"]?$", before, re.IGNORECASE)):
-                continue
-            if luhn_ok(digits) and not _fixture_allowed(file, text[start:end], allowlist, text, repo_root):
-                findings.append(Finding(file, line, "payment_card_number", "critical", _mask_card(digits)))
+        if luhn_ok(digits) and not _fixture_allowed(file, text[start:end], allowlist, text, repo_root):
+            findings.append(Finding(file, line, "payment_card_number", "critical", _mask_card(digits)))
     for match in _AWS.finditer(text):
         value = match.group()
         sensitive_values.append(value)
@@ -163,6 +172,9 @@ def scan_lines(lines, allowlist, *, repo_root: Path | None = None):
     return {"status": "failed" if findings else "passed", "scope": "changed_lines_only", "findings": findings}
 
 
+# The workspace's own .git/config is not ours: never let it start a file-system monitor or
+# run hooks while we read it ("git status" and "git add" would otherwise honour both).
+_NO_REPO_HOOKS = ["-c", "core.fsmonitor=false", "-c", f"core.hooksPath={os.devnull}"]
 _SECRET_LIKE_SEGMENT = re.compile(r"(?=[A-Za-z0-9_+/=-]*[0-9])(?=[A-Za-z0-9_+/=-]*[A-Za-z])[A-Za-z0-9_+/=-]{16,}")
 
 
@@ -197,20 +209,20 @@ def scan_git_history(repo_path: str | Path, base_commit: str) -> dict:
                 "GIT_CONFIG_SYSTEM": os.devnull, "GIT_TERMINAL_PROMPT": "0", "GIT_NO_REPLACE_OBJECTS": "1"})
     try:
         head = subprocess.run(  # nosec B603
-            [git_executable, "rev-parse", "--verify", "HEAD^{commit}"], cwd=repo_path,
+            [git_executable, *_NO_REPO_HOOKS, "rev-parse", "--verify", "HEAD^{commit}"], cwd=repo_path,
             capture_output=True, text=True, check=True, timeout=30, env=env,
         ).stdout.strip()
         if not re.fullmatch(r"[0-9a-f]{40}", head):
             raise ValueError("invalid head")
         subprocess.run(  # nosec B603
-            [git_executable, "merge-base", "--is-ancestor", base_commit, head], cwd=repo_path,
+            [git_executable, *_NO_REPO_HOOKS, "merge-base", "--is-ancestor", base_commit, head], cwd=repo_path,
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=30, env=env,
         )
         with tempfile.TemporaryDirectory(prefix="tester-gitleaks-") as directory:
             work = Path(directory)
             isolated_repo = work / "history.git"
             subprocess.run(  # nosec B603
-                [git_executable, "clone", "--bare", "--no-local", "--no-hardlinks", "--",
+                [git_executable, *_NO_REPO_HOOKS, "clone", "--bare", "--no-local", "--no-hardlinks", "--",
                  str(Path(repo_path).resolve()), str(isolated_repo)],
                 cwd=work, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                 check=True, timeout=120, env=env,
@@ -223,7 +235,8 @@ def scan_git_history(repo_path: str | Path, base_commit: str) -> dict:
                 capture_output=True, text=True, check=False, timeout=30,
             ).stdout
             autocrlf = (autocrlf or "").strip().lower()
-            eol = ["-c", f"core.autocrlf={autocrlf if autocrlf in {'true', 'input'} else 'false'}"]
+            eol = [*_NO_REPO_HOOKS,
+                   "-c", f"core.autocrlf={autocrlf if autocrlf in {'true', 'input'} else 'false'}"]
             dirty = subprocess.run(  # nosec B603
                 [git_executable, *eol, "status", "--porcelain", "--untracked-files=all"], cwd=repo_path,
                 capture_output=True, text=True, check=True, timeout=30, env=env,

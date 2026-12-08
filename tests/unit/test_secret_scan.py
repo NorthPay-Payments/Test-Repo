@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import subprocess
 
@@ -8,6 +9,13 @@ from tester_agent.security import luhn_ok, mask, scan_git_history, scan_line, sc
 
 # All values below are synthetic. 4111... is a well-known public test card number.
 TEST_PAN = "4111111111111111"
+
+# Tests that run the real gitleaks binary. Skipped locally if it is missing; in CI
+# (REQUIRE_GITLEAKS=1) they run and fail instead, so they can never be skipped silently.
+needs_gitleaks = pytest.mark.skipif(
+    shutil.which("gitleaks") is None and not os.environ.get("REQUIRE_GITLEAKS"),
+    reason="actual gitleaks binary is not installed",
+)
 
 
 def test_luhn():
@@ -289,7 +297,7 @@ def test_git_history_options_include_branch_and_merge_changes(tmp_path):
     assert "BRANCH_MARKER" in history and "MAIN_MARKER" in history and "MERGE_MARKER" in history
 
 
-@pytest.mark.skipif(shutil.which("gitleaks") is None, reason="actual gitleaks binary is not installed")
+@needs_gitleaks
 def test_secret_deleted_in_later_commit_is_found(tmp_path):
     def git(*args):
         return subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True, text=True).stdout.strip()
@@ -417,7 +425,7 @@ def _committed_repo(tmp_path):
 _SYNTHETIC_TOKEN = "ghp_" + "A1b2C3d4" * 4 + "Wxyz"
 
 
-@pytest.mark.skipif(shutil.which("gitleaks") is None, reason="actual gitleaks binary is not installed")
+@needs_gitleaks
 @pytest.mark.parametrize("where", ["modified_file", "new_untracked_file"])
 def test_uncommitted_secret_is_found(tmp_path, where):
     git, base = _committed_repo(tmp_path)
@@ -433,7 +441,7 @@ def test_uncommitted_secret_is_found(tmp_path, where):
     assert git("status", "--porcelain", "--untracked-files=all") == status_before
 
 
-@pytest.mark.skipif(shutil.which("gitleaks") is None, reason="actual gitleaks binary is not installed")
+@needs_gitleaks
 def test_uncommitted_clean_change_passes(tmp_path):
     _git, base = _committed_repo(tmp_path)
     (tmp_path / "app.py").write_text("safe = True\nrefunds = []\n", encoding="utf-8")
@@ -575,7 +583,7 @@ def test_invalid_base_commit_is_rejected_before_any_git_call(tmp_path, monkeypat
     assert scan_git_history(tmp_path, base) == {"status": "error", "findings": [], "error": "invalid_base_commit"}
 
 
-@pytest.mark.skipif(shutil.which("gitleaks") is None, reason="actual gitleaks binary is not installed")
+@needs_gitleaks
 def test_base_that_is_not_an_ancestor_is_an_error(tmp_path):
     git, _base = _committed_repo(tmp_path)
     git("checkout", "-q", "-b", "side")
@@ -647,3 +655,75 @@ def test_each_card_in_a_spaced_run_gets_its_own_context():
 ])
 def test_standard_card_layouts_are_found(spaced, masked):
     assert [f.masked for f in scan_line("src/app.py", 1, f"pan = '{spaced}'", set())] == [masked]
+
+
+# --- Cards written with "-" or "." (review of #17/#29) ----------------------------------------
+
+@pytest.mark.parametrize("written, masked", [
+    ("4111-1111-1111-1111", "4111********1111"),
+    ("4111.1111.1111.1111", "4111********1111"),
+    ("5555-5555-5555-4444", "5555********4444"),
+    ("3782-822463-10005", "3782*******0005"),      # Amex 4-6-5
+    ("3056-930902-5904", "3056******5904"),         # Diners 4-6-4
+])
+def test_cards_with_dashes_or_dots_are_found(written, masked):
+    for text in (f"pan = '{written}'", f"card: {written}", f'log("card {written}")'):
+        assert [f.masked for f in scan_line("src/app.py", 1, text, set())] == [masked], text
+
+
+def test_nineteen_digit_card_with_dashes_is_found():
+    pan = _luhn_complete("411111111111111111")
+    written = "-".join([pan[0:4], pan[4:8], pan[8:12], pan[12:16], pan[16:]])
+    assert len(scan_line("src/app.py", 1, f"pan = '{written}'", set())) == 1
+
+
+@pytest.mark.parametrize("text", [
+    "created = '2026-12-08'",                 # date
+    "at = '2026-12-08T10:30:00.123Z'",        # timestamp
+    "host = '192.168.100.200'",               # IP address
+    "version = '1.2.3.4'",                    # version
+    "phone = '555-123-4567'",                 # phone number
+    "isbn = '978-3-16-148410-0'",             # ISBN
+    "amount = '1.234.567.890.123'",           # European thousands separators
+    "amount = 1,234.56",
+    "id = '41111-11111-111111'",              # 16 digits, but no card layout
+    "pan = '4111-1111.1111-1111'",            # mixed separators
+    "pan = '4111-1111-1111-1112'",            # card layout, fails Luhn
+    "price = $4111-1111-1111-1111",           # money context
+    "ref = 'x4111-1111-1111-1111'",           # inside a longer token
+    "ref = '4111-1111-1111-1111-9'",          # extra group
+])
+def test_separated_numbers_that_are_not_cards_are_ignored(text):
+    assert scan_line("src/app.py", 1, text, set()) == []
+
+
+def test_separated_card_is_redacted_from_the_file_name_too():
+    found = scan_line("src/app.py", 1, "pan = '4111-1111-1111-1111'", set())
+    assert found and "4111-1111-1111-1111" not in repr(found)
+
+
+# --- Git hardening: the workspace's own config must not start a monitor or run hooks ---------
+
+def test_every_workspace_git_call_disables_fsmonitor_and_hooks(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr("tester_agent.security.secret_scan.shutil.which", lambda name: name)
+    def run(args, **kwargs):
+        calls.append(args)
+        if args[0] == "git":
+            if "rev-parse" in args:
+                return subprocess.CompletedProcess(args, 0, stdout="b" * 40 + "\n")
+            return subprocess.CompletedProcess(args, 0, stdout="")
+        with open(args[args.index("--report-path") + 1], "w", encoding="utf-8") as out:
+            json.dump([], out)
+        return subprocess.CompletedProcess(args, 0)
+    monkeypatch.setattr("tester_agent.security.secret_scan.subprocess.run", run)
+    assert scan_git_history(tmp_path, "a" * 40)["status"] == "passed"
+    workspace_calls = [a for a in calls if a[0] == "git" and "config" not in a[1:2]]
+    assert workspace_calls
+    for args in workspace_calls:
+        assert "core.fsmonitor=false" in args and any(str(a).startswith("core.hooksPath=") for a in args), args
+
+
+def test_separated_card_at_the_end_of_a_sentence_is_found():
+    found = scan_line("src/app.py", 1, "# card used: 4111-1111-1111-1111.", set())
+    assert [f.masked for f in found] == ["4111********1111"]
