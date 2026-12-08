@@ -686,6 +686,20 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 ---
 
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 43 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S0.6 fix: default config for an installed package (Team 4's T0.6.2 test run) |
+| Development stage | Integration |
+| Prompt (verbatim or summarized) | Kiefer (Team 4) reported that a pip install from GitHub crashes in `adapter.run` with `ConfigError: config file not found`, because the default config was found relative to the source tree; he asked to ship it inside the package. |
+| What the AI produced | `config.default_config_path()`: `TESTER_CONFIG` if set, else `config/tester.config.yaml` in a source checkout, else `src/tester_agent/tester.config.yaml` shipped as package data. The shipped copy has the same settings, but its paths start with `~`, so nothing is ever written inside site-packages; `~` is now expanded. The adapter and CLI use the new default. Six config tests, and a README line. |
+| What I verified | Ran Team 4's `check_real_tester.py` (Govern-Repo 1221366, read in full first) against our main with an editable install: all passed, which is why the bug was missed. Then installed this branch with a normal `pip install .` into a fresh virtual environment, as Team 4 does: the installed copy finds the shipped config, and the same check passes every step, including a whole NP-101 ticket through their manager. Full suite: 147 passed; Ruff clean. |
+| What I changed and why | Kept the source-checkout config first, so development, CI and the CLI behave as before. Added the `TESTER_CONFIG` override as well, since it costs one line. |
+| Outcome | Accepted; PR for review, then Team 4 reinstalls and confirms T0.6.2. |
+
+---
+
 | Field | Gueris Arriaza |
 |---|---|
 | Entry # / date | 59 / Dec 6, 2026 (provisional) |

@@ -7,7 +7,14 @@ from pathlib import Path
 import pytest
 import yaml
 
-from tester_agent.config import DEFAULT_CONFIG, ConfigError, TesterConfig, load_config
+from tester_agent import config as config_module
+from tester_agent.config import (
+    SOURCE_CONFIG,
+    ConfigError,
+    TesterConfig,
+    default_config_path,
+    load_config,
+)
 
 
 def _write(tmp_path: Path, data: object) -> Path:
@@ -26,7 +33,7 @@ def _minimal() -> dict:
 
 
 def test_committed_config_loads():
-    cfg = load_config(DEFAULT_CONFIG, env={})
+    cfg = load_config(SOURCE_CONFIG, env={})
     assert isinstance(cfg, TesterConfig)
     assert cfg.llm.provider == "mock"
     assert cfg.repository.base_commit is None
@@ -159,3 +166,55 @@ def test_empty_path_is_rejected_not_resolved_to_the_config_folder(tmp_path, sect
 def test_empty_environment_override_keeps_the_file_value(tmp_path):
     cfg = load_config(_write(tmp_path, _minimal()), env={"NORTHPAY_REPO_PATH": ""})
     assert cfg.repository.path == (tmp_path / "repo").resolve()
+
+
+# --- Installed package (Team 4's pip install has no config/ folder) -------------------------
+
+PACKAGED = Path(config_module.__file__).with_name("tester.config.yaml")
+
+
+def test_source_checkout_uses_config_folder():
+    assert default_config_path(env={}) == SOURCE_CONFIG
+
+
+def test_tester_config_env_var_wins(tmp_path):
+    chosen = tmp_path / "mine.yaml"
+    assert default_config_path(env={"TESTER_CONFIG": str(chosen)}) == chosen
+
+
+def test_installed_package_falls_back_to_shipped_copy(monkeypatch, tmp_path):
+    """Kiefer's report: pip install gave ConfigError, because config/ is not in the package."""
+    monkeypatch.setattr(config_module, "SOURCE_CONFIG", tmp_path / "absent" / "tester.config.yaml")
+    path = default_config_path(env={})
+    assert path.resolve() == PACKAGED.resolve()
+    cfg = load_config(env={})
+    assert cfg.llm.provider == "mock"
+
+
+def test_shipped_copy_never_points_inside_the_package(monkeypatch, tmp_path):
+    home = tmp_path / "home"
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    cfg = load_config(PACKAGED, env={})
+    package_dir = PACKAGED.parent.resolve()
+    for value in (cfg.repository.path, cfg.approvals.file, cfg.llm.responses_dir,
+                  cfg.llm.prompt_template, cfg.artifacts.root):
+        assert value.is_absolute()
+        assert home in value.parents
+        assert package_dir not in value.parents
+
+
+def test_shipped_copy_matches_source_settings():
+    """Two files, one set of settings: only the paths may differ."""
+    shipped, source = load_config(PACKAGED, env={}), load_config(SOURCE_CONFIG, env={})
+    assert shipped.checks == source.checks
+    assert shipped.llm.model_dump(exclude={"responses_dir", "prompt_template"}) ==         source.llm.model_dump(exclude={"responses_dir", "prompt_template"})
+    assert shipped.repository.base_commit is None
+
+
+def test_tilde_means_home(monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    path = tmp_path / "c.yaml"
+    path.write_text(yaml.safe_dump({**_minimal(), "artifacts": {"root": "~/out"}}), encoding="utf-8")
+    assert load_config(path, env={}).artifacts.root == tmp_path / "out"
