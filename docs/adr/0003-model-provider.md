@@ -1,6 +1,6 @@
 # ADR-0003: Model provider for test generation
 
-- **Status:** Accepted (Sprint 0). The measured columns are filled in during Sprint 2.
+- **Status:** Accepted (Sprint 0). The measured columns are filled in during Sprint 3 (L4 on epic #1; moved from Sprint 2, when no real provider was built yet).
 - **Date:** 2026-12-04
 
 ## Context
@@ -19,8 +19,8 @@ Their numbers are for *planning*, not *test generation*, so they guide our choic
 ## Options considered
 | Option | Cost | Quality on NP-101 (Tester rubric) | Latency | Rate limits | Notes |
 | --- | --- | --- | --- | --- | --- |
-| Gemini free tier (`gemini-3.1-flash-lite`) | free | _measure in Sprint 2_ | _measure_ | yes, change over time | Needs internet and a key. Free-tier prompts may be used by Google, so send synthetic data only. |
-| Local model via Ollama (`qwen2.5:7b`) | free | _measure in Sprint 2_ | _measure_ | none | No account, and no data leaves the laptop. Needs about 8 GB of RAM; slow on CPU. |
+| Gemini free tier (`gemini-3.1-flash-lite`) | free | _measure in Sprint 3_ | _measure_ | yes, change over time | Needs internet and a key. Free-tier prompts may be used by Google, so send synthetic data only. |
+| Local model via Ollama (`qwen2.5:7b`) | free | _measure in Sprint 3_ | _measure_ | none | No account, and no data leaves the laptop. Needs about 8 GB of RAM; slow on CPU. |
 | Paid API | paid | not evaluated | — | — | Not required by the brief. |
 
 ## Decision
@@ -35,4 +35,4 @@ Their numbers are for *planning*, not *test generation*, so they guide our choic
 - Rate-limit (429) and overload (5xx) replies are retried with a bounded wait. If retries run out, the result is `failed` with a clear error, never fabricated tests.
 - The hosted model can change without notice, so every result records the model name.
 - Token counts come from the provider's response. A provider that does not report them must be measured another way, or reported as unavailable, never invented.
-- **Revisit** if our Sprint 2 measurements on NP-101 to NP-103 show that Gemini's generated tests are weaker than Ollama's, or if the free tier's terms change.
+- **Revisit** if our Sprint 3 measurements on NP-101 to NP-103 show that Gemini's generated tests are weaker than Ollama's, or if the free tier's terms change.
