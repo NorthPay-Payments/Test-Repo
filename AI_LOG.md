@@ -1047,3 +1047,171 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Each real survivor re-applied by hand to the current code: 5 of 5 killed (one needed the must-pass test, because that mutant makes the check refuse more, not less). The fourth-round hand mutants still 14 of 14. Full suite passes; Ruff clean. |
 | What I changed and why | Did not chase the equivalent mutants with message-text assertions: detection is the same, only the wording differs. |
 | Outcome | Pushed to PR #35. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 59 / Dec 6, 2026 (provisional) |
+| Tool, model, mode | ChatGPT, independent review; Codex, repository review and editing |
+| Slice | S6.2 T6.2.1: Level 0 DFD review and corrections |
+| Development stage | Design and architecture |
+| Prompt (summarized) | Review the Level 0 DFD against the current implementation, contract, ADRs and Level 1, then correct its external boundaries and distinguish implemented from planned flows. |
+| What the AI produced | Codex reviewed the Level 0 and Level 1 drafts, adapter, pipeline, configuration, contract and relevant ADRs; revised the Level 0 Mermaid source, flow-status table, notation legend and trust-boundary descriptions. It preserved F1–F9 and identified Level 1 synchronization as remaining work. |
+| What I verified | The user reported that ChatGPT independently reviewed the original 18-page capstone brief, Section 8, pages 10–11, and supplied the notation requirements. Codex could not independently read the brief in the preceding review. Codex verified that local main and the working branch both point to `4424251`, and compared the revised descriptions with that snapshot. |
+| What I changed and why | Distinguished Team 4's separate call arguments from local settings, recorded the actual mock probe and JSONL behavior, and marked unimplemented flows and safeguards as planned. Mermaid's double-sided rectangle approximates the requested open-ended data-store symbol. |
+| Outcome | Level 0 draft updated for review; Level 1 must still be synchronized. S1.1, S4.1 and S4.2 remain separate, unmerged PR work. No implementation or frozen contract changes. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 60 / Dec 6, 2026 (provisional) |
+| Tool, model, mode | ChatGPT, independent review; Codex, repository review and editing |
+| Slice | S6.2 T6.2.1: Level 1 DFD review and corrections |
+| Development stage | Design and architecture |
+| Prompt (summarized) | Review and correct the Level 1 DFD against the implementation snapshot and revised Level 0, with explicit planned and implemented flows, module mapping, security, approval and logging boundaries. |
+| What the AI produced | Codex reviewed the seven processes and modules at `4424251`, then revised Level 1's Mermaid source, internal data flows, module-status table, legend and boundary balance table. The user reported that independent review of the Level 1 assessment was complete. |
+| What I verified | Codex compared the external entity and store names, data labels, directions and implementation statuses with Level 0, and ran `git diff --check` without whitespace errors; Git reported line-ending conversion warnings. No existing Mermaid validator was found in PATH, the repository's local node binaries, or its checked configuration and scripts, so syntax was not tool-validated. |
+| What I changed and why | Kept processes 1–7 and flows F1–F9, added planned scope and pre-model security data flows, and distinguished actual mock, result and logging behavior from planned pipeline functionality. |
+| Outcome | Level 1 draft updated for review. Exact pre-model security integration and the unchanged-line High finding contract issue remain open; S1.1, S4.1 and S4.2 remain unmerged PR work. Level 0's earlier synchronization note is now stale and was left unchanged as requested. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 61 / Dec 6, 2026 (provisional) |
+| Tool, model, mode | ChatGPT, independent review; Codex, documentation editing and review |
+| Slice | S6.2 T6.2.1: DFD follow-up and architecture review |
+| Development stage | Design and architecture |
+| Prompt (summarized) | After independent Level 1 review, update the stale balance note, clarify generated-test retrieval and label I14 as a proposal pending integration agreement; then review the architecture view without editing it. |
+| What the AI produced | Codex corrected the three DFD descriptions and reviewed the existing architecture view against the DFDs, code snapshot, contract, ADRs and declared dependencies. |
+| What I verified | The user reported independent review concluded F1–F9 balance. Codex checked the requested descriptions against the existing diagrams; the I14 interface and execution details remain subject to integration agreement. |
+| What I changed and why | Updated the Level 0 balance note, explained that process 4 retrieves generated test files via D2 and F3, and made I14's proposed status explicit. |
+| Outcome | DFD wording corrected; architecture findings returned for review before editing. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 62 / Dec 6, 2026 (provisional) |
+| Tool, model, mode | ChatGPT, independent review; Codex, repository review and documentation editing |
+| Slice | S6.2 T6.2.1: capability and technology architecture |
+| Development stage | Design and architecture |
+| Prompt (summarized) | Following independent architecture review, revise the capability diagram, create a separate technology diagram, map their identifiers to implementation status and document the memory design and unresolved integration issues. |
+| What the AI produced | Codex revised `docs/diagrams/architecture.md` with two Mermaid views, legends, box descriptions, a capability-to-technology table and a memory-design subsection. The user reported the independent architecture review was complete and clarified that the brief requires two diagrams. |
+| What I verified | Codex checked snapshot `4424251`, module presence, declared dependencies, config, ADR decisions and the frozen contract. ADR-0002 and ADR-0004 remain Proposed. The source does not implement automatic `.env` loading. |
+| What I changed and why | Distinguished internal mock behavior, Team 4 approval/configuration and CI from planned model, safety and runtime security functions; documented workspace lifetime, unspecified retention and the open security and contract issues without adding a memory subsystem. |
+| Outcome | Architecture draft updated for review. Mermaid syntax has not been validated with an external renderer; no implementation, ADR, contract or sequence changes were made. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 63 / Dec 6, 2026 (provisional) |
+| Tool, model, mode | ChatGPT, independent review; Codex, documentation editing and review |
+| Slice | S6.2 T6.2.1: architecture follow-up and sequence review |
+| Development stage | Design and architecture |
+| Prompt (summarized) | Correct the accepted architecture views for rejection, mock, logging, CI and human merge decision flows; review the sequence without editing it. |
+| What the AI produced | Codex aligned the two architecture views with the current adapter and pipeline, described the unaddressable rejection path and disconnected CI, and reviewed the existing sequence against the local code and frozen contract. |
+| What I verified | The user reported independent architecture review accepted both views subject to these corrections. Codex compared the flows with snapshot `4424251`; Team 4's current implementation was not independently reverified in this review. |
+| What I changed and why | Added addressable rejection, checks-not-run and logging flows, plus the human merge decision to Team 4. The mock response is ignored and does not determine the result. |
+| Outcome | Architecture corrections prepared for review; sequence discrepancies reported separately, with no sequence or implementation changes. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 64 / Dec 6, 2026 (provisional) |
+| Tool, model, mode | ChatGPT, independent review; Codex, repository review and documentation editing |
+| Slice | S6.2 T6.2.1: current and intended Tester sequences |
+| Development stage | Design and architecture |
+| Prompt (summarized) | Following independent sequence review, separate the current adapter/pipeline behavior from an illustrative intended verification workflow and preserve unresolved integration issues. |
+| What the AI produced | Codex updated `docs/diagrams/sequence-tester.md` with two Mermaid sequences, participant and notation explanations, current error and logging paths, documented Team 4 responsibilities and pending integration dependencies. |
+| What I verified | The user reported independent sequence review was complete. Codex checked the current sequence against the adapter and pipeline at `4424251` and the local frozen contract and ADR references. Govern-Repo's current implementation was not independently reverified. |
+| What I changed and why | Distinguished the internal mock and inconclusive skeleton result from planned verification; corrected the outdated Team 4 routing statement and labeled the intended full workflow illustrative rather than a settled execution order. |
+| Outcome | Sequence draft prepared for review. The pre-model security interface, uncommitted-patch history access and unchanged-line High Bandit contract issue remain open; S1.1, S4.1 and S4.2 remain unmerged PR work. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 65 / Dec 6, 2026 (provisional) |
+| Tool, model, mode | ChatGPT, independent review; Codex, repository review and documentation editing |
+| Slice | S6.2 T6.2.1 sequence follow-up and T6.2.2 Tester ADD draft |
+| Development stage | Design and architecture |
+| Prompt (summarized) | Correct plan-approval, pre-model security, Builder retry and planned logging paths, then draft a standalone Tester ADD section using existing architecture sources. |
+| What the AI produced | Codex corrected the intended sequence and created `docs/design/TESTER_ADD.md` with implementation status, diagrams and module references, contract and decisions, memory, controls, verification and integration dependencies. The user reported independent sequence review was complete. |
+| What I verified | Codex compared retry references: the earlier sequence documented three total Builder attempts and the pinned Team 4 contract accepts repair attempts 2 and 3; the frozen Tester contract and ADRs do not state a numeric Builder retry limit. Team 4's current behavior remains unverified. |
+| What I changed and why | Made denied plan approval and unsafe or inconclusive pre-model security stop their respective paths, documented planned JSONL events and qualified the retry limit. Linked maintained diagrams rather than duplicating them. |
+| Outcome | Proposed Tester ADD and sequence corrections prepared for review; Team 4 format, handoff review and unresolved integration questions remain open. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 66 / Dec 6, 2026 (provisional) |
+| Tool, model, mode | ChatGPT, independent review; Codex, documentation review and editing |
+| Slice | S6.2 final draft requirements review and milestone AI Usage Note |
+| Development stage | Design and architecture |
+| Prompt (summarized) | Check repository-relative links, runtime AI and memory design, sprint references, S6.2 and capstone requirements, sequence consistency and AI usage documentation; report outstanding reviews and handoff. |
+| What the AI produced | Codex added runtime AI design and explicit forgotten-state limits to the Tester ADD, linked sprint artifacts with their actual status, and drafted a milestone AI Usage Note based on existing log entries. The user reported independent review accepted the ADD's structure subject to corrections. |
+| What I verified | Codex reviewed the current sequence corrections, backlog criteria, sprint artifacts, ADR-0003 and recorded AI work against snapshot `4424251`. The original brief's exact Section 13 wording was not independently accessible during this review; compliance with it remains to be confirmed. |
+| What I changed and why | Distinguished planned prompts, output validation and evaluation from the internal mock; described transient state and workspace deletion without asserting secure erasure; recorded AI tools, verification and outstanding limitations. |
+| Outcome | Documentation prepared for further review. Teammate review, Mermaid rendering verification, Team 4 handoff and final milestone requirements confirmation remain outstanding; S6.2 is not marked complete. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 67 / Dec 6, 2026 (provisional) |
+| Tool, model, mode | ChatGPT, independent brief review; Codex, documentation editing and environment inspection |
+| Slice | S6.2 milestone AI Usage Note and Mermaid preview preparation |
+| Development stage | Design and architecture |
+| Prompt (summarized) | Record the independent Section 13 check and identify an existing way to preview all six Mermaid diagrams without installing software. |
+| What the AI produced | Codex updated the milestone note and inspected the local VS Code installation for Mermaid-compatible Markdown preview support. |
+| What I verified | The user reported that ChatGPT rechecked page 15, Section 13, and confirmed the milestone note identifies AI tools, purposes and how results were checked. Codex did not independently inspect the PDF. The local VS Code installation contains the bundled `mermaid-markdown-features` extension; whether it is enabled in the active profile was not verified. |
+| What I changed and why | Replaced the superseded Section 13 uncertainty with the reported verification while retaining the separate submission-format and review limitations. |
+| Outcome | Content requirements reported satisfied; teammate review, rendered-diagram inspection and Team 4 handoff remain outstanding. No software was installed. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 68 / Dec 6, 2026 (provisional) |
+| Tool, model, mode | VS Code Markdown Preview, manual inspection; Codex, documentation editing |
+| Slice | S6.2 T6.2.1 Mermaid presentation and syntax corrections |
+| Development stage | Design verification |
+| Prompt (summarized) | Correct layout and sequence syntax after manually previewing all six diagrams while preserving flows, statuses and architectural information. |
+| What the AI produced | Codex bundled parallel labels, adjusted layout spacing and line breaks, and removed semicolons from sequence messages and notes that had caused parse errors. |
+| What I verified | The user manually inspected all six diagrams in VS Code Markdown Preview: four rendered with readability issues and two sequence diagrams failed with syntax errors. The corrected versions have not yet been manually rechecked. |
+| What I changed and why | Retained the distinct data represented by bundled labels and all existing process, boundary and status semantics; changed presentation and sequence punctuation only. |
+| Outcome | Corrections prepared for another manual rendering review; no successful rendering of the corrected diagrams is claimed. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 69 / Dec 6, 2026 (provisional) |
+| Tool, model, mode | VS Code Markdown Preview, manual inspection; Codex, documentation editing |
+| Slice | S6.2 T6.2.1 final presentation adjustments |
+| Development stage | Design verification |
+| Prompt (summarized) | Adjust the DFD spacing, split the intended sequence into three connected parts with explicit continuation conditions, and preserve the accepted architecture and current sequence views. |
+| What the AI produced | Codex adjusted Level 0 and Level 1 layout parameters, split the planned sequence into approval/preflight, checks, and results/routing parts, and updated the Tester ADD and milestone note references. |
+| What I verified | The user manually previewed all six preceding diagrams in VS Code and reported that all rendered successfully, with remaining readability limitations. The newly split diagrams and latest layout adjustments have not yet been rendered. |
+| What I changed and why | Clarified which blocked, failed or untestable paths skip later checks and proceed to routing and cleanup, and retained unresolved security and contract decisions. Both architecture diagrams and the current implementation sequence were left unchanged in this step. |
+| Outcome | Presentation changes prepared for another manual preview and teammate review; S6.2 is not marked complete. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 70 / Dec 6, 2026 (provisional) |
+| Tool, model, mode | VS Code Markdown Preview, human inspection; Codex, documentation review |
+| Slice | S6.2 final rendering verification and pre-commit review |
+| Development stage | Design verification |
+| Prompt (summarized) | Record the final manual preview results and review documentation scope, relative links, baseline status, unresolved issues and Git diff without committing. |
+| What the AI produced | Codex updated the milestone AI Usage Note and reviewed the S6.2 documentation, links and change inventory against snapshot `4424251`. |
+| What I verified | The user reports manually previewing all eight final Mermaid diagrams in VS Code and that all rendered successfully. Minor label overlap and spacing limitations remain, and some screenshots did not capture the full vertical diagram. |
+| What I changed and why | Recorded the observed rendering results without claiming complete screenshot coverage or completed teammate review. |
+| Outcome | Documentation remains pending teammate review and Team 4 handoff; no commit, push or merge was requested. |
