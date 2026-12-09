@@ -1271,3 +1271,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | read `report.py` against the S2.3 criteria, contract §5 and ADR-0005; applied the patch and ran the tests on my machine. |
 | What I changed and why | A required check that returns `not_applicable` no longer counts as a pass; it is now inconclusive and goes to a human. Reason: "nothing in scope" is not evidence the change is safe, and per ADR-0005, not run is never a pass; if a check is expected to have nothing in scope, the caller should mark it optional. |
 | Outcome | Modified (`not_applicable` rule). PR from s2.3-verdict-rules to main. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 90 / Dec 9, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S2.3 review: mutation testing and two fail-open edge cases (PR #36) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | Run mutation testing on #36 (logic change) and review it; "we will make the changes" on Nick's branch, then merge main. |
+| What the AI produced | Two fixes in `decide_verdict`: with no required check recorded (an empty list, or optional checks only) the verdict is inconclusive, not "every required check ran and passed"; NaN coverage (0 of 0 measurable lines) counts as not measured instead of slipping past the threshold. Checks are read once into a list. Three tests. Main merged in; Nick's AI_LOG entry renumbered 85 to 89, because #35 had taken 85. |
+| What I verified | A cosmic-ray run on Nick's `report.py` killed 83 of 108 mutants; the 25 survivors are equivalent (22 type hints under `from __future__ import annotations`, and 3 that need inputs the code already refuses or never passes: severity order, a negative flaky count, a zero count). Each new test fails without its fix, including the generator test when `list(checks)` is removed. Full suite passes; Ruff clean. |
+| What I changed and why | Kept Nick's rules and test split as they are: the 5 defect-collection tests stay pending in `test_verdict_and_defects.py` (I first misread the diff as a deletion and withdrew that point). |
+| Outcome | Pushed to PR #36 for Nick and review. |
