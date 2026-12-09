@@ -1229,3 +1229,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Each existing assignment against the open PRs (#16–#19); point totals unchanged. |
 | What I changed and why | Marked the owners as proposed, pending the Scrum Master's and the team's agreement, because the Sprint 2 Scrum Master owns the plan. Left the commitment line unchanged for the team to settle. |
 | Outcome | Draft for the Scrum Master to accept or change in review. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 74 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Team rule: mutation testing for decision-logic PRs |
+| Development stage | Process (definition of done) |
+| Prompt (verbatim or summarized) | "ok add the rule", after asking whether to mutation-test every PR and what it would cost. |
+| What the AI produced | A README ground rule: PRs that change decision logic get a mutation run on the changed module before merge, with every survivor explained as equivalent or killed by a test; docs, config and planning PRs are exempt; a full run on core modules once per sprint. |
+| What I verified | The cost estimate against the first runs: `criteria.py` took about 5 minutes for 260 mutants and needed about an hour of triage and tests; `secret_scan.py` takes much longer because its tests run the real gitleaks. |
+| What I changed and why | Made the rule selective rather than a gate on every PR, and allowed merging first in the last day of a sprint, because runs can take hours and survivors need a person to judge. |
+| Outcome | Proposed to the team as a PR. |
