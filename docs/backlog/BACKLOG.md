@@ -260,13 +260,15 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 **Acceptance criteria**
 - WHEN tests run, THE SYSTEM SHALL run the repository's existing tests and the generated tests, and record each test's node ID and outcome from JUnit XML.
 - THE SYSTEM SHALL run tools without a shell, with no network access, under a configured timeout, and only commands listed in config.
-- THE SYSTEM SHALL run generated tests in a sandbox: a temporary copy of the workspace (including the Builder's uncommitted patch), never Team 4's folder, with a scrubbed environment (no tokens or keys), no network where the platform allows it, and a timeout. S1.2's AST check is a first filter only; a static check of Python cannot be made airtight (review of #35).
+- THE SYSTEM SHALL run generated tests in a sandbox: a temporary copy of the workspace (including the Builder's uncommitted patch), never Team 4's folder, with a scrubbed environment (no tokens or keys), HOME and the temp directory pointed inside the sandbox, no network where the platform allows it, and a timeout. S1.2's AST check is a first filter only; a static check of Python cannot be made airtight (four review rounds on #35 each found a new route to `os`).
+- IF the sandbox cannot be set up, THEN THE SYSTEM SHALL NOT run generated tests and SHALL report `blocked_by_guardrail`. **Blocking:** S2.2 is not done, and no generated test runs, until the sandbox tests pass.
 - THE SYSTEM SHALL compute coverage for added source lines only, ignoring tests, blank lines and comments.
 - IF a changed file is never imported, THEN THE SYSTEM SHALL report it as a coverage gap.
 - IF no coverage data exists, THEN THE SYSTEM SHALL report coverage as "not measured", never as 0 % or 100 %.
 
 | Task | Description | Tests |
 | --- | --- | --- |
+| T2.2.0 | **Blocking.** Sandbox for generated tests (temp copy, scrubbed environment, HOME and temp inside the sandbox, no network, timeout) | `test_generated_tests_run_in_a_temp_copy` *(new)*, `test_sandbox_environment_has_no_secrets_or_real_home` *(new)*, `test_no_sandbox_means_generated_tests_do_not_run` *(new)* |
 | T2.2.1 | Diff parser (`execution/diffparse.py`) | `test_diff_added_line_numbers`, `test_changed_source_lines_skip_tests_blank_and_comments` |
 | T2.2.2 | Runner: pytest pinned to the sandbox, existing and generated suites, JUnit and coverage parsing (`execution/runner.py`) | `test_parse_junit_outcomes_and_nodeids`, `test_changed_line_coverage`, `test_unimported_changed_file_counts_as_gap`, `test_no_coverage_data_means_not_measured` |
 | T2.2.3 | Sandboxed tool runner and git wrapper (`tools/`); the git wrapper offers no commit, merge or push | `test_tool_runner_uses_no_shell` *(new)*, `test_tool_runner_times_out` *(new)*, `test_unlisted_command_is_refused` *(new)*, `test_git_wrapper_cannot_commit_or_push` *(new)* |

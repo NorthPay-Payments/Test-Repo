@@ -1019,3 +1019,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Ran the `typing.get_type_hints` input for real: the annotation string was executed, and `check_source` accepted it before the fix. The 9 new bypass tests for the fixes fail on the previous code and pass now. Full suite passes; Ruff clean. |
 | What I changed and why | Agreed with the reviewer's verdict: three rounds of one closed route and another opened show the static check cannot be airtight. After this, #35 merges and the S2.2 sandbox (no network, scrubbed environment, no home-directory access) is the real protection. `from app import Path` stays for the sandbox: no static check can see a project module's exports. |
 | Outcome | Pushed to PR #35. A cosmic-ray run on `generator.py` was still going at push time; real survivors get tests in a follow-up commit. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 87 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S1.2 fourth review round: forbidden modules inside safe modules, fixtures outside tests; S2.2 sandbox made blocking (PR #35) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | The reviewer's fourth check confirmed the 15 earlier bypasses refused and found 5 more that run for real: `uuid.os`, `from uuid import os`, `random._os`, `unittest.case.sys.modules`, and an autouse `pytest.fixture` taking `tmp_path`. Recommendation: fix these two, make the S2.2 sandbox a blocking backlog requirement, merge #35 and stop iterating on `check_source`. |
+| What the AI produced | A forbidden module or a private (`_`) name anywhere inside an allowed module's dotted name is refused, at import and at use, for every module; `datetime.time` is the one listed exception. Private attributes are refused on any object. `pytest.fixture` (also imported or renamed), `yield_fixture`, `pytest_plugins` and functions named `pytest_*` (hooks) are refused. 10 bypass tests and 2 must-still-pass tests (datetime members; helper methods with parameters). In the backlog, S2.2 gets a blocking sandbox criterion (no sandbox, no generated tests run: `blocked_by_guardrail`), HOME and the temp directory inside the sandbox, and task T2.2.0 with its tests. |
+| What I verified | Each new bypass test fails on the previous code and passes now. 14 hand-applied mutants on the changed lines: 13 killed at first; the survivor (hook prefix `pytest` for `pytest_`) is now killed by a test that a helper named `pytestish` still passes. Full suite passes; Ruff clean. |
+| What I changed and why | Refused `pytest.fixture` and hooks rather than parameters on every function, so helper methods like `refund(self, amount)` stay allowed; fixtures and hooks are the only ways pytest hands objects in. Agreed to stop iterating: every safe module carries some route to `os`, so the S2.2 sandbox is the protection and `check_source` stays a first filter. |
+| Outcome | Pushed to PR #35 as the last `check_source` round; further routes go to the S2.2 sandbox, not to more static rules. |

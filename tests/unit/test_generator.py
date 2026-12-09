@@ -325,6 +325,17 @@ BYPASSES = {
     "unittest.mock by attribute": "import unittest\ndef test_x():\n    unittest.mock.patch('x')\n",
     "eval through a project module": "from app import eval as e\ndef test_x():\n    e('1')\n",
     "subclasses string": "def test_x():\n    '__subclasses__'\n",
+    "uuid.os": "import uuid\ndef test_x():\n    uuid.os.system('echo hi')\n",
+    "from uuid import os": "from uuid import os\ndef test_x():\n    os.system('echo hi')\n",
+    "random._os": "import random\ndef test_x():\n    random._os.system('echo hi')\n",
+    "unittest.case.sys": "import unittest\ndef test_x():\n    unittest.case.sys.modules['os']\n",
+    "from random import _os": "from random import _os as o\ndef test_x():\n    o.system('echo hi')\n",
+    "private attribute on an object": "def test_x():\n    test_x._secret\n",
+    "autouse fixture": ("import pytest\n@pytest.fixture(autouse=True)\ndef grab(tmp_path):\n    tmp_path.home()\n"
+                        "def test_x():\n    pass\n"),
+    "from pytest import fixture": "from pytest import fixture as f\n@f\ndef grab(request):\n    pass\ndef test_x():\n    pass\n",
+    "pytest hook": "def pytest_configure(config):\n    config.rootpath\ndef test_x():\n    pass\n",
+    "pytest_plugins": "pytest_plugins = ['app.evil']\ndef test_x():\n    pass\n",
 }
 
 
@@ -429,3 +440,17 @@ def test_stdlib_names_that_match_forbidden_modules_are_allowed():
 def test_a_project_attribute_that_is_not_a_forbidden_module_is_allowed():
     src = "import app\n\n\ndef test_a():\n    app.payments.refund\n"
     assert check_source("tests/test_x.py", src, local_modules={"app"}) == []
+
+
+def test_datetime_time_is_the_only_safe_member_named_like_a_forbidden_module():
+    src = "import datetime\n\n\ndef test_a():\n    datetime.datetime.time\n    datetime.time(1)\n"
+    assert check_source("tests/test_x.py", src) == []
+    assert check_source("tests/test_x.py", "import uuid\n\n\ndef test_a():\n    uuid.time\n")
+
+
+def test_helper_methods_with_parameters_are_allowed():
+    src = ("from test_api import ApiTestCase\n\n\nclass T(ApiTestCase):\n    def refund(self, amount):\n"
+           "        return amount\n\n    def test_a(self):\n        self.refund(1)\n")
+    assert check_source("tests/test_x.py", src, local_modules={"test_api"}) == []
+    hookish = "def pytestish(x):\n    return x\n\n\ndef test_a():\n    pytestish(1)\n"
+    assert check_source("tests/test_x.py", hookish) == []

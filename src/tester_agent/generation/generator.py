@@ -14,6 +14,7 @@ Expected values come from the criteria. The prompt shows the changed code's API 
 from __future__ import annotations
 
 import ast
+import itertools
 import json
 import re
 from dataclasses import dataclass, field
@@ -46,11 +47,14 @@ NEVER_IMPORT_FROM = frozenset({"unittest.mock", "pytest.monkeypatch"})
 FORBIDDEN_NAMES = frozenset({
     "eval", "exec", "compile", "__import__", "open", "input", "breakpoint", "getattr", "setattr",
     "delattr", "vars", "globals", "locals", "__builtins__", "exit", "quit", "help", "memoryview",
-    "importorskip",
+    "importorskip", "fixture", "yield_fixture", "pytest_plugins",
 })
-# Attributes refused on any object: pytest.importorskip("os") imports any module by name.
-FORBIDDEN_ATTRS = frozenset({"importorskip"})
+# Attributes refused on any object: pytest.importorskip("os") imports any module by name;
+# a pytest fixture can ask for tmp_path, monkeypatch or request whatever it is called.
+FORBIDDEN_ATTRS = frozenset({"importorskip", "fixture", "yield_fixture"})
 ALLOWED_DUNDERS = frozenset({"__name__", "__init__"})
+# A member with a forbidden module's name that is not that module.
+SAFE_MEMBERS = frozenset({("datetime", "time")})
 _DUNDER = re.compile(r"__\w+__")
 _CRITERION = re.compile(r"\bAC\d+\b")
 _FENCE = re.compile(r"^\s*```[A-Za-z0-9_-]*\s*\n(?P<body>.*?)\n\s*```\s*$", re.DOTALL)
@@ -109,17 +113,24 @@ def _dotted(node: ast.AST) -> str:
     return ".".join(reversed(parts))
 
 
-def _through_project(name: str, local_modules: frozenset[str], approved: frozenset[str]) -> bool:
-    """A forbidden module reached through a project or approved module, e.g. app.os.
+def _reaches_forbidden(name: str) -> bool:
+    """A forbidden module or a private name reached through an allowed one.
 
-    Only for those: a stdlib name such as datetime.time is a class, not the time module."""
+    Allowed modules hold their own imports as attributes (uuid.os, random._os,
+    unittest.case.sys, app.os). The only exception is a known same-named member:
+    datetime.time is a class, not the time module."""
     parts = name.split(".")
-    return (parts[0] in local_modules or parts[0] in approved) and any(p in NEVER_IMPORT for p in parts[1:])
+    for before, part in itertools.pairwise(parts):
+        if part.startswith("_") and part not in ALLOWED_DUNDERS:
+            return True
+        if part in NEVER_IMPORT and (before, part) not in SAFE_MEMBERS:
+            return True
+    return False
 
 
 def _module_allowed(name: str, local_modules: frozenset[str], approved: frozenset[str]) -> bool:
     top = name.split(".")[0]
-    if _through_project(name, local_modules, approved):
+    if _reaches_forbidden(name):
         return False
     if top in NEVER_IMPORT or name in NEVER_IMPORT_FROM or any(name.startswith(m + ".") for m in NEVER_IMPORT_FROM):
         return False
@@ -150,6 +161,11 @@ def check_source(path: str, source: str, *, local_modules=frozenset(), approved=
         if params not in ([], ["self"]) or args.vararg or args.kwarg:
             problems.append(f"{path}: line {test.lineno} test '{test.name}' takes parameters other "
                             "than self (pytest fixtures are not allowed)")
+    # pytest hooks (pytest_configure(config), pytest_generate_tests(metafunc)...) also receive
+    # pytest's objects, from any test file or conftest.py.
+    for func in ast.walk(tree):
+        if isinstance(func, (ast.FunctionDef, ast.AsyncFunctionDef)) and func.name.startswith("pytest_"):
+            problems.append(f"{path}: line {func.lineno} defines pytest hook '{func.name}', which generated tests may not use")
     bound: dict[str, str] = {}  # local name -> the module or object it really is
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -181,7 +197,7 @@ def check_source(path: str, source: str, *, local_modules=frozenset(), approved=
             elif _DUNDER.fullmatch(node.id) and node.id not in ALLOWED_DUNDERS:
                 problems.append(f"{path}: line {node.lineno} uses '{node.id}', which generated tests may not use")
         elif isinstance(node, ast.Attribute):
-            if node.attr in FORBIDDEN_ATTRS or _DUNDER.fullmatch(node.attr) and node.attr not in ALLOWED_DUNDERS:
+            if node.attr in FORBIDDEN_ATTRS or node.attr.startswith("_") and node.attr not in ALLOWED_DUNDERS:
                 problems.append(f"{path}: line {node.lineno} uses '{node.attr}', which generated tests may not use")
             dotted = _dotted(node)
             head = dotted.split(".")[0] if dotted else ""
