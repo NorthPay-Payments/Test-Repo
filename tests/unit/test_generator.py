@@ -301,6 +301,16 @@ BYPASSES = {
     "pathlib write": "import pathlib\ndef test_x():\n    pathlib.Path('x').write_text('y')\n",
     "from-import alias": "from os import system as run\ndef test_x():\n    run('echo hi')\n",
     "unimported importlib": "def test_x():\n    importlib.import_module('os')\n",
+    "pytest.importorskip": "import pytest\ndef test_x():\n    pytest.importorskip('os').system('echo hi')\n",
+    "from pytest import importorskip": "from pytest import importorskip\ndef test_x():\n    importorskip('os')\n",
+    "bare __loader__": "def test_x():\n    __loader__.get_data('secrets.txt')\n",
+    "bare __spec__": "def test_x():\n    assert __spec__\n",
+    "os through a project module": "from app import os\ndef test_x():\n    os.system('echo hi')\n",
+    "os through an approved module": "from pydantic import os\ndef test_x():\n    os.system('echo hi')\n",
+    "import app.os": "import app.os\ndef test_x():\n    app.os.system('echo hi')\n",
+    "app.os by attribute": "import app\ndef test_x():\n    app.os.system('echo hi')\n",
+    "unused os import through a project module": "from app import os\ndef test_x():\n    pass\n",
+    "project submodule then subprocess": "from app import helpers\ndef test_x():\n    helpers.subprocess.run('x')\n",
 }
 
 
@@ -385,3 +395,23 @@ def test_the_client_interface_cannot_be_used_directly():
     from tester_agent.llm.clients import LLMClient
     with pytest.raises(TypeError):
         LLMClient()
+
+
+def test_renaming_a_safe_module_to_a_forbidden_name_is_allowed():
+    src = "import unittest as os\n\n\n# AC1: x\ndef test_a():\n    os.TestCase\n"
+    assert check_source("tests/test_x.py", src) == []
+
+
+def test_a_string_naming_main_and_another_dunder_is_refused():
+    src = "def test_a():\n    '__main__ __class__'\n"
+    assert check_source("tests/test_x.py", src) == ["tests/test_x.py: line 2 has a string naming a dunder attribute"]
+
+
+def test_stdlib_names_that_match_forbidden_modules_are_allowed():
+    src = "from datetime import time\nimport datetime\n\n\ndef test_a():\n    time(12)\n    datetime.time(1)\n"
+    assert check_source("tests/test_x.py", src, local_modules={"app"}) == []
+
+
+def test_a_project_attribute_that_is_not_a_forbidden_module_is_allowed():
+    src = "import app\n\n\ndef test_a():\n    app.payments.refund\n"
+    assert check_source("tests/test_x.py", src, local_modules={"app"}) == []

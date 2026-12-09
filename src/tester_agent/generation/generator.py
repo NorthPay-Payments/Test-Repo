@@ -44,7 +44,10 @@ NEVER_IMPORT_FROM = frozenset({"unittest.mock", "pytest.monkeypatch"})
 FORBIDDEN_NAMES = frozenset({
     "eval", "exec", "compile", "__import__", "open", "input", "breakpoint", "getattr", "setattr",
     "delattr", "vars", "globals", "locals", "__builtins__", "exit", "quit", "help", "memoryview",
+    "importorskip",
 })
+# Attributes refused on any object: pytest.importorskip("os") imports any module by name.
+FORBIDDEN_ATTRS = frozenset({"importorskip"})
 ALLOWED_DUNDERS = frozenset({"__name__", "__init__"})
 _DUNDER = re.compile(r"__\w+__")
 _CRITERION = re.compile(r"\bAC\d+\b")
@@ -104,8 +107,18 @@ def _dotted(node: ast.AST) -> str:
     return ".".join(reversed(parts))
 
 
+def _through_project(name: str, local_modules: frozenset[str], approved: frozenset[str]) -> bool:
+    """A forbidden module reached through a project or approved module, e.g. app.os.
+
+    Only for those: a stdlib name such as datetime.time is a class, not the time module."""
+    parts = name.split(".")
+    return (parts[0] in local_modules or parts[0] in approved) and any(p in NEVER_IMPORT for p in parts[1:])
+
+
 def _module_allowed(name: str, local_modules: frozenset[str], approved: frozenset[str]) -> bool:
     top = name.split(".")[0]
+    if _through_project(name, local_modules, approved):
+        return False
     if top in NEVER_IMPORT or name in NEVER_IMPORT_FROM or any(name.startswith(m + ".") for m in NEVER_IMPORT_FROM):
         return False
     return top in SAFE_STDLIB or top in TEST_FRAMEWORKS or top in local_modules or top in approved
@@ -155,14 +168,16 @@ def check_source(path: str, source: str, *, local_modules=frozenset(), approved=
                 problems.append(f"{path}: line {node.lineno} uses '{real}' (as '{node.id}'), from a forbidden module")
             elif node.id in NEVER_IMPORT and node.id not in bound:
                 problems.append(f"{path}: line {node.lineno} uses '{node.id}', a forbidden module")
+            elif _DUNDER.fullmatch(node.id) and node.id not in ALLOWED_DUNDERS:
+                problems.append(f"{path}: line {node.lineno} uses '{node.id}', which generated tests may not use")
         elif isinstance(node, ast.Attribute):
-            if _DUNDER.fullmatch(node.attr) and node.attr not in ALLOWED_DUNDERS:
+            if node.attr in FORBIDDEN_ATTRS or _DUNDER.fullmatch(node.attr) and node.attr not in ALLOWED_DUNDERS:
                 problems.append(f"{path}: line {node.lineno} uses '{node.attr}', which generated tests may not use")
             dotted = _dotted(node)
             head = dotted.split(".")[0] if dotted else ""
             if head in bound:
                 resolved = bound[head] + dotted[len(head):]
-                if resolved.split(".")[0] in NEVER_IMPORT:
+                if resolved.split(".")[0] in NEVER_IMPORT or _through_project(resolved, local_modules, approved):
                     problems.append(f"{path}: line {node.lineno} calls '{resolved}', which generated tests may not use")
         elif (isinstance(node, ast.Constant) and isinstance(node.value, str)
               and any(m not in ALLOWED_DUNDERS and m != "__main__" for m in _DUNDER.findall(node.value))):

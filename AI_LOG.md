@@ -991,3 +991,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Re-ran the reviewer's exact 8 inputs: all refused. The recording's style (`ApiTestCase`, `super().__init__`, `if __name__ == "__main__"`) still passes, and its 6 tests still pass on the correct change and catch the seeded defect. Each coverage-gap test fails when its mutant is applied by hand (11 of 11). Full suite passes; Ruff and Bandit clean. |
 | What I changed and why | Changed approach from a denylist to an allowlist, because blocking only the 8 known inputs would leave others open. Recorded that the AST check is a first filter: the project's own modules are allowed whole and no static check is airtight, so S2.2 must run generated tests in a sandbox. |
 | Outcome | Pushed to PR #35 for re-review. Switching off each rule in turn showed most bypasses are caught by two rules (module ban and alias resolution), and that alias tracking for `from x import a as b` changes no result today because every module with a dangerous member is banned; it is kept, and commented, as a second layer for when the allowlist grows. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 85 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S1.2 second review round: three more check_source gaps (PR #35) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | The reviewer's recheck confirmed all 8 original bypasses fixed and listed three still open (`pytest.importorskip` imports any module; bare dunder names like `__loader__`; `os` reached through a project module), plus 2 tests for the alias and string checks; "yes" to fixing them in #35. |
+| What the AI produced | `importorskip` refused as a name and as an attribute; the dunder rule now applies to bare names (only `__name__` and `__init__` allowed); a forbidden module reached through a project or approved module (`from app import os`, `import app.os`, `app.os.system`, `helpers.subprocess`) is refused at import and at use. 10 new bypass tests and 4 tests of inputs that must still pass (a safe module renamed to a forbidden name, a string naming `__main__` with another dunder, `datetime.time`, a harmless project attribute). |
+| What I verified | The 10 new bypass tests fail on the previous code and pass now. 15 hand-applied mutants on the changed lines: 15 killed. Full suite passes; Ruff clean. |
+| What I changed and why | Checked the "through a project module" rule only for project and approved modules, not the standard library, because `datetime.time` is a class and must stay allowed. |
+| Outcome | Pushed to PR #35. A module re-exported under another name inside the project (e.g. `sp = subprocess` in app) cannot be seen statically; S2.2's sandbox remains the real boundary. |
