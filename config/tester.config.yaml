@@ -23,7 +23,7 @@ checks:
 llm:
   provider: mock           # mock | replay | gemini | ollama (ADR-0003); tests and CI use mock
   responses_dir: ../evaluation/recordings
-  prompt_template: ../prompts/test_generation.v1.md
+  prompt_template: ../src/tester_agent/prompts/test_generation.v1.md
   gemini_model: gemini-3.1-flash-lite
   ollama_model: qwen2.5:7b
   ollama_host: http://localhost:11434
