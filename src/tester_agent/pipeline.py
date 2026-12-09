@@ -114,10 +114,12 @@ class TesterAgent:
                                 criteria=[(c.id, c.text) for c in criteria], api=api,
                                 write_roots=write_roots, feedback=feedback)
 
+        # Contract section 2: a missing constraint fails closed, so no max_iterations means
+        # no repair attempts (one attempt), never a permissive default.
         max_iterations = task.constraints.max_iterations
         generated = generate_tests(
             client, prompt_for, repo=repo, write_roots=write_roots, criterion_ids=[c.id for c in criteria],
-            max_iterations=2 if max_iterations is None else max_iterations,
+            max_iterations=0 if max_iterations is None else max_iterations,
             local_modules=_local_modules(repo), approved=frozenset(self._approved_dependencies),
         )
         if not generated.ok:

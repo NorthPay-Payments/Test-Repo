@@ -1257,3 +1257,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | No `untestable_criterion` on any ticket, including the canned plan without commas (fixed in #33). The nine passes are stopped by Team 4's stand-in agents or manager guardrails before reaching the Tester. |
 | What I changed and why | Did not return `succeeded` early by running only the repo's existing tests: with no generated test per criterion, that would contradict our own contract (an untested criterion is inconclusive). S1.2, S2.2 and S2.3 turn the four misses into passes. |
 | Outcome | Small docs PR; epic E0 (#24) updated. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 92 / Dec 9, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Consistency sweep: missing `max_iterations` fails closed; README brought up to date |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "any more inconsistencies?" after verifying #36; "yes" to fixing the two on main in one PR. |
+| What the AI produced | The pipeline filled a missing `constraints.max_iterations` with 2 retries, against contract section 2 ("a missing `max_iterations` means no repair attempts"); it now uses 0, so one attempt, and the test that pinned 3 attempts now pins 1. README: the intro no longer calls the repo an empty skeleton, the contract line says v1.0 frozen (envelopes stay "0.1"), the prompt is shown where it lives (inside the package), and `docs/design/` is listed. |
+| What I verified | 5 hand-applied mutants on the new default (1, 2, inverted test, always 0, no default): 5 killed; the flipped test fails on the old code. Every other path in the README tree exists. Full suite passes; Ruff clean. The sweep also checked epics, contract samples, AI_LOG numbering, pending modules, config copies and Sprint 2 planning: consistent. |
+| What I changed and why | Left S1.2's "one test of the required behaviour and one of the rejected case" criterion for the PO: the prompt asks for it, but nothing can reliably check it, so the wording should change rather than the code. The ADD's stale baseline is Gueris's follow-up. |
+| Outcome | PR for review. |
