@@ -1285,3 +1285,59 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Pipeline test and an adapter test that also runs Team 4's `validate_result` on the result. 7 hand-applied mutants on the provider check: 6 killed at first; the survivor (dropping `replay` from the built providers) is killed by a new test that mock and replay get past the check. Full suite passes; Ruff clean. |
 | What I changed and why | Withdrew my claim that ADR-0002 should be Accepted: it names its own condition (pytest collects Target_Repo's tests unchanged), which is not done yet, so Proposed is right; that check runs the instructor's code and belongs to S2.2. Left the unused `python-dotenv` dependency for the Gemini story. |
 | Outcome | Added to PR #37. |
+
+---
+
+| Field | Nicholas Taormina |
+|---|---|
+| Entry # / date | 89 / Dec 8, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
+| Slice | S2.3 T2.3.1 verdict rules and T2.3.4 status mapping |
+| Development stage | Building the agent (implementation and testing) |
+| Prompt (verbatim or summarized) | After Ryan's plan (S2.3 verdict rules first, then S2.2; mutation-test every PR with logic): "Walk me through step-by-step on completing S2.3" |
+| What the AI produced | Split the 9 verdict tests out of `test_verdict_and_defects.py`, which stays skipped until S2.2's types exist, into `test_verdict_rules.py`. Implemented `reporting/report.py`: `CheckRecord`, `Finding`, `is_blocking`, `decide_verdict`, `status_for_verdict`, `error_code_for_verdict`, plus 28 new test cases. Full suite 639 passed; Ruff and Bandit clean. cosmic-ray on `report.py`: 100 mutants, 30 survived; the 5 real gaps (mutable records, `is` instead of `==`/`!=`, `<` instead of `!=`) were killed with tests, and a negative flaky count now raises. Final run: 108 mutants, 25 survived, all equivalent (22 type hints never evaluated, 3 comparisons that cannot differ on valid input). After my decision, removed `not_applicable` from `_TRUSTED_STATUSES` and replaced its pass test with two tests (required → inconclusive, optional → pass); re-ran the suite (639 passed) and cosmic-ray (same 108 / 25 equivalent). |
+| What I verified | read `report.py` against the S2.3 criteria, contract §5 and ADR-0005; applied the patch and ran the tests on my machine. |
+| What I changed and why | A required check that returns `not_applicable` no longer counts as a pass; it is now inconclusive and goes to a human. Reason: "nothing in scope" is not evidence the change is safe, and per ADR-0005, not run is never a pass; if a check is expected to have nothing in scope, the caller should mark it optional. |
+| Outcome | Modified (`not_applicable` rule). PR from s2.3-verdict-rules to main. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 90 / Dec 9, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S2.3 review: mutation testing and two fail-open edge cases (PR #36) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | Run mutation testing on #36 (logic change) and review it; "we will make the changes" on Nick's branch, then merge main. |
+| What the AI produced | Two fixes in `decide_verdict`: with no required check recorded (an empty list, or optional checks only) the verdict is inconclusive, not "every required check ran and passed"; NaN coverage (0 of 0 measurable lines) counts as not measured instead of slipping past the threshold. Checks are read once into a list. Three tests. Main merged in; Nick's AI_LOG entry renumbered 85 to 89, because #35 had taken 85. |
+| What I verified | A cosmic-ray run on Nick's `report.py` killed 83 of 108 mutants; the 25 survivors are equivalent (22 type hints under `from __future__ import annotations`, and 3 that need inputs the code already refuses or never passes: severity order, a negative flaky count, a zero count). Each new test fails without its fix, including the generator test when `list(checks)` is removed. Full suite passes; Ruff clean. |
+| What I changed and why | Kept Nick's rules and test split as they are: the 5 defect-collection tests stay pending in `test_verdict_and_defects.py` (I first misread the diff as a deletion and withdrew that point). |
+| Outcome | Pushed to PR #36 for Nick and review. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 91 / Dec 9, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S2.3: one blocking rule for every category; ADR-0005 and backlog test name aligned (PR #36) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "verify 36. make sure it agrees with everything we've done"; then the choice "low only" for which defects may ride along on a `succeeded` result. |
+| What the AI produced | Checked #36 against S2.3's criteria, ADR-0004, ADR-0005, contract section 5, `security/status.py`, the config and the pending tests. Found one disagreement: ADR-0005 and #36 let a medium test-quality defect pass, while ADR-0004, S3.1 and contract section 5 make test-quality notes (surviving mutants) low. `is_blocking` is now `severity != "low"` for every category; ADR-0005's consequence updated with the reason; the medium test-quality and JSON-comparison tests flipped; `test_fail_wins_over_inconclusive` renamed to the backlog's `test_fail_takes_precedence_over_inconclusive`. |
+| What I verified | 5 hand-applied mutants on the new rule (`==`, `is not`, `!= "medium"`, `True`, `> "low"`): 5 killed. Full suite passes; Ruff clean. |
+| What I changed and why | First proposed widening the contract to "low or medium"; reading ADR-0004 and S3.1 showed nothing produces a medium test-quality defect and that ADR-0005's line predated S4.2, so the ADR changed instead of the contract. Logic change agreed by the Tech Lead; Nick (PO) to confirm on the PR. |
+| Outcome | Pushed to PR #36. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 94 / Dec 9, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S2.3: coverage as fractions, and a wrong unit raises (PR #36, decision 3) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | A reviewer's mutation run on #36 found no test gaps (24 equivalent survivors), but by hand found that a NaN threshold, or a threshold of 0.8 passed where 80 was meant, makes `decide_verdict` pass any change with no warning. "now" to fixing it on the branch. |
+| What the AI produced | `decide_verdict` takes `coverage` and `coverage_threshold` as fractions (0 to 1), as config already stores them, so the caller converts nothing. A NaN threshold, or either value outside 0 to 1 (a percentage passed by mistake), raises `ValueError` like decision 5's other Tester bugs; NaN coverage stays "not measured". Reasons still read in percent ("79.99 % is below 80 %"). Tests converted to fractions; 16 new cases, including the reviewer's two inputs and the config default used unchanged. |
+| What I verified | The new cases fail on the previous code (11 failures). 11 hand-applied mutants on the new checks, including `not (value < 0 or value > 1)` (which lets NaN through): 11 killed. Full suite passes; Ruff clean. |
+| What I changed and why | Chose fractions over percent-with-range-check: with percent, a threshold of 0.8 is a valid 0.8 % and can only be caught by banning thresholds below 1; with fractions every unit mix-up raises. This settles decision 3 of #36 the other way; Nick (S2.3 owner) and Gueris (thresholds, per the RACI) to confirm. |
+| Outcome | Pushed to PR #36. |
