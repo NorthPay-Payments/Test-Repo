@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from importlib import resources
+from pathlib import Path
 from time import perf_counter
 from typing import Any
 
@@ -7,6 +9,13 @@ from tester_agent.config import TesterConfig
 from tester_agent.contract.models import ResultEnvelope, TaskEnvelope
 from tester_agent.contract.validation import parse_task, validate_result
 from tester_agent.generation.criteria import clarification_questions, parse_all
+from tester_agent.generation.generator import (
+    PROMPT_VERSION,
+    api_shape,
+    build_prompt,
+    criteria_by_test,
+    generate_tests,
+)
 from tester_agent.guardrails.preflight import (
     commit_problem,
     load_approval_records,
@@ -14,18 +23,21 @@ from tester_agent.guardrails.preflight import (
     protected_branch_problem,
 )
 from tester_agent.guardrails.scope import TEST_ROOTS, effective_write_roots
-from tester_agent.llm.clients import MockLLM
+from tester_agent.llm.clients import NoRecording, ReplayLLM
 from tester_agent.step_logger import StepLogger
 
 
 class TesterAgent:
     __test__ = False  # This is an agent, not a pytest test class.
 
-    def __init__(self, config: TesterConfig, approvals: list[Any] | None = None):
+    def __init__(self, config: TesterConfig, approvals: list[Any] | None = None,
+                 approved_dependencies: list[str] | None = None):
         """``approvals``: the approval records Team 4 passes in its trusted config
-        (see adapter.py). When None, a standalone run reads ``config.approvals.file``."""
+        (see adapter.py). When None, a standalone run reads ``config.approvals.file``.
+        ``approved_dependencies``: packages generated tests may import (Team 4's config)."""
         self.config = config
         self._approvals = approvals
+        self._approved_dependencies = [d for d in (approved_dependencies or []) if isinstance(d, str)]
 
     def run(self, task: TaskEnvelope | dict | str | bytes) -> ResultEnvelope:
         start = perf_counter()
@@ -78,22 +90,85 @@ class TesterAgent:
             return _result(task, start, "needs_clarification", message, "untestable_criterion", message)
 
         # Guardrails come first: a missing approval blocks even with an unbuilt provider.
-        if self.config.llm.provider != "mock":
+        if self.config.llm.provider not in ("mock", "replay"):
             raise NotImplementedError(f"LLM provider not implemented: {self.config.llm.provider}")
 
-        # Exercise the provider without claiming to generate or execute tests.
-        MockLLM().generate("Walking skeleton provider probe")
-        logger.log_step("checks", "not_run")
+        # S1.2: generate tests from the criteria. Nothing is written into the workspace here.
+        criteria = parse_all(task.inputs.task_spec.acceptance)
+        try:
+            client = ReplayLLM(self.config.llm.responses_dir, task.inputs.ticket_id, task.inputs.task_spec.id)
+        except NoRecording:
+            logger.log_step("generation", "not_run")
+            return _result(
+                task, start, "needs_clarification",
+                "No tests could be generated for this task yet (no recorded model reply), so nothing was verified.",
+                "inconclusive", "Verification checks are not implemented yet.",
+            )
+        repo = self.config.repository.path
+        write_roots = effective_write_roots(task.constraints.allowed_paths, TEST_ROOTS)
+        template = _prompt_template(self.config.llm.prompt_template)
+        api = {path: api_shape(source) for path, source in _source_files(repo).items()}
 
+        def prompt_for(feedback: list[str]) -> str:
+            return build_prompt(template, ticket_id=task.inputs.ticket_id, task_title=task.inputs.task_spec.title,
+                                criteria=[(c.id, c.text) for c in criteria], api=api,
+                                write_roots=write_roots, feedback=feedback)
+
+        max_iterations = task.constraints.max_iterations
+        generated = generate_tests(
+            client, prompt_for, repo=repo, write_roots=write_roots, criterion_ids=[c.id for c in criteria],
+            max_iterations=2 if max_iterations is None else max_iterations,
+            local_modules=_local_modules(repo), approved=frozenset(self._approved_dependencies),
+        )
+        if not generated.ok:
+            logger.log_step("generation", "failed")
+            summary = (f"Could not generate safe tests in {generated.attempts} attempt(s); "
+                       f"prompt {PROMPT_VERSION}.")
+            errors = [{"code": "test_generation_failed", "message": problem} for problem in generated.problems[:10]]
+            return _result(task, start, "failed", summary, errors=errors, iterations=generated.attempts)
+        logger.log_step("generation", "passed")
+        tests = sum(len(criteria_by_test(f.content)) for f in generated.files)
+
+        # Running the tests and the verdict are S2.2 and S2.3: until then nothing was verified.
+        logger.log_step("checks", "not_run")
         return _result(
             task, start, "needs_clarification",
-            "Walking skeleton: verification checks not implemented.",
-            "inconclusive", "Verification checks are not implemented yet.",
+            f"Generated {tests} test(s) in {len(generated.files)} file(s) covering "
+            f"{', '.join(c.id for c in criteria)} (prompt {PROMPT_VERSION}); running them is not implemented yet.",
+            "inconclusive", "Verification checks are not implemented yet.", iterations=generated.attempts,
         )
 
 
-def _result(task: TaskEnvelope, start: float, status: str, summary: str,
-            code: str, message: str) -> ResultEnvelope:
+def _prompt_template(configured: Path) -> str:
+    """The configured template, or the copy shipped in the package (pip installs)."""
+    path = Path(configured)
+    if path.is_file():
+        return path.read_text(encoding="utf-8")
+    return resources.files("tester_agent").joinpath(f"prompts/{PROMPT_VERSION}.md").read_text(encoding="utf-8")
+
+
+def _source_files(repo: Path, limit: int = 20) -> dict[str, str]:
+    """The project's own Python modules (not its tests), for the API shape in the prompt."""
+    files = {}
+    for path in sorted(Path(repo).glob("*.py"))[:limit]:
+        try:
+            files[path.name] = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+    return files
+
+
+def _local_modules(repo: Path) -> frozenset[str]:
+    """Module names generated tests may import: the project's top-level modules and the
+    existing test helpers in tests/ (for example test_api's ApiTestCase)."""
+    names = {p.stem for p in Path(repo).glob("*.py")}
+    names |= {p.name for p in Path(repo).iterdir() if p.is_dir() and (p / "__init__.py").is_file()}
+    names |= {p.stem for p in (Path(repo) / "tests").glob("*.py")} if (Path(repo) / "tests").is_dir() else set()
+    return frozenset(names)
+
+
+def _result(task: TaskEnvelope, start: float, status: str, summary: str, code: str = "",
+            message: str = "", *, errors: list[dict] | None = None, iterations: int = 0) -> ResultEnvelope:
     return validate_result({
         "contract_version": "0.1",
         "run_id": task.run_id,
@@ -102,6 +177,6 @@ def _result(task: TaskEnvelope, start: float, status: str, summary: str,
         "status": status,
         "outputs": {"tests_run": 0, "defects": [], "summary": summary},
         "artifacts": [],
-        "metrics": {"iterations": 0, "tokens": 0, "seconds": perf_counter() - start},
-        "errors": [{"code": code, "message": message}],
+        "metrics": {"iterations": iterations, "tokens": 0, "seconds": perf_counter() - start},
+        "errors": errors if errors is not None else [{"code": code, "message": message}],
     })
