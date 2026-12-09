@@ -1285,3 +1285,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | A cosmic-ray run on Nick's `report.py` killed 83 of 108 mutants; the 25 survivors are equivalent (22 type hints under `from __future__ import annotations`, and 3 that need inputs the code already refuses or never passes: severity order, a negative flaky count, a zero count). Each new test fails without its fix, including the generator test when `list(checks)` is removed. Full suite passes; Ruff clean. |
 | What I changed and why | Kept Nick's rules and test split as they are: the 5 defect-collection tests stay pending in `test_verdict_and_defects.py` (I first misread the diff as a deletion and withdrew that point). |
 | Outcome | Pushed to PR #36 for Nick and review. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 91 / Dec 9, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S2.3: one blocking rule for every category; ADR-0005 and backlog test name aligned (PR #36) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "verify 36. make sure it agrees with everything we've done"; then the choice "low only" for which defects may ride along on a `succeeded` result. |
+| What the AI produced | Checked #36 against S2.3's criteria, ADR-0004, ADR-0005, contract section 5, `security/status.py`, the config and the pending tests. Found one disagreement: ADR-0005 and #36 let a medium test-quality defect pass, while ADR-0004, S3.1 and contract section 5 make test-quality notes (surviving mutants) low. `is_blocking` is now `severity != "low"` for every category; ADR-0005's consequence updated with the reason; the medium test-quality and JSON-comparison tests flipped; `test_fail_wins_over_inconclusive` renamed to the backlog's `test_fail_takes_precedence_over_inconclusive`. |
+| What I verified | 5 hand-applied mutants on the new rule (`==`, `is not`, `!= "medium"`, `True`, `> "low"`): 5 killed. Full suite passes; Ruff clean. |
+| What I changed and why | First proposed widening the contract to "low or medium"; reading ADR-0004 and S3.1 showed nothing produces a medium test-quality defect and that ADR-0005's line predated S4.2, so the ADR changed instead of the contract. Logic change agreed by the Tech Lead; Nick (PO) to confirm on the PR. |
+| Outcome | Pushed to PR #36. |

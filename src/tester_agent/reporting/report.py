@@ -65,13 +65,11 @@ class Finding:
 
 
 def is_blocking(finding: Finding) -> bool:
-    """Critical and high always block: a succeeded result never carries them (contract section 5).
-    Medium blocks too, for example a Bandit Medium on an added line (S4.2), except a test-quality
-    note: the Builder cannot fix the Tester's own tests, so a medium surviving mutant may ride
-    along on a succeeded result (ADR-0005). Low never blocks."""
-    if finding.severity in ("critical", "high"):
-        return True
-    return finding.severity == "medium" and finding.category != TEST_QUALITY
+    """Medium and above block, whatever the category; low never blocks (contract section 5,
+    ADR-0005). Critical and high: a succeeded result never carries them. Medium: for example a
+    Bandit Medium on an added line (S4.2). A surviving mutant is a low ``test_quality`` note
+    (ADR-0004), so it rides along on a succeeded result without a category exception."""
+    return finding.severity != "low"
 
 
 def decide_verdict(

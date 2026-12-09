@@ -90,11 +90,11 @@ def test_low_defects_never_block():
     assert not is_blocking(_defect("low", "security"))
 
 
-def test_medium_test_quality_note_does_not_block():
-    """ADR-0005: a succeeded result may carry a medium note such as a surviving mutant,
-    because the Builder cannot fix the Tester's own tests."""
-    assert not is_blocking(_defect("medium", "test_quality"))
-    assert decide_verdict(GREEN, [_defect("medium", "test_quality")], 100.0, 80, 0, [])[0] == "pass"
+def test_medium_test_quality_defect_blocks():
+    """One rule for every category: medium and above block. A surviving mutant is a low
+    test-quality note (ADR-0004), and only low rides along on a succeeded result (contract section 5)."""
+    assert is_blocking(_defect("medium", "test_quality"))
+    assert decide_verdict(GREEN, [_defect("medium", "test_quality")], 100.0, 80, 0, [])[0] == "fail"
 
 
 @pytest.mark.parametrize("severity", ["critical", "high"])
@@ -104,16 +104,16 @@ def test_high_test_quality_defect_still_blocks(severity):
 
 
 def test_other_medium_categories_block():
-    """Only test-quality notes are let through at medium, whatever other categories S2.3 adds."""
+    """Whatever categories S2.3 adds, medium blocks."""
     assert is_blocking(_defect("medium", "validation"))
 
 
-def test_severity_and_category_read_from_json_are_compared_by_value():
-    """Severities and categories arrive from tool output (Bandit JSON, defect lists), not from
-    literals in our code, so they must be compared with == and !=, never with `is`."""
+def test_severity_read_from_json_is_compared_by_value():
+    """Severities arrive from tool output (Bandit JSON, defect lists), not from literals in our
+    code, so they must be compared with == and !=, never with `is`."""
     severity, category = json.loads('["medium", "security"]')
     assert is_blocking(_defect(severity, category))
-    severity, quality = json.loads('["medium", "test_quality"]')
+    severity, quality = json.loads('["low", "test_quality"]')
     assert not is_blocking(_defect(severity, quality))
 
 
@@ -140,7 +140,7 @@ def test_finding_with_unknown_severity_is_refused():
 
 # --- Order of rules and the reasons given -----------------------------------------------------
 
-def test_fail_wins_over_inconclusive():
+def test_fail_takes_precedence_over_inconclusive():
     """S2.3: when more than one rule applies, the first of fail, inconclusive, pass wins."""
     checks = [*GREEN, CheckRecord("static_analysis", "not_run", True)]
     assert decide_verdict(checks, [_defect()], None, 80, 2, ["AC1"])[0] == "fail"
