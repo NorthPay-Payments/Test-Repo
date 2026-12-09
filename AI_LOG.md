@@ -963,3 +963,16 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | With and without the comma, every pattern gives the same condition and response, with no trailing comma or space. Team 4's sample criterion is now testable and gets its over-limit scenario; their check now reports `inconclusive` (checks not built yet) instead of `untestable_criterion`. Full suite 543 passed. |
 | What I changed and why | After review: also made "THEN" optional in IF rules ("IF ..., THE SYSTEM SHALL ..."), the same trap as the comma. A cosmic-ray run does not mutate inside regex strings, so for this change it only showed the rest of `criteria.py` was unaffected; the evidence for the patterns is the tests plus nine hand-made regex mutants (comma required again, THEN required again, greedy condition, optional spaces), all now killed, two after adding tests for keywords glued to other words. A second review found "IF ..., then, THE SYSTEM SHALL ..." left ", then" on the condition, which silently dropped a refund rule's boundary scenario; THEN may now be followed by a comma, with three tests that fail without the fix. |
 | Outcome | Small PR to main. |
+---
+
+| Field | Nicholas Taormina |
+|---|---|
+| Entry # / date | 85 / Dec 8, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
+| Slice | S2.3 T2.3.1 verdict rules and T2.3.4 status mapping |
+| Development stage | Building the agent (implementation and testing) |
+| Prompt (verbatim or summarized) | After Ryan's plan (S2.3 verdict rules first, then S2.2; mutation-test every PR with logic): "Walk me through step-by-step on completing S2.3" |
+| What the AI produced | Split the 9 verdict tests out of `test_verdict_and_defects.py`, which stays skipped until S2.2's types exist, into `test_verdict_rules.py`. Implemented `reporting/report.py`: `CheckRecord`, `Finding`, `is_blocking`, `decide_verdict`, `status_for_verdict`, `error_code_for_verdict`, plus 28 new test cases. Full suite 639 passed; Ruff and Bandit clean. cosmic-ray on `report.py`: 100 mutants, 30 survived; the 5 real gaps (mutable records, `is` instead of `==`/`!=`, `<` instead of `!=`) were killed with tests, and a negative flaky count now raises. Final run: 108 mutants, 25 survived, all equivalent (22 type hints never evaluated, 3 comparisons that cannot differ on valid input). After my decision, removed `not_applicable` from `_TRUSTED_STATUSES` and replaced its pass test with two tests (required → inconclusive, optional → pass); re-ran the suite (639 passed) and cosmic-ray (same 108 / 25 equivalent). |
+| What I verified | read `report.py` against the S2.3 criteria, contract §5 and ADR-0005; applied the patch and ran the tests on my machine. |
+| What I changed and why | A required check that returns `not_applicable` no longer counts as a pass; it is now inconclusive and goes to a human. Reason: "nothing in scope" is not evidence the change is safe, and per ADR-0005, not run is never a pass; if a check is expected to have nothing in scope, the caller should mark it optional. |
+| Outcome | Modified (`not_applicable` rule). PR from s2.3-verdict-rules to main. |

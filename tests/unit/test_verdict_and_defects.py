@@ -1,10 +1,7 @@
 from tester_agent.execution import PytestRun, TestCase
 from tester_agent.reporting import (
-    CheckRecord,
     Finding,
     collect_defects,
-    decide_verdict,
-    status_for_verdict,
     to_contract_defect,
 )
 from tester_agent.reporting.report import criterion_for
@@ -14,50 +11,6 @@ from tester_agent.tools import CommandResult
 def _defect(sev="high", cat="functional"):
     """Internal finding: richer than the contract's defect (see to_contract_defect)."""
     return Finding(id="D1", severity=sev, category=cat, title="t", criterion=None, location=None, evidence="e")
-
-
-GREEN = [CheckRecord("pytest", "passed", True), CheckRecord("secret_scan", "passed", True)]
-
-
-def test_pass_when_everything_ran_and_passed():
-    assert decide_verdict(GREEN, [], 100.0, 80, 0, [])[0] == "pass"
-
-
-def test_blocking_defect_fails():
-    verdict, reasons = decide_verdict(GREEN, [_defect()], 100.0, 80, 0, [])
-    assert verdict == "fail" and "blocking" in reasons[0]
-
-
-def test_low_test_quality_defect_does_not_fail():
-    assert decide_verdict(GREEN, [_defect("low", "test_quality")], 100.0, 80, 0, [])[0] == "pass"
-
-
-def test_low_coverage_is_inconclusive():
-    """PO decision: below 80 % the Tester's own tests missed code, which the Builder cannot fix,
-    so the result is inconclusive (needs_clarification), not fail (which retries the Builder)."""
-    verdict, reasons = decide_verdict(GREEN, [], 50.0, 80, 0, [])
-    assert verdict == "inconclusive"
-    assert any("coverage" in r for r in reasons)
-
-
-def test_coverage_at_threshold_passes():
-    assert decide_verdict(GREEN, [], 80.0, 80, 0, [])[0] == "pass"
-
-
-def test_required_check_not_run_is_inconclusive_not_pass():
-    checks = [*GREEN, CheckRecord("static_analysis", "not_run", True, detail="bandit missing")]
-    verdict, reasons = decide_verdict(checks, [], 100.0, 80, 0, [])
-    assert verdict == "inconclusive" and "static_analysis" in reasons[0]
-
-
-def test_optional_check_not_run_still_passes():
-    checks = [*GREEN, CheckRecord("mutation", "not_run", False)]
-    assert decide_verdict(checks, [], 100.0, 80, 0, [])[0] == "pass"
-
-
-def test_flaky_and_untested_criteria_are_inconclusive():
-    assert decide_verdict(GREEN, [], 100.0, 80, 1, [])[0] == "inconclusive"
-    assert decide_verdict(GREEN, [], 100.0, 80, 0, ["AC3"])[0] == "inconclusive"
 
 
 def test_flaky_tests_are_not_reported_as_defects():
@@ -86,13 +39,6 @@ def test_criterion_traceability():
     assert criterion_for("tests/g.py::test_exact[0.00]", mapping, "") == "AC2"
     assert criterion_for("tests/g.py::test_other", mapping, "") is None
     assert criterion_for("tests/h.py::test_z", {}, "AC3 violated") == "AC3"
-
-
-def test_verdict_maps_to_team4_status():
-    """ADR-0005: Team 4 routes on status, so the verdict is folded into it."""
-    assert status_for_verdict("pass") == "succeeded"
-    assert status_for_verdict("fail") == "failed"
-    assert status_for_verdict("inconclusive") == "needs_clarification"
 
 
 def test_finding_becomes_builder_repair_defect():
