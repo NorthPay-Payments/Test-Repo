@@ -1341,3 +1341,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | The new cases fail on the previous code (11 failures). 11 hand-applied mutants on the new checks, including `not (value < 0 or value > 1)` (which lets NaN through): 11 killed. Full suite passes; Ruff clean. |
 | What I changed and why | Chose fractions over percent-with-range-check: with percent, a threshold of 0.8 is a valid 0.8 % and can only be caught by banning thresholds below 1; with fractions every unit mix-up raises. This settles decision 3 of #36 the other way; Nick (S2.3 owner) and Gueris (thresholds, per the RACI) to confirm. |
 | Outcome | Pushed to PR #36. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 95 / Dec 9, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S2.2 T2.2.0 (sandbox for generated tests, blocking) and T2.2.3 (tool runner, read-only git wrapper) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "S2.2 is the critical path ... lets start for him": start Nick's story with the blocking sandbox, so he can build the diff parser and runner (T2.2.1, T2.2.2) on it. |
+| What the AI produced | `tools/sandbox.py`: `Sandbox` copies the workspace (with the Builder's uncommitted patch) into a temp folder, leaving out `.git`, caches and every symlink; refuses a sandbox that overlaps the workspace; gives a scrubbed environment (only what Python needs to start, HOME and temp inside the sandbox, proxies pointed at a closed port, no user site-packages); cuts the network with `unshare --net` on Linux where user namespaces work, and says so through `network_isolated`; writes generated tests only through S2.1's `check_write`; removes everything afterwards. If it cannot be set up it raises `SandboxUnavailable`, for the caller to report `blocked_by_guardrail`. `run_command`: argument lists only (never a shell string), an allowlist of argv prefixes, a required positive timeout, and `CommandResult(argv, returncode, stdout, stderr, seconds, timed_out)` as the pending S2.3 tests expect. `tools/git.py` `run_git`: read-only subcommands only, refuses `--output` (it writes a file), and forces `--no-ext-diff --no-textconv` so the workspace's own `.git/config` cannot run a program. The pending coverage test now expects a fraction, matching #36. |
+| What I verified | 33 tests, including the 7 the backlog names for T2.2.0 and T2.2.3; 2 skip on Windows (symlinks need privileges; `unshare` is Linux only). 25 hand-applied mutants, one per protection: 25 killed. The diff-program test builds a repo whose own config names an external diff and a textconv program, and checks neither runs. Full suite passes; Ruff and Bandit clean. |
+| What I changed and why | Took the security-critical part (T2.2.0, T2.2.3) and left T2.2.1 and T2.2.2 to Nick, who owns S2.2. Network isolation is honest rather than promised: on Windows and where user namespaces are blocked it is off, and `network_isolated` says so. Found the `--output` and diff-program routes while reviewing my own "read-only" wrapper. |
+| Outcome | PR for Nick and review. |
