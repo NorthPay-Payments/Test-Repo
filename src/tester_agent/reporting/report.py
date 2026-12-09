@@ -14,6 +14,7 @@ the shared status that Team 4 routes on (contract section 5). The rules, first m
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
@@ -96,7 +97,11 @@ def decide_verdict(
         )
         return FAIL, [f"{_count(len(blocking), 'blocking defect')}: {listed}"]
 
+    checks = list(checks)
     reasons = []
+    if not any(check.required for check in checks):
+        # Not run is never pass: with no required check recorded there is no evidence at all.
+        reasons.append("no required check was recorded")
     for check in checks:
         if check.required and check.status not in _TRUSTED_STATUSES:
             detail = f": {check.detail}" if check.detail else ""
@@ -105,7 +110,8 @@ def decide_verdict(
         reasons.append(_count(flaky_count, "flaky test"))
     if untested_criteria:
         reasons.append("no test for " + ", ".join(untested_criteria))
-    if coverage_pct is None:
+    # NaN (e.g. 0 of 0 measurable lines) compares false with everything, so it would pass.
+    if coverage_pct is None or math.isnan(coverage_pct):
         reasons.append("changed-line coverage not measured")
     elif coverage_pct < coverage_threshold:
         reasons.append(f"changed-line coverage {coverage_pct:g} % is below {coverage_threshold:g} %")

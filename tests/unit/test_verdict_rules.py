@@ -1,8 +1,7 @@
 """Verdict rules (S2.3, T2.3.1 and T2.3.4; ADR-0005).
 
 Split from test_verdict_and_defects.py so these tests run now: that file also imports
-S2.2's runner types and the rest of S2.3, so conftest.py skips it until those exist.
-"""
+S2.2's runner types and the rest of S2.3, so conftest.py skips it until those exist."""
 
 import dataclasses
 import json
@@ -243,3 +242,25 @@ def test_verdict_maps_to_first_error_code():
 def test_unknown_verdict_is_refused(mapper):
     with pytest.raises(ValueError, match="verdict"):
         mapper("maybe")
+
+
+# --- No evidence is never a pass (review of #36) ---------------------------------------------
+
+@pytest.mark.parametrize("checks", [[], [CheckRecord("mutation", "passed", False)]])
+def test_no_required_check_is_inconclusive(checks):
+    """'Every required check ran and passed' must not be said when no required check ran."""
+    verdict, reasons = decide_verdict(checks, [], 100.0, 80, 0, [])
+    assert verdict == "inconclusive"
+    assert reasons == ["no required check was recorded"]
+
+
+def test_checks_given_as_a_generator_are_all_read():
+    """Looking for a required check must not use up the first one before the rules read it."""
+    checks = (c for c in [CheckRecord("static_analysis", "error", True), *GREEN])
+    assert decide_verdict(checks, [], 100.0, 80, 0, [])[0] == "inconclusive"
+
+
+def test_nan_coverage_is_not_measured():
+    """0 of 0 measurable lines gives NaN, which compares false with the threshold."""
+    verdict, reasons = decide_verdict(GREEN, [], float("nan"), 80, 0, [])
+    assert verdict == "inconclusive" and reasons == ["changed-line coverage not measured"]
