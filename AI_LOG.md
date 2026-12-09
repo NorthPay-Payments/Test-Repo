@@ -1299,3 +1299,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | 5 hand-applied mutants on the new rule (`==`, `is not`, `!= "medium"`, `True`, `> "low"`): 5 killed. Full suite passes; Ruff clean. |
 | What I changed and why | First proposed widening the contract to "low or medium"; reading ADR-0004 and S3.1 showed nothing produces a medium test-quality defect and that ADR-0005's line predated S4.2, so the ADR changed instead of the contract. Logic change agreed by the Tech Lead; Nick (PO) to confirm on the PR. |
 | Outcome | Pushed to PR #36. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 94 / Dec 9, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S2.3: coverage as fractions, and a wrong unit raises (PR #36, decision 3) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | A reviewer's mutation run on #36 found no test gaps (24 equivalent survivors), but by hand found that a NaN threshold, or a threshold of 0.8 passed where 80 was meant, makes `decide_verdict` pass any change with no warning. "now" to fixing it on the branch. |
+| What the AI produced | `decide_verdict` takes `coverage` and `coverage_threshold` as fractions (0 to 1), as config already stores them, so the caller converts nothing. A NaN threshold, or either value outside 0 to 1 (a percentage passed by mistake), raises `ValueError` like decision 5's other Tester bugs; NaN coverage stays "not measured". Reasons still read in percent ("79.99 % is below 80 %"). Tests converted to fractions; 16 new cases, including the reviewer's two inputs and the config default used unchanged. |
+| What I verified | The new cases fail on the previous code (11 failures). 11 hand-applied mutants on the new checks, including `not (value < 0 or value > 1)` (which lets NaN through): 11 killed. Full suite passes; Ruff clean. |
+| What I changed and why | Chose fractions over percent-with-range-check: with percent, a threshold of 0.8 is a valid 0.8 % and can only be caught by banning thresholds below 1; with fractions every unit mix-up raises. This settles decision 3 of #36 the other way; Nick (S2.3 owner) and Gueris (thresholds, per the RACI) to confirm. |
+| Outcome | Pushed to PR #36. |

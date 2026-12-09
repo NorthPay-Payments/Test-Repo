@@ -75,19 +75,25 @@ def is_blocking(finding: Finding) -> bool:
 def decide_verdict(
     checks: Iterable[CheckRecord],
     defects: Iterable[Finding],
-    coverage_pct: float | None,
+    coverage: float | None,
     coverage_threshold: float,
     flaky_count: int,
     untested_criteria: Sequence[str],
 ) -> tuple[str, list[str]]:
     """Return ``(verdict, reasons)``, the reasons most important first.
 
-    ``coverage_pct`` and ``coverage_threshold`` are percentages (0 to 100); config stores the
-    threshold as a fraction, so the caller multiplies by 100. ``coverage_pct`` is None when
-    no coverage was measured (S2.2), which can never pass.
+    ``coverage`` and ``coverage_threshold`` are fractions (0.0 to 1.0), like config's
+    ``checks.coverage_threshold``, so nothing is converted. ``coverage`` is None, or NaN
+    (0 of 0 measurable lines), when no coverage was measured (S2.2), which can never pass.
+    A value outside 0 to 1, or a NaN threshold, is a Tester bug (for example a percentage
+    passed by mistake) and raises, so a wrong unit can never quietly pass a change.
     """
     if flaky_count < 0:
         raise ValueError(f"flaky_count cannot be negative, got {flaky_count}")
+    if not _is_fraction(coverage_threshold):
+        raise ValueError(f"coverage_threshold must be a fraction from 0 to 1, got {coverage_threshold!r}")
+    if coverage is not None and not math.isnan(coverage) and not _is_fraction(coverage):
+        raise ValueError(f"coverage must be a fraction from 0 to 1, got {coverage!r}")
     blocking = [d for d in defects if is_blocking(d)]
     if blocking:
         listed = ", ".join(
@@ -109,10 +115,10 @@ def decide_verdict(
     if untested_criteria:
         reasons.append("no test for " + ", ".join(untested_criteria))
     # NaN (e.g. 0 of 0 measurable lines) compares false with everything, so it would pass.
-    if coverage_pct is None or math.isnan(coverage_pct):
+    if coverage is None or math.isnan(coverage):
         reasons.append("changed-line coverage not measured")
-    elif coverage_pct < coverage_threshold:
-        reasons.append(f"changed-line coverage {coverage_pct:g} % is below {coverage_threshold:g} %")
+    elif coverage < coverage_threshold:
+        reasons.append(f"changed-line coverage {_percent(coverage)} is below {_percent(coverage_threshold)}")
     if reasons:
         return INCONCLUSIVE, reasons
     return PASS, ["every required check ran and passed"]
@@ -132,6 +138,15 @@ def _known(verdict: str) -> str:
     if verdict not in _STATUS:
         raise ValueError(f"unknown verdict {verdict!r}; use pass, fail or inconclusive")
     return verdict
+
+
+def _is_fraction(value: float) -> bool:
+    """0 to 1 inclusive; NaN is not (every comparison with NaN is false)."""
+    return 0 <= value <= 1
+
+
+def _percent(fraction: float) -> str:
+    return f"{round(fraction * 100, 2):g} %"
 
 
 def _count(n: int, noun: str) -> str:
