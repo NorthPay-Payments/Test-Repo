@@ -2,7 +2,7 @@
 
 > CSCI-665 capstone: Multi-Agent SDLC Architecture. NorthPay is a *simulated* payments company, and all data is synthetic.
 
-This repository is the **initial skeleton** for the Tester Agent. It sets out the folder and file structure only. Every file except this README is an empty placeholder for the team to fill in during the sprints.
+This repository is the Tester Agent, built sprint by sprint. Envelope validation, Team 4's entry point, guardrails, criteria parsing, safe test generation, secret scanning and static analysis are implemented; running the tests, coverage, the verdict and mutation testing are in progress (see [the backlog](docs/backlog/BACKLOG.md) and the epic issues). Files still empty are placeholders for stories not built yet.
 
 ## Tester Agent charter
 
@@ -42,14 +42,13 @@ northpay-tester-agent/
 ├── config/
 │   └── tester.config.yaml         Trusted settings from the Orchestrator (repo path, check commands, approvals)
 ├── contracts/
-│   ├── TESTER_CONTRACT.md         Interface contract v0.1 (draft for agreement with Team 4)
+│   ├── TESTER_CONTRACT.md         Interface contract v1.0, frozen with Team 4 (envelopes stay "0.1")
 │   ├── schemas/                   JSON Schemas for the task and result envelopes
 │   ├── samples/input/             Sample valid and invalid task envelopes
 │   ├── samples/output/            Sample results, one per status
 │   └── upstream/                  Builder contract (what the Tester consumes)
-├── prompts/
-│   └── test_generation.v1.md      Versioned prompt for test generation
 ├── src/tester_agent/
+│   ├── prompts/test_generation.v1.md  Versioned prompt for test generation (shipped in the package)
 │   ├── pipeline.py                End-to-end flow: input → tests → checks → report
 │   ├── cli.py                     Command-line entry point
 │   ├── config.py                  Loads trusted configuration
@@ -75,6 +74,7 @@ northpay-tester-agent/
 │   ├── plan/PROJECT_PLAN.md       Vision, roles, RACI, sprint plan, risk register, DoR/DoD
 │   ├── backlog/BACKLOG.md         Epics → user stories → tasks
 │   ├── adr/                       Architecture decision records
+│   ├── design/                    Tester section of the Architecture Design Document, AI usage note
 │   ├── diagrams/                  DFD Level 0 and 1, capability/technology view, sequence
 │   ├── sprints/                   Sprint reviews, retrospectives, board snapshots, velocity
 │   └── ai-report/                 AI-Assisted Development Report
@@ -100,7 +100,7 @@ $env:TESTER_LLM = "mock"; pytest
 ruff check src tests
 ```
 
-For a real model, copy `.env.example` to `.env` and set `GEMINI_API_KEY` there (never commit it; ADR-0003).
+Only the `mock` and `replay` model clients are built so far; `replay` reads recorded replies from `evaluation/recordings/`. Gemini and Ollama (ADR-0003) are a Sprint 3 story: until then any other `TESTER_LLM` gives a `failed` / `provider_unavailable` result. When Gemini lands, its key goes in the environment as `GEMINI_API_KEY` (see `.env.example`), never in a committed file.
 
 Installed with pip (as Team 4 does), the Tester uses the default settings shipped inside the package (`src/tester_agent/tester.config.yaml`); a source checkout uses `config/tester.config.yaml`. Set `TESTER_CONFIG` to the path of your own file to override both.
 

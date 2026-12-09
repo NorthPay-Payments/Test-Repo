@@ -259,12 +259,13 @@ def test_the_model_sees_the_projects_api_but_not_its_code(correct_env, monkeypat
     assert 0 <= result.metrics.seconds < 60
 
 
-def test_without_max_iterations_generation_tries_three_times(make_env):
+def test_without_max_iterations_generation_makes_one_attempt(make_env):
+    """Contract section 2: a missing max_iterations means no repair attempts, not a default."""
     env = make_env(responses={"NP-101": "not json"})
     task = env.envelope().model_dump(exclude_none=True)
     task["constraints"].pop("max_iterations", None)
     result = TesterAgent(env.cfg).run(task)
-    assert result.status == "failed" and result.metrics.iterations == 3
+    assert result.status == "failed" and result.metrics.iterations == 1
 
 
 def test_only_real_packages_count_as_project_modules(tmp_path):
