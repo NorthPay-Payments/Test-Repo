@@ -100,7 +100,7 @@ $env:TESTER_LLM = "mock"; pytest
 ruff check src tests
 ```
 
-For a real model, copy `.env.example` to `.env` and set `GEMINI_API_KEY` there (never commit it; ADR-0003).
+Only the `mock` and `replay` model clients are built so far; `replay` reads recorded replies from `evaluation/recordings/`. Gemini and Ollama (ADR-0003) are a Sprint 3 story: until then any other `TESTER_LLM` gives a `failed` / `provider_unavailable` result. When Gemini lands, its key goes in the environment as `GEMINI_API_KEY` (see `.env.example`), never in a committed file.
 
 Installed with pip (as Team 4 does), the Tester uses the default settings shipped inside the package (`src/tester_agent/tester.config.yaml`); a source checkout uses `config/tester.config.yaml`. Set `TESTER_CONFIG` to the path of your own file to override both.
 

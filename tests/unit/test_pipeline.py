@@ -70,11 +70,20 @@ def test_pipeline_calls_mock_without_network_or_api_key(correct_env, monkeypatch
     assert result.errors[0].code == "inconclusive"
 
 
-def test_pipeline_rejects_unimplemented_provider(correct_env):
+def test_unimplemented_provider_is_a_failed_result_not_an_exception(correct_env):
+    """Contract section 5: Team 4 gets failed with a code, never an exception."""
     correct_env.cfg.llm.provider = "gemini"
+    result = TesterAgent(correct_env.cfg).run(correct_env.envelope())
+    assert result.status == "failed"
+    assert result.errors[0].code == "provider_unavailable"
+    assert "gemini" in result.errors[0].message and result.outputs.tests_run == 0
 
-    with pytest.raises(NotImplementedError, match="gemini"):
-        TesterAgent(correct_env.cfg).run(correct_env.envelope())
+
+@pytest.mark.parametrize("provider", ["mock", "replay"])
+def test_built_providers_get_past_the_provider_check(correct_env, provider):
+    correct_env.cfg.llm.provider = provider
+    result = TesterAgent(correct_env.cfg).run(correct_env.envelope())
+    assert not result.errors or result.errors[0].code != "provider_unavailable"
 
 
 def test_missing_approval_blocks_before_provider_check(correct_env):

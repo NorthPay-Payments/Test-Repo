@@ -90,8 +90,12 @@ class TesterAgent:
             return _result(task, start, "needs_clarification", message, "untestable_criterion", message)
 
         # Guardrails come first: a missing approval blocks even with an unbuilt provider.
+        # Contract section 5: the Tester failing is a failed result with a code, never an
+        # exception into Team 4's orchestrator (which would only record an agent error).
         if self.config.llm.provider not in ("mock", "replay"):
-            raise NotImplementedError(f"LLM provider not implemented: {self.config.llm.provider}")
+            message = f"LLM provider not implemented: {self.config.llm.provider} (use mock or replay)"
+            logger.log_step("provider", "failed")
+            return _result(task, start, "failed", message, "provider_unavailable", message)
 
         # S1.2: generate tests from the criteria. Nothing is written into the workspace here.
         criteria = parse_all(task.inputs.task_spec.acceptance)

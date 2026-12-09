@@ -1271,3 +1271,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | 5 hand-applied mutants on the new default (1, 2, inverted test, always 0, no default): 5 killed; the flipped test fails on the old code. Every other path in the README tree exists. Full suite passes; Ruff clean. The sweep also checked epics, contract samples, AI_LOG numbering, pending modules, config copies and Sprint 2 planning: consistent. |
 | What I changed and why | Left S1.2's "one test of the required behaviour and one of the rejected case" criterion for the PO: the prompt asks for it, but nothing can reliably check it, so the wording should change rather than the code. The ADD's stale baseline is Gueris's follow-up. |
 | Outcome | PR for review. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 93 / Dec 9, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Consistency sweep, second pass: unbuilt provider, README model setup, ADR-0003 dates (PR #37) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "any more inconsistencies?" a second time; "yes" to adding the fixes to #37. |
+| What the AI produced | An unbuilt provider (`TESTER_LLM=gemini` or `ollama`) raised `NotImplementedError` straight through `adapter.run` into Team 4's orchestrator; it now returns `failed` / `provider_unavailable`, as contract section 5 asks of Tester failures (its list of codes is "e.g.", so the frozen contract is unchanged). README: the real-model paragraph said to set `GEMINI_API_KEY` in `.env`, but no real provider exists and nothing loads `.env`; it now says mock and replay only, Gemini in Sprint 3. ADR-0003: "measured in Sprint 2" changed to Sprint 3, matching L4 on epic #1. |
+| What I verified | Pipeline test and an adapter test that also runs Team 4's `validate_result` on the result. 7 hand-applied mutants on the provider check: 6 killed at first; the survivor (dropping `replay` from the built providers) is killed by a new test that mock and replay get past the check. Full suite passes; Ruff clean. |
+| What I changed and why | Withdrew my claim that ADR-0002 should be Accepted: it names its own condition (pytest collects Target_Repo's tests unchanged), which is not done yet, so Proposed is right; that check runs the instructor's code and belongs to S2.2. Left the unused `python-dotenv` dependency for the Gemini story. |
+| Outcome | Added to PR #37. |
