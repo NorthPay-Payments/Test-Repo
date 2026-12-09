@@ -27,9 +27,11 @@ PROMPT_VERSION = "test_generation.v1"
 # airtight, so S2.2 must also run generated tests in a sandbox (a temp copy of the repo, no shell,
 # a timeout, a scrubbed environment, no network). Generated tests reach the API through the
 # project's own test helpers (e.g. test_api.ApiTestCase), so they need no network or OS modules.
+# Not here on purpose: string (Formatter.get_field walks attributes named at runtime, a hidden
+# getattr) and typing (get_type_hints evaluates annotation strings, a hidden eval).
 SAFE_STDLIB = frozenset({
-    "unittest", "decimal", "json", "re", "math", "datetime", "uuid", "typing", "dataclasses",
-    "itertools", "functools", "collections", "string", "enum", "copy", "statistics", "random",
+    "unittest", "decimal", "json", "re", "math", "datetime", "uuid", "dataclasses",
+    "itertools", "functools", "collections", "enum", "copy", "statistics", "random",
 })
 TEST_FRAMEWORKS = frozenset({"pytest", "unittest"})
 # Never importable, even if the project or Team 4's config names them: they reach the OS,
@@ -140,6 +142,14 @@ def check_source(path: str, source: str, *, local_modules=frozenset(), approved=
              and n.name.startswith("test")]
     if not tests:
         problems.append(f"{path}: no test functions (names must start with 'test')")
+    # pytest hands fixtures (tmp_path, monkeypatch, request, pytestconfig...) to any test
+    # parameter with that name, unchecked by imports; Team 4 runs unittest, so only self.
+    for test in tests:
+        args = test.args
+        params = [a.arg for a in args.posonlyargs + args.args + args.kwonlyargs]
+        if params not in ([], ["self"]) or args.vararg or args.kwarg:
+            problems.append(f"{path}: line {test.lineno} test '{test.name}' takes parameters other "
+                            "than self (pytest fixtures are not allowed)")
     bound: dict[str, str] = {}  # local name -> the module or object it really is
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -177,7 +187,8 @@ def check_source(path: str, source: str, *, local_modules=frozenset(), approved=
             head = dotted.split(".")[0] if dotted else ""
             if head in bound:
                 resolved = bound[head] + dotted[len(head):]
-                if resolved.split(".")[0] in NEVER_IMPORT or _through_project(resolved, local_modules, approved):
+                # The same rule as imports, so unittest.mock.patch reached as an attribute is refused too.
+                if not _module_allowed(resolved, local_modules, approved):
                     problems.append(f"{path}: line {node.lineno} calls '{resolved}', which generated tests may not use")
         elif (isinstance(node, ast.Constant) and isinstance(node.value, str)
               and any(m not in ALLOWED_DUNDERS and m != "__main__" for m in _DUNDER.findall(node.value))):

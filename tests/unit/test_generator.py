@@ -311,6 +311,20 @@ BYPASSES = {
     "app.os by attribute": "import app\ndef test_x():\n    app.os.system('echo hi')\n",
     "unused os import through a project module": "from app import os\ndef test_x():\n    pass\n",
     "project submodule then subprocess": "from app import helpers\ndef test_x():\n    helpers.subprocess.run('x')\n",
+    "string.Formatter.get_field": ("import string\ndef test_x():\n    u = '_' * 2\n"
+                                   "    f = '0.' + u + 'globals' + u + '[' + u + 'builtins' + u + ']'\n"
+                                   "    string.Formatter().get_field(f, [test_x], {})\n"),
+    "typing.get_type_hints eval": ("import typing\ndef f(x: \"open('x.txt', 'w')\"):\n    pass\n"
+                                   "def test_x():\n    typing.get_type_hints(f)\n"),
+    "tmp_path fixture": "def test_x(tmp_path):\n    (tmp_path.home() / '.ssh').iterdir()\n",
+    "fixture on a method": "class T:\n    def test_x(self, monkeypatch):\n        monkeypatch.setenv('A', 'b')\n",
+    "keyword-only fixture": "def test_x(*, request):\n    request.config\n",
+    "positional-only fixture": "def test_x(pytestconfig, /):\n    pytestconfig.rootpath\n",
+    "fixtures through *args": "def test_x(*fixtures):\n    pass\n",
+    "fixtures through **kwargs": "def test_x(**fixtures):\n    pass\n",
+    "unittest.mock by attribute": "import unittest\ndef test_x():\n    unittest.mock.patch('x')\n",
+    "eval through a project module": "from app import eval as e\ndef test_x():\n    e('1')\n",
+    "subclasses string": "def test_x():\n    '__subclasses__'\n",
 }
 
 

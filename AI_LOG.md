@@ -1005,3 +1005,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | The 10 new bypass tests fail on the previous code and pass now. 15 hand-applied mutants on the changed lines: 15 killed. Full suite passes; Ruff clean. |
 | What I changed and why | Checked the "through a project module" rule only for project and approved modules, not the standard library, because `datetime.time` is a class and must stay allowed. |
 | Outcome | Pushed to PR #35. A module re-exported under another name inside the project (e.g. `sp = subprocess` in app) cannot be seen statically; S2.2's sandbox remains the real boundary. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 86 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S1.2 third review round: string.Formatter, pytest fixtures, unittest.mock attribute (PR #35) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | The reviewer's third check found `string.Formatter().get_field` reaching the real `__import__` through a field built at runtime, and pytest fixtures (`tmp_path.home()`) reaching the home directory; smaller: `unittest.mock.patch` reached as an attribute; and the 2 tests suggested last round were missing. "push". |
+| What the AI produced | `string` and `typing` removed from the safe standard-library list (`typing.get_type_hints` evaluates annotation strings, a hidden eval found while checking the report); test functions may take only `self` (no fixtures, keyword-only, positional-only, `*args` or `**kwargs`); attribute chains are checked with the same rule as imports, so `unittest.mock` is refused either way. 11 new bypass tests, including the reviewer's `from app import eval as e` and `'__subclasses__'` string. |
+| What I verified | Ran the `typing.get_type_hints` input for real: the annotation string was executed, and `check_source` accepted it before the fix. The 9 new bypass tests for the fixes fail on the previous code and pass now. Full suite passes; Ruff clean. |
+| What I changed and why | Agreed with the reviewer's verdict: three rounds of one closed route and another opened show the static check cannot be airtight. After this, #35 merges and the S2.2 sandbox (no network, scrubbed environment, no home-directory access) is the real protection. `from app import Path` stays for the sandbox: no static check can see a project module's exports. |
+| Outcome | Pushed to PR #35. A cosmic-ray run on `generator.py` was still going at push time; real survivors get tests in a follow-up commit. |
