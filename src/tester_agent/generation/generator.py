@@ -23,17 +23,30 @@ from tester_agent.guardrails.scope import ScopeViolation, check_write
 
 PROMPT_VERSION = "test_generation.v1"
 
-# Standard-library modules a generated test may import. Anything that reaches the network,
-# other processes or arbitrary files is left out on purpose (socket, subprocess, urllib, shutil...).
+# The AST check is an ALLOWLIST and a first filter only: a static check of Python can never be
+# airtight, so S2.2 must also run generated tests in a sandbox (a temp copy of the repo, no shell,
+# a timeout, a scrubbed environment, no network). Generated tests reach the API through the
+# project's own test helpers (e.g. test_api.ApiTestCase), so they need no network or OS modules.
 SAFE_STDLIB = frozenset({
     "unittest", "decimal", "json", "re", "math", "datetime", "uuid", "typing", "dataclasses",
-    "itertools", "functools", "collections", "string", "time", "threading", "http", "http.client",
-    "http.server", "io", "contextlib", "copy", "enum", "random", "statistics", "operator",
+    "itertools", "functools", "collections", "string", "enum", "copy", "statistics", "random",
 })
 TEST_FRAMEWORKS = frozenset({"pytest", "unittest"})
-FORBIDDEN_CALLS = frozenset({"eval", "exec", "compile", "__import__", "open", "input", "breakpoint"})
-FORBIDDEN_ATTRIBUTES = re.compile(r"^(?:os\.(?:system|popen|exec\w*|spawn\w*|fork\w*|kill|remove|unlink|"
-                                  r"rmdir|removedirs|rename|replace|chmod|chown)|shutil\.\w+|subprocess\.\w+)$")
+# Never importable, even if the project or Team 4's config names them: they reach the OS,
+# other processes, files, the network or arbitrary objects.
+NEVER_IMPORT = frozenset({
+    "os", "sys", "io", "subprocess", "socket", "shutil", "pathlib", "importlib", "builtins", "ctypes",
+    "threading", "multiprocessing", "asyncio", "time", "signal", "operator", "pickle", "marshal",
+    "http", "urllib", "urllib3", "requests", "httpx", "aiohttp", "ftplib", "smtplib", "tempfile",
+    "glob", "inspect", "gc", "code", "codeop", "runpy", "pty", "tty", "webbrowser",
+})
+NEVER_IMPORT_FROM = frozenset({"unittest.mock", "pytest.monkeypatch"})
+FORBIDDEN_NAMES = frozenset({
+    "eval", "exec", "compile", "__import__", "open", "input", "breakpoint", "getattr", "setattr",
+    "delattr", "vars", "globals", "locals", "__builtins__", "exit", "quit", "help", "memoryview",
+})
+ALLOWED_DUNDERS = frozenset({"__name__", "__init__"})
+_DUNDER = re.compile(r"__\w+__")
 _CRITERION = re.compile(r"\bAC\d+\b")
 _FENCE = re.compile(r"^\s*```[A-Za-z0-9_-]*\s*\n(?P<body>.*?)\n\s*```\s*$", re.DOTALL)
 
@@ -93,39 +106,68 @@ def _dotted(node: ast.AST) -> str:
 
 def _module_allowed(name: str, local_modules: frozenset[str], approved: frozenset[str]) -> bool:
     top = name.split(".")[0]
-    return (name in SAFE_STDLIB or top in TEST_FRAMEWORKS or top in local_modules or top in approved
-            or (top in {"os"} and name in {"os", "os.path"}))
+    if top in NEVER_IMPORT or name in NEVER_IMPORT_FROM or any(name.startswith(m + ".") for m in NEVER_IMPORT_FROM):
+        return False
+    return top in SAFE_STDLIB or top in TEST_FRAMEWORKS or top in local_modules or top in approved
 
 
 def check_source(path: str, source: str, *, local_modules=frozenset(), approved=frozenset()) -> list[str]:
-    """Problems with one generated test file; an empty list means it is safe to write."""
+    """Problems with one generated test file; an empty list means it passed this first filter.
+
+    Imports are an allowlist; names bound by imports are resolved through aliases
+    ("import x as y", "from x import a as b"), so renaming a module or function does not
+    hide it. Reflection (getattr, vars, dunder attributes or dunder strings) is refused."""
     try:
         tree = ast.parse(source, filename=path)
     except SyntaxError as e:
         return [f"{path}: syntax error on line {e.lineno}: {e.msg}"]
-    problems = []
+    problems: list[str] = []
     local_modules, approved = frozenset(local_modules), frozenset(approved)
     tests = [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
              and n.name.startswith("test")]
     if not tests:
         problems.append(f"{path}: no test functions (names must start with 'test')")
+    bound: dict[str, str] = {}  # local name -> the module or object it really is
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 if not _module_allowed(alias.name, local_modules, approved):
                     problems.append(f"{path}: line {node.lineno} imports forbidden module '{alias.name}'")
+                bound[alias.asname or alias.name.split(".")[0]] = alias.name if alias.asname else alias.name.split(".")[0]
         elif isinstance(node, ast.ImportFrom):
             name = node.module or ""
             if node.level or not _module_allowed(name, local_modules, approved):
                 problems.append(f"{path}: line {node.lineno} imports forbidden module '{'.' * node.level}{name}'")
-        elif isinstance(node, ast.Call):
-            called = _dotted(node.func)
-            if (called in FORBIDDEN_CALLS or called.split(".")[0] == "importlib"
-                    or FORBIDDEN_ATTRIBUTES.match(called)):
-                problems.append(f"{path}: line {node.lineno} calls '{called}', which generated tests may not use")
-        elif isinstance(node, ast.Name) and node.id in {"__builtins__", "globals", "locals", "vars"}:
-            problems.append(f"{path}: line {node.lineno} uses '{node.id}', which generated tests may not use")
-    return problems
+            for alias in node.names:
+                full = f"{name}.{alias.name}"
+                if not node.level and not _module_allowed(full, local_modules, approved) \
+                        and _module_allowed(name, local_modules, approved):
+                    problems.append(f"{path}: line {node.lineno} imports forbidden module '{full}'")
+                # Second layer: today every module with a dangerous member is banned outright, so
+                # this changes no result; it keeps working if the allowlist ever grows (e.g. os.path).
+                bound[alias.asname or alias.name] = full
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name):
+            real = bound.get(node.id, node.id)
+            if node.id in FORBIDDEN_NAMES or real.split(".")[-1] in FORBIDDEN_NAMES and real != node.id:
+                problems.append(f"{path}: line {node.lineno} uses '{node.id}', which generated tests may not use")
+            elif real.split(".")[0] in NEVER_IMPORT and real != node.id:
+                problems.append(f"{path}: line {node.lineno} uses '{real}' (as '{node.id}'), from a forbidden module")
+            elif node.id in NEVER_IMPORT and node.id not in bound:
+                problems.append(f"{path}: line {node.lineno} uses '{node.id}', a forbidden module")
+        elif isinstance(node, ast.Attribute):
+            if _DUNDER.fullmatch(node.attr) and node.attr not in ALLOWED_DUNDERS:
+                problems.append(f"{path}: line {node.lineno} uses '{node.attr}', which generated tests may not use")
+            dotted = _dotted(node)
+            head = dotted.split(".")[0] if dotted else ""
+            if head in bound:
+                resolved = bound[head] + dotted[len(head):]
+                if resolved.split(".")[0] in NEVER_IMPORT:
+                    problems.append(f"{path}: line {node.lineno} calls '{resolved}', which generated tests may not use")
+        elif (isinstance(node, ast.Constant) and isinstance(node.value, str)
+              and any(m not in ALLOWED_DUNDERS and m != "__main__" for m in _DUNDER.findall(node.value))):
+                problems.append(f"{path}: line {node.lineno} has a string naming a dunder attribute")
+    return list(dict.fromkeys(problems))
 
 
 # --------------------------------------------------------------------------- traceability

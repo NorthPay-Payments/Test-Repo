@@ -260,6 +260,7 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 **Acceptance criteria**
 - WHEN tests run, THE SYSTEM SHALL run the repository's existing tests and the generated tests, and record each test's node ID and outcome from JUnit XML.
 - THE SYSTEM SHALL run tools without a shell, with no network access, under a configured timeout, and only commands listed in config.
+- THE SYSTEM SHALL run generated tests in a sandbox: a temporary copy of the workspace (including the Builder's uncommitted patch), never Team 4's folder, with a scrubbed environment (no tokens or keys), no network where the platform allows it, and a timeout. S1.2's AST check is a first filter only; a static check of Python cannot be made airtight (review of #35).
 - THE SYSTEM SHALL compute coverage for added source lines only, ignoring tests, blank lines and comments.
 - IF a changed file is never imported, THEN THE SYSTEM SHALL report it as a coverage gap.
 - IF no coverage data exists, THEN THE SYSTEM SHALL report coverage as "not measured", never as 0 % or 100 %.

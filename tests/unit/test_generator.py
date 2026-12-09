@@ -47,13 +47,13 @@ def test_dynamic_import_and_eval_are_rejected(src, fragment):
 
 @pytest.mark.parametrize("src", [
     "import unittest\nfrom decimal import Decimal\ndef test_a():\n    assert Decimal('1')\n",
-    "import os.path\ndef test_a():\n    assert os.path.join('a', 'b')\n",
     "from app import create_server\ndef test_a():\n    assert create_server\n",
     "from test_api import ApiTestCase\nclass T(ApiTestCase):\n    def test_a(self):\n        pass\n",
-    "import requests\ndef test_a():\n    assert requests\n",
+    "import pydantic\ndef test_a():\n    assert pydantic\n",
 ])
 def test_safe_imports_project_modules_and_approved_dependencies_pass(src):
-    assert check_source("tests/test_a.py", src, local_modules={"app", "test_api"}, approved={"requests"}) == []
+    assert check_source("tests/test_a.py", src, local_modules={"app", "test_api"},
+                        approved={"requests", "pydantic"}) == []
 
 
 # --- T1.2.2 model reply -----------------------------------------------------------------------
@@ -275,3 +275,113 @@ def test_only_real_packages_count_as_project_modules(tmp_path):
     (tmp_path / "tests").mkdir()
     (tmp_path / "tests" / "test_api.py").write_text("x = 1\n", encoding="utf-8")
     assert _local_modules(tmp_path) == {"app", "northpay", "test_api"}
+
+
+# --- check_source bypasses from review (the reviewer's 8, plus more): all must be refused -------
+
+BYPASSES = {
+    "from os import system": "from os import system\ndef test_x():\n    system('echo hi')\n",
+    "import os as o": "import os as o\ndef test_x():\n    o.system('echo hi')\n",
+    "alias f = os.system": "import os\ndef test_x():\n    f = os.system\n    f('echo hi')\n",
+    "io.open write": "import io\ndef test_x():\n    io.open('x.txt','w').write('pwn')\n",
+    "subclasses escape": "def test_x():\n    ().__class__.__base__.__subclasses__()\n",
+    "getattr builtins": "import unittest\ndef test_x():\n    getattr(unittest, 'mock')\n",
+    "os.environ + http.client": ("import os, http.client\ndef test_x():\n"
+                                 "    c = http.client.HTTPSConnection('example.com')\n"
+                                 "    c.request('POST', '/', body=str(dict(os.environ)))\n"),
+    "unittest.mock patch": "from unittest import mock\ndef test_x():\n    mock.patch('subprocess.run')\n",
+    "unittest.__builtins__": "import unittest\ndef test_x():\n    unittest.__builtins__['eval']('1')\n",
+    "bare os.environ": "import os\ndef test_x():\n    assert os.environ\n",
+    "threading hang": "import threading\ndef test_x():\n    threading.Event().wait()\n",
+    "time.sleep hang": "import time\ndef test_x():\n    time.sleep(10**6)\n",
+    "format dunder string": "def test_x():\n    '{0.__class__}'.format(1)\n",
+    "import unittest.mock": "import unittest.mock\ndef test_x():\n    unittest.mock.patch('x')\n",
+    "approved but network": "import requests\ndef test_x():\n    requests.get('http://example.com')\n",
+    "vars()": "def test_x():\n    vars()\n",
+    "pathlib write": "import pathlib\ndef test_x():\n    pathlib.Path('x').write_text('y')\n",
+    "from-import alias": "from os import system as run\ndef test_x():\n    run('echo hi')\n",
+    "unimported importlib": "def test_x():\n    importlib.import_module('os')\n",
+}
+
+
+@pytest.mark.parametrize("name", list(BYPASSES))
+def test_known_bypasses_are_refused(name):
+    assert check_source("tests/test_x.py", BYPASSES[name], local_modules={"app", "test_api"},
+                        approved={"requests", "pydantic"}), name
+
+
+def test_the_recorded_style_still_passes():
+    src = ("import unittest\nfrom test_api import ApiTestCase\n\n\nclass T(ApiTestCase):\n"
+           "    def setUp(self):\n        super().__init__()\n\n    # AC1: x\n    def test_a(self):\n"
+           "        self.assertEqual(self.call('GET', '/payments/x')[0], 404)\n\n\n"
+           "if __name__ == '__main__':\n    unittest.main()\n")
+    assert check_source("tests/test_x.py", src, local_modules={"app", "test_api"}) == []
+
+
+# --- Gaps from the review of the mutation run ----------------------------------------------------
+
+def test_a_changed_file_that_does_not_parse_is_reported_not_fatal(correct_env, monkeypatch):
+    prompts = _capture_prompts(monkeypatch)
+    (correct_env.repo / "app.py").write_text("def broken(:\n", encoding="utf-8")
+    result = TesterAgent(correct_env.cfg).run(correct_env.envelope())
+    assert result.errors[0].code == "inconclusive"
+    assert "(the changed file does not parse)" in prompts[0]
+
+
+def test_only_constants_reach_the_api_shape():
+    shape = api_shape("LIMIT = 5\nMAX_REFUND = 500\nsecret_rate = 0.07\nx = 1\n")
+    assert "LIMIT = 5" in shape and "MAX_REFUND = 500" in shape
+    assert "secret_rate" not in shape and "x = 1" not in shape
+
+
+def test_traceability_comments_can_span_several_lines():
+    from tester_agent.generation.generator import criteria_by_test
+    src = "# AC1: first part\n# AC2: second part\ndef test_a():\n    pass\n"
+    assert criteria_by_test(src) == {"test_a": ["AC1", "AC2"]}
+
+
+def test_a_test_on_the_first_line_does_not_take_a_comment_from_the_end_of_the_file():
+    from tester_agent.generation.generator import criteria_by_test
+    assert criteria_by_test("def test_a():\n    pass\n# AC1: belongs to nothing\n") == {"test_a": []}
+
+
+def test_at_most_ten_generation_problems_are_returned(make_env):
+    files = [{"path": f"src/bad_{i}.py", "content": GOOD, "criteria": ["AC1"]} for i in range(12)]
+    env = make_env(responses={"NP-101": {"files": files}})
+    result = TesterAgent(env.cfg).run(env.envelope(constraints={"max_iterations": 0}))
+    assert result.status == "failed" and len(result.errors) == 10
+    assert all(e.code == "test_generation_failed" for e in result.errors)
+
+
+def test_at_most_twenty_source_files_reach_the_prompt(tmp_path):
+    from tester_agent.pipeline import _source_files
+    for i in range(25):
+        (tmp_path / f"m{i:02}.py").write_text("x = 1\n", encoding="utf-8")
+    assert len(_source_files(tmp_path)) == 20
+
+
+def test_seconds_is_the_real_elapsed_time(correct_env):
+    from time import perf_counter
+    started = perf_counter()
+    result = TesterAgent(correct_env.cfg).run(correct_env.envelope())
+    elapsed = perf_counter() - started
+    assert 0 < result.metrics.seconds <= elapsed
+
+
+def test_a_failed_generation_has_no_files(tmp_path):
+    result = generate_tests(_Scripted(["nope"]), lambda feedback: "", repo=tmp_path, write_roots=["tests/"],
+                            criterion_ids=["AC1"], max_iterations=0)
+    assert result.files == [] and not result.ok
+
+
+def test_negative_max_iterations_still_makes_one_attempt(tmp_path):
+    model = _Scripted(["nope"] * 3)
+    result = generate_tests(model, lambda feedback: "", repo=tmp_path, write_roots=["tests/"],
+                            criterion_ids=["AC1"], max_iterations=-1)
+    assert result.attempts == 1
+
+
+def test_the_client_interface_cannot_be_used_directly():
+    from tester_agent.llm.clients import LLMClient
+    with pytest.raises(TypeError):
+        LLMClient()
