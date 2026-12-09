@@ -49,7 +49,8 @@ def run(task: dict, repo_path: str, config: dict | None) -> dict:
     # goes to its own configured artifacts folder, never into the throwaway workspace.
 
     approval = config.get("approval")
-    agent = TesterAgent(cfg, approvals=[approval] if approval else [])
+    agent = TesterAgent(cfg, approvals=[approval] if approval else [],
+                        approved_dependencies=config.get("approved_dependencies") or [])
     return agent.run(parsed).to_dict()
 
 

@@ -963,11 +963,306 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | With and without the comma, every pattern gives the same condition and response, with no trailing comma or space. Team 4's sample criterion is now testable and gets its over-limit scenario; their check now reports `inconclusive` (checks not built yet) instead of `untestable_criterion`. Full suite 543 passed. |
 | What I changed and why | After review: also made "THEN" optional in IF rules ("IF ..., THE SYSTEM SHALL ..."), the same trap as the comma. A cosmic-ray run does not mutate inside regex strings, so for this change it only showed the rest of `criteria.py` was unaffected; the evidence for the patterns is the tests plus nine hand-made regex mutants (comma required again, THEN required again, greedy condition, optional spaces), all now killed, two after adding tests for keywords glued to other words. A second review found "IF ..., then, THE SYSTEM SHALL ..." left ", then" on the condition, which silently dropped a refund rule's boundary scenario; THEN may now be followed by a comma, with three tests that fail without the fix. |
 | Outcome | Small PR to main. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 83 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S1.2 Generate safe tests from criteria |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | Start S1.2 (owner proposed in #23), after S1.1 and S2.1 merged. |
+| What the AI produced | `generation/generator.py`: `parse_response` (JSON, fenced or not), `check_source` (parses, has tests, imports only safe standard-library modules, the test framework, the project's own modules and Team 4's approved dependencies; no eval, exec, compile, `__import__`, importlib, open, globals or process and file-system calls), `criteria_by_test` and `traceability_problems` (every test names a known criterion; every criterion has a test), `api_shape` (signatures, classes, constants; never bodies), `build_prompt`, and `generate_tests` (1 + max_iterations attempts, problems fed back). `ReplayLLM` replays recorded replies; the prompt `test_generation.v1` ships inside the package. The pipeline generates after the guardrails and testability check: invalid or unsafe output gives `failed` / `test_generation_failed` with `metrics.iterations`; with no recording it stays `inconclusive`; success stays `inconclusive` until S2.2 runs the tests. Nothing is written to the workspace. The NP-101 recording is rewritten for the fixtures in Target_Repo's shape. The test file that mixed S1.2, S0.7 and S3.1 is split per story. |
+| What I verified | The 12 S1.2 unit tests written ahead and 3 end-to-end tests (unsafe import, file outside tests, invalid output after the attempt limit) now pass; 36 new tests, including the backlog's dynamic-import and API-shape tests. The recorded tests pass on the correct change and exactly the AC2 boundary test fails on the seeded defect. Model-must-not-be-called tests now watch the client actually used, and fail if the testability check is removed. Full suite 655 passed with warnings as errors; Ruff and Bandit clean. |
+| What I changed and why | Kept "no recording" as `inconclusive`, not `failed`: otherwise every Team 4 ticket without a recording would stop the run as a Tester failure. Left out a precision case from the recording so the seeded defect gives one blocking failure, as the end-to-end test expects. |
+| Outcome | PR for review. A cosmic-ray run on `generator.py` killed 184 of 206 mutants; the survivors were mostly signature details, decorators and redundant branches, and 4 were real gaps (an unlabelled test must fail generation, problems from every file are reported, the retry prompt shows the previous problems, the reply needs a path and text content), now covered by tests that each fail when their mutant is applied. Runs on the other changed modules: `llm/clients.py` 13 of 14 (the survivor removes `@abstractmethod`), `pipeline.py` 108 of 193 (survivors mostly type hints); its 5 real gaps are now tested and each checked by hand: the model sees the project's API shape but never its code, an unreadable file does not stop the others, the default of 2 retries, only real packages count as project modules, and `seconds` is sensible. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 84 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S1.2 review fixes: harden check_source; close mutation-testing gaps (PR #35) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | A review of #35 found 8 unsafe test files that `check_source` accepted (import aliases, `from os import system`, `f = os.system`, `io.open`, a `__subclasses__` escape, `getattr`, `os.environ` sent through `http.client`, `mock.patch`), and listed mutation-testing gaps; "yes" to fixing both in #35. |
+| What the AI produced | `check_source` is now an allowlist with aliases resolved: only the test framework, a short list of harmless standard-library modules, the project's modules and approved non-network dependencies; `os`, `sys`, `io`, `pathlib`, `threading`, `time`, `operator`, `http`, `unittest.mock`, network and process modules are never importable; reflection is refused (`getattr`, `setattr`, `delattr`, `vars`, dunder attributes, strings naming dunders); a banned module's name is refused even without an import. Tests for the reviewer's 8 cases plus 11 more, and 11 tests for the review's coverage gaps (unparseable changed file, lowercase variables kept out of the API shape, multi-line traceability comments, the 10-error and 20-file caps, `seconds` against the real elapsed time, and smaller ones). S2.2's backlog entry now requires a sandbox. |
+| What I verified | Re-ran the reviewer's exact 8 inputs: all refused. The recording's style (`ApiTestCase`, `super().__init__`, `if __name__ == "__main__"`) still passes, and its 6 tests still pass on the correct change and catch the seeded defect. Each coverage-gap test fails when its mutant is applied by hand (11 of 11). Full suite passes; Ruff and Bandit clean. |
+| What I changed and why | Changed approach from a denylist to an allowlist, because blocking only the 8 known inputs would leave others open. Recorded that the AST check is a first filter: the project's own modules are allowed whole and no static check is airtight, so S2.2 must run generated tests in a sandbox. |
+| Outcome | Pushed to PR #35 for re-review. Switching off each rule in turn showed most bypasses are caught by two rules (module ban and alias resolution), and that alias tracking for `from x import a as b` changes no result today because every module with a dangerous member is banned; it is kept, and commented, as a second layer for when the allowlist grows. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 85 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S1.2 second review round: three more check_source gaps (PR #35) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | The reviewer's recheck confirmed all 8 original bypasses fixed and listed three still open (`pytest.importorskip` imports any module; bare dunder names like `__loader__`; `os` reached through a project module), plus 2 tests for the alias and string checks; "yes" to fixing them in #35. |
+| What the AI produced | `importorskip` refused as a name and as an attribute; the dunder rule now applies to bare names (only `__name__` and `__init__` allowed); a forbidden module reached through a project or approved module (`from app import os`, `import app.os`, `app.os.system`, `helpers.subprocess`) is refused at import and at use. 10 new bypass tests and 4 tests of inputs that must still pass (a safe module renamed to a forbidden name, a string naming `__main__` with another dunder, `datetime.time`, a harmless project attribute). |
+| What I verified | The 10 new bypass tests fail on the previous code and pass now. 15 hand-applied mutants on the changed lines: 15 killed. Full suite passes; Ruff clean. |
+| What I changed and why | Checked the "through a project module" rule only for project and approved modules, not the standard library, because `datetime.time` is a class and must stay allowed. |
+| Outcome | Pushed to PR #35. A module re-exported under another name inside the project (e.g. `sp = subprocess` in app) cannot be seen statically; S2.2's sandbox remains the real boundary. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 86 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S1.2 third review round: string.Formatter, pytest fixtures, unittest.mock attribute (PR #35) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | The reviewer's third check found `string.Formatter().get_field` reaching the real `__import__` through a field built at runtime, and pytest fixtures (`tmp_path.home()`) reaching the home directory; smaller: `unittest.mock.patch` reached as an attribute; and the 2 tests suggested last round were missing. "push". |
+| What the AI produced | `string` and `typing` removed from the safe standard-library list (`typing.get_type_hints` evaluates annotation strings, a hidden eval found while checking the report); test functions may take only `self` (no fixtures, keyword-only, positional-only, `*args` or `**kwargs`); attribute chains are checked with the same rule as imports, so `unittest.mock` is refused either way. 11 new bypass tests, including the reviewer's `from app import eval as e` and `'__subclasses__'` string. |
+| What I verified | Ran the `typing.get_type_hints` input for real: the annotation string was executed, and `check_source` accepted it before the fix. The 9 new bypass tests for the fixes fail on the previous code and pass now. Full suite passes; Ruff clean. |
+| What I changed and why | Agreed with the reviewer's verdict: three rounds of one closed route and another opened show the static check cannot be airtight. After this, #35 merges and the S2.2 sandbox (no network, scrubbed environment, no home-directory access) is the real protection. `from app import Path` stays for the sandbox: no static check can see a project module's exports. |
+| Outcome | Pushed to PR #35. A cosmic-ray run on `generator.py` was still going at push time; real survivors get tests in a follow-up commit. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 87 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S1.2 fourth review round: forbidden modules inside safe modules, fixtures outside tests; S2.2 sandbox made blocking (PR #35) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | The reviewer's fourth check confirmed the 15 earlier bypasses refused and found 5 more that run for real: `uuid.os`, `from uuid import os`, `random._os`, `unittest.case.sys.modules`, and an autouse `pytest.fixture` taking `tmp_path`. Recommendation: fix these two, make the S2.2 sandbox a blocking backlog requirement, merge #35 and stop iterating on `check_source`. |
+| What the AI produced | A forbidden module or a private (`_`) name anywhere inside an allowed module's dotted name is refused, at import and at use, for every module; `datetime.time` is the one listed exception. Private attributes are refused on any object. `pytest.fixture` (also imported or renamed), `yield_fixture`, `pytest_plugins` and functions named `pytest_*` (hooks) are refused. 10 bypass tests and 2 must-still-pass tests (datetime members; helper methods with parameters). In the backlog, S2.2 gets a blocking sandbox criterion (no sandbox, no generated tests run: `blocked_by_guardrail`), HOME and the temp directory inside the sandbox, and task T2.2.0 with its tests. |
+| What I verified | Each new bypass test fails on the previous code and passes now. 14 hand-applied mutants on the changed lines: 13 killed at first; the survivor (hook prefix `pytest` for `pytest_`) is now killed by a test that a helper named `pytestish` still passes. Full suite passes; Ruff clean. |
+| What I changed and why | Refused `pytest.fixture` and hooks rather than parameters on every function, so helper methods like `refund(self, amount)` stay allowed; fixtures and hooks are the only ways pytest hands objects in. Agreed to stop iterating: every safe module carries some route to `os`, so the S2.2 sandbox is the protection and `check_source` stays a first filter. |
+| Outcome | Pushed to PR #35 as the last `check_source` round; further routes go to the S2.2 sandbox, not to more static rules. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 88 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S1.2 mutation run on `generator.py` after the review rounds (PR #35) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | Mutation-testing rule for PRs with logic changes; the reviewer asked for the exact survivor count. |
+| What the AI produced | A cosmic-ray run on `generator.py` (third-round code): 315 mutants, 24 survived. Sorted against the current code: 1 is on a function since replaced; 19 are equivalent (keyword-only `*` markers, `real != node.id` comparisons whose cases the import check already refuses, decorator-loop bounds that cannot change the result, and `x.replace("_", "").isupper()`, which always equals `x.isupper()`; that redundant clause is removed); 4 were real gaps, now tested: `GenerationResult.ok` is false with no files, `GeneratedFile` stays frozen after its checks, and `import unittest.case` binds `unittest` (two bypasses through the parent package, and one test that a normal `unittest.TestCase` still passes). |
+| What I verified | Each real survivor re-applied by hand to the current code: 5 of 5 killed (one needed the must-pass test, because that mutant makes the check refuse more, not less). The fourth-round hand mutants still 14 of 14. Full suite passes; Ruff clean. |
+| What I changed and why | Did not chase the equivalent mutants with message-text assertions: detection is the same, only the wording differs. |
+| Outcome | Pushed to PR #35. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 59 / Dec 6, 2026 (provisional) |
+| Tool, model, mode | ChatGPT, independent review; Codex, repository review and editing |
+| Slice | S6.2 T6.2.1: Level 0 DFD review and corrections |
+| Development stage | Design and architecture |
+| Prompt (summarized) | Review the Level 0 DFD against the current implementation, contract, ADRs and Level 1, then correct its external boundaries and distinguish implemented from planned flows. |
+| What the AI produced | Codex reviewed the Level 0 and Level 1 drafts, adapter, pipeline, configuration, contract and relevant ADRs; revised the Level 0 Mermaid source, flow-status table, notation legend and trust-boundary descriptions. It preserved F1–F9 and identified Level 1 synchronization as remaining work. |
+| What I verified | The user reported that ChatGPT independently reviewed the original 18-page capstone brief, Section 8, pages 10–11, and supplied the notation requirements. Codex could not independently read the brief in the preceding review. Codex verified that local main and the working branch both point to `4424251`, and compared the revised descriptions with that snapshot. |
+| What I changed and why | Distinguished Team 4's separate call arguments from local settings, recorded the actual mock probe and JSONL behavior, and marked unimplemented flows and safeguards as planned. Mermaid's double-sided rectangle approximates the requested open-ended data-store symbol. |
+| Outcome | Level 0 draft updated for review; Level 1 must still be synchronized. S1.1, S4.1 and S4.2 remain separate, unmerged PR work. No implementation or frozen contract changes. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 60 / Dec 6, 2026 (provisional) |
+| Tool, model, mode | ChatGPT, independent review; Codex, repository review and editing |
+| Slice | S6.2 T6.2.1: Level 1 DFD review and corrections |
+| Development stage | Design and architecture |
+| Prompt (summarized) | Review and correct the Level 1 DFD against the implementation snapshot and revised Level 0, with explicit planned and implemented flows, module mapping, security, approval and logging boundaries. |
+| What the AI produced | Codex reviewed the seven processes and modules at `4424251`, then revised Level 1's Mermaid source, internal data flows, module-status table, legend and boundary balance table. The user reported that independent review of the Level 1 assessment was complete. |
+| What I verified | Codex compared the external entity and store names, data labels, directions and implementation statuses with Level 0, and ran `git diff --check` without whitespace errors; Git reported line-ending conversion warnings. No existing Mermaid validator was found in PATH, the repository's local node binaries, or its checked configuration and scripts, so syntax was not tool-validated. |
+| What I changed and why | Kept processes 1–7 and flows F1–F9, added planned scope and pre-model security data flows, and distinguished actual mock, result and logging behavior from planned pipeline functionality. |
+| Outcome | Level 1 draft updated for review. Exact pre-model security integration and the unchanged-line High finding contract issue remain open; S1.1, S4.1 and S4.2 remain unmerged PR work. Level 0's earlier synchronization note is now stale and was left unchanged as requested. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 61 / Dec 6, 2026 (provisional) |
+| Tool, model, mode | ChatGPT, independent review; Codex, documentation editing and review |
+| Slice | S6.2 T6.2.1: DFD follow-up and architecture review |
+| Development stage | Design and architecture |
+| Prompt (summarized) | After independent Level 1 review, update the stale balance note, clarify generated-test retrieval and label I14 as a proposal pending integration agreement; then review the architecture view without editing it. |
+| What the AI produced | Codex corrected the three DFD descriptions and reviewed the existing architecture view against the DFDs, code snapshot, contract, ADRs and declared dependencies. |
+| What I verified | The user reported independent review concluded F1–F9 balance. Codex checked the requested descriptions against the existing diagrams; the I14 interface and execution details remain subject to integration agreement. |
+| What I changed and why | Updated the Level 0 balance note, explained that process 4 retrieves generated test files via D2 and F3, and made I14's proposed status explicit. |
+| Outcome | DFD wording corrected; architecture findings returned for review before editing. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 62 / Dec 6, 2026 (provisional) |
+| Tool, model, mode | ChatGPT, independent review; Codex, repository review and documentation editing |
+| Slice | S6.2 T6.2.1: capability and technology architecture |
+| Development stage | Design and architecture |
+| Prompt (summarized) | Following independent architecture review, revise the capability diagram, create a separate technology diagram, map their identifiers to implementation status and document the memory design and unresolved integration issues. |
+| What the AI produced | Codex revised `docs/diagrams/architecture.md` with two Mermaid views, legends, box descriptions, a capability-to-technology table and a memory-design subsection. The user reported the independent architecture review was complete and clarified that the brief requires two diagrams. |
+| What I verified | Codex checked snapshot `4424251`, module presence, declared dependencies, config, ADR decisions and the frozen contract. ADR-0002 and ADR-0004 remain Proposed. The source does not implement automatic `.env` loading. |
+| What I changed and why | Distinguished internal mock behavior, Team 4 approval/configuration and CI from planned model, safety and runtime security functions; documented workspace lifetime, unspecified retention and the open security and contract issues without adding a memory subsystem. |
+| Outcome | Architecture draft updated for review. Mermaid syntax has not been validated with an external renderer; no implementation, ADR, contract or sequence changes were made. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 63 / Dec 6, 2026 (provisional) |
+| Tool, model, mode | ChatGPT, independent review; Codex, documentation editing and review |
+| Slice | S6.2 T6.2.1: architecture follow-up and sequence review |
+| Development stage | Design and architecture |
+| Prompt (summarized) | Correct the accepted architecture views for rejection, mock, logging, CI and human merge decision flows; review the sequence without editing it. |
+| What the AI produced | Codex aligned the two architecture views with the current adapter and pipeline, described the unaddressable rejection path and disconnected CI, and reviewed the existing sequence against the local code and frozen contract. |
+| What I verified | The user reported independent architecture review accepted both views subject to these corrections. Codex compared the flows with snapshot `4424251`; Team 4's current implementation was not independently reverified in this review. |
+| What I changed and why | Added addressable rejection, checks-not-run and logging flows, plus the human merge decision to Team 4. The mock response is ignored and does not determine the result. |
+| Outcome | Architecture corrections prepared for review; sequence discrepancies reported separately, with no sequence or implementation changes. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 64 / Dec 6, 2026 (provisional) |
+| Tool, model, mode | ChatGPT, independent review; Codex, repository review and documentation editing |
+| Slice | S6.2 T6.2.1: current and intended Tester sequences |
+| Development stage | Design and architecture |
+| Prompt (summarized) | Following independent sequence review, separate the current adapter/pipeline behavior from an illustrative intended verification workflow and preserve unresolved integration issues. |
+| What the AI produced | Codex updated `docs/diagrams/sequence-tester.md` with two Mermaid sequences, participant and notation explanations, current error and logging paths, documented Team 4 responsibilities and pending integration dependencies. |
+| What I verified | The user reported independent sequence review was complete. Codex checked the current sequence against the adapter and pipeline at `4424251` and the local frozen contract and ADR references. Govern-Repo's current implementation was not independently reverified. |
+| What I changed and why | Distinguished the internal mock and inconclusive skeleton result from planned verification; corrected the outdated Team 4 routing statement and labeled the intended full workflow illustrative rather than a settled execution order. |
+| Outcome | Sequence draft prepared for review. The pre-model security interface, uncommitted-patch history access and unchanged-line High Bandit contract issue remain open; S1.1, S4.1 and S4.2 remain unmerged PR work. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 65 / Dec 6, 2026 (provisional) |
+| Tool, model, mode | ChatGPT, independent review; Codex, repository review and documentation editing |
+| Slice | S6.2 T6.2.1 sequence follow-up and T6.2.2 Tester ADD draft |
+| Development stage | Design and architecture |
+| Prompt (summarized) | Correct plan-approval, pre-model security, Builder retry and planned logging paths, then draft a standalone Tester ADD section using existing architecture sources. |
+| What the AI produced | Codex corrected the intended sequence and created `docs/design/TESTER_ADD.md` with implementation status, diagrams and module references, contract and decisions, memory, controls, verification and integration dependencies. The user reported independent sequence review was complete. |
+| What I verified | Codex compared retry references: the earlier sequence documented three total Builder attempts and the pinned Team 4 contract accepts repair attempts 2 and 3; the frozen Tester contract and ADRs do not state a numeric Builder retry limit. Team 4's current behavior remains unverified. |
+| What I changed and why | Made denied plan approval and unsafe or inconclusive pre-model security stop their respective paths, documented planned JSONL events and qualified the retry limit. Linked maintained diagrams rather than duplicating them. |
+| Outcome | Proposed Tester ADD and sequence corrections prepared for review; Team 4 format, handoff review and unresolved integration questions remain open. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 66 / Dec 6, 2026 (provisional) |
+| Tool, model, mode | ChatGPT, independent review; Codex, documentation review and editing |
+| Slice | S6.2 final draft requirements review and milestone AI Usage Note |
+| Development stage | Design and architecture |
+| Prompt (summarized) | Check repository-relative links, runtime AI and memory design, sprint references, S6.2 and capstone requirements, sequence consistency and AI usage documentation; report outstanding reviews and handoff. |
+| What the AI produced | Codex added runtime AI design and explicit forgotten-state limits to the Tester ADD, linked sprint artifacts with their actual status, and drafted a milestone AI Usage Note based on existing log entries. The user reported independent review accepted the ADD's structure subject to corrections. |
+| What I verified | Codex reviewed the current sequence corrections, backlog criteria, sprint artifacts, ADR-0003 and recorded AI work against snapshot `4424251`. The original brief's exact Section 13 wording was not independently accessible during this review; compliance with it remains to be confirmed. |
+| What I changed and why | Distinguished planned prompts, output validation and evaluation from the internal mock; described transient state and workspace deletion without asserting secure erasure; recorded AI tools, verification and outstanding limitations. |
+| Outcome | Documentation prepared for further review. Teammate review, Mermaid rendering verification, Team 4 handoff and final milestone requirements confirmation remain outstanding; S6.2 is not marked complete. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 67 / Dec 6, 2026 (provisional) |
+| Tool, model, mode | ChatGPT, independent brief review; Codex, documentation editing and environment inspection |
+| Slice | S6.2 milestone AI Usage Note and Mermaid preview preparation |
+| Development stage | Design and architecture |
+| Prompt (summarized) | Record the independent Section 13 check and identify an existing way to preview all six Mermaid diagrams without installing software. |
+| What the AI produced | Codex updated the milestone note and inspected the local VS Code installation for Mermaid-compatible Markdown preview support. |
+| What I verified | The user reported that ChatGPT rechecked page 15, Section 13, and confirmed the milestone note identifies AI tools, purposes and how results were checked. Codex did not independently inspect the PDF. The local VS Code installation contains the bundled `mermaid-markdown-features` extension; whether it is enabled in the active profile was not verified. |
+| What I changed and why | Replaced the superseded Section 13 uncertainty with the reported verification while retaining the separate submission-format and review limitations. |
+| Outcome | Content requirements reported satisfied; teammate review, rendered-diagram inspection and Team 4 handoff remain outstanding. No software was installed. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 68 / Dec 6, 2026 (provisional) |
+| Tool, model, mode | VS Code Markdown Preview, manual inspection; Codex, documentation editing |
+| Slice | S6.2 T6.2.1 Mermaid presentation and syntax corrections |
+| Development stage | Design verification |
+| Prompt (summarized) | Correct layout and sequence syntax after manually previewing all six diagrams while preserving flows, statuses and architectural information. |
+| What the AI produced | Codex bundled parallel labels, adjusted layout spacing and line breaks, and removed semicolons from sequence messages and notes that had caused parse errors. |
+| What I verified | The user manually inspected all six diagrams in VS Code Markdown Preview: four rendered with readability issues and two sequence diagrams failed with syntax errors. The corrected versions have not yet been manually rechecked. |
+| What I changed and why | Retained the distinct data represented by bundled labels and all existing process, boundary and status semantics; changed presentation and sequence punctuation only. |
+| Outcome | Corrections prepared for another manual rendering review; no successful rendering of the corrected diagrams is claimed. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 69 / Dec 6, 2026 (provisional) |
+| Tool, model, mode | VS Code Markdown Preview, manual inspection; Codex, documentation editing |
+| Slice | S6.2 T6.2.1 final presentation adjustments |
+| Development stage | Design verification |
+| Prompt (summarized) | Adjust the DFD spacing, split the intended sequence into three connected parts with explicit continuation conditions, and preserve the accepted architecture and current sequence views. |
+| What the AI produced | Codex adjusted Level 0 and Level 1 layout parameters, split the planned sequence into approval/preflight, checks, and results/routing parts, and updated the Tester ADD and milestone note references. |
+| What I verified | The user manually previewed all six preceding diagrams in VS Code and reported that all rendered successfully, with remaining readability limitations. The newly split diagrams and latest layout adjustments have not yet been rendered. |
+| What I changed and why | Clarified which blocked, failed or untestable paths skip later checks and proceed to routing and cleanup, and retained unresolved security and contract decisions. Both architecture diagrams and the current implementation sequence were left unchanged in this step. |
+| Outcome | Presentation changes prepared for another manual preview and teammate review; S6.2 is not marked complete. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 70 / Dec 6, 2026 (provisional) |
+| Tool, model, mode | VS Code Markdown Preview, human inspection; Codex, documentation review |
+| Slice | S6.2 final rendering verification and pre-commit review |
+| Development stage | Design verification |
+| Prompt (summarized) | Record the final manual preview results and review documentation scope, relative links, baseline status, unresolved issues and Git diff without committing. |
+| What the AI produced | Codex updated the milestone AI Usage Note and reviewed the S6.2 documentation, links and change inventory against snapshot `4424251`. |
+| What I verified | The user reports manually previewing all eight final Mermaid diagrams in VS Code and that all rendered successfully. Minor label overlap and spacing limitations remain, and some screenshots did not capture the full vertical diagram. |
+| What I changed and why | Recorded the observed rendering results without claiming complete screenshot coverage or completed teammate review. |
+| Outcome | Documentation remains pending teammate review and Team 4 handoff; no commit, push or merge was requested. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 44 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Sprint 2 planning: propose story owners |
+| Development stage | Project management (sprint planning) |
+| Prompt (verbatim or summarized) | "fill in the sprint 2 with your suggestion", after a Sprint 2 status check showed every owner as TBD and all work in progress belonging to one person. |
+| What the AI produced | Proposed owners in `docs/sprints/sprint-2/planning.md`: Gueris for the stories he already has PRs for (S6.2, S1.1, S4.1, S4.2), Ryan for S2.1 and S1.2, Nicholas for S2.2 and S2.3, the whole team for S2.4; a "carried over from Sprint 1" line for S0.6. |
+| What I verified | Each existing assignment against the open PRs (#16–#19); point totals unchanged. |
+| What I changed and why | Marked the owners as proposed, pending the Scrum Master's and the team's agreement, because the Sprint 2 Scrum Master owns the plan. Left the commitment line unchanged for the team to settle. |
+| Outcome | Draft for the Scrum Master to accept or change in review. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 74 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Team rule: mutation testing for decision-logic PRs |
+| Development stage | Process (definition of done) |
+| Prompt (verbatim or summarized) | "ok add the rule", after asking whether to mutation-test every PR and what it would cost. |
+| What the AI produced | A README ground rule: PRs that change decision logic get a mutation run on the changed module before merge, with every survivor explained as equivalent or killed by a test; docs, config and planning PRs are exempt; a full run on core modules once per sprint. |
+| What I verified | The cost estimate against the first runs: `criteria.py` took about 5 minutes for 260 mutants and needed about an hour of triage and tests; `secret_scan.py` takes much longer because its tests run the real gitleaks. |
+| What I changed and why | Made the rule selective rather than a gate on every PR, and allowed merging first in the last day of a sprint, because runs can take hours and survivors need a person to judge. |
+| Outcome | Proposed to the team as a PR. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 82 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Close S0.6 and check Team 4's demo with our real Tester |
+| Development stage | Integration and sprint review |
+| Prompt (verbatim or summarized) | Kiefer (Team 4) confirmed the packaging fix works and sent a `run_demo.py` report (9/13): NP-101, NP-102, NP-103 and NP-101-RECORDED ended `needs_clarification`. "what about the bugs?" |
+| What the AI produced | Ran every acceptance criterion from Team 4's recorded NP-101 to NP-103 plans through our parser: all testable. Read `run_demo.py` and `evaluate.py` in full, then ran `run_demo.py` with our real Tester on current main: the same 9/13, and the audit log shows all four misses are our Tester answering `inconclusive` ("verification checks are not implemented yet"), not an error. Sprint 1 review updated: S0.6 done (in Sprint 2). The Product Owner then revised the review: S0.3 is also carried over (Team 4's ADR 0001 is still Proposed), so Sprint 1 completed 17 of 23 points; the Markdown and an outdated pinned-contract line were fixed afterwards. |
+| What I verified | No `untestable_criterion` on any ticket, including the canned plan without commas (fixed in #33). The nine passes are stopped by Team 4's stand-in agents or manager guardrails before reaching the Tester. |
+| What I changed and why | Did not return `succeeded` early by running only the repo's existing tests: with no generated test per criterion, that would contradict our own contract (an untested criterion is inconclusive). S1.2, S2.2 and S2.3 turn the four misses into passes. |
+| Outcome | Small docs PR; epic E0 (#24) updated. |
+
 ---
 
 | Field | Nicholas Taormina |
 |---|---|
-| Entry # / date | 85 / Dec 8, 2026 |
+| Entry # / date | 89 / Dec 8, 2026 |
 | Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
 | Slice | S2.3 T2.3.1 verdict rules and T2.3.4 status mapping |
 | Development stage | Building the agent (implementation and testing) |

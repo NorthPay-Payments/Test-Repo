@@ -1,6 +1,7 @@
 # Sprint 1 review
 
 Prepared 2026-12-05 by the Scrum Master (Ryan Fagan).
+Edited 2026-12-08 by the Product Owner (Nicholas Taormina).
 
 ## Stories
 
@@ -8,13 +9,13 @@ Prepared 2026-12-05 by the Scrum Master (Ryan Fagan).
 | --- | --- | --- | --- |
 | S0.1 Validate task envelopes | 5 | #9 | Done |
 | S0.2 Return contract-valid result envelopes | 5 | #9 | Done |
-| S0.3 Agree and freeze contract v1.0 | 3 | #6, #14 | Done: frozen as v1.0, agreed with Team 4 (Kiefer) on 2026-12-05 |
+| S0.3 Agree and freeze contract v1.0 | 3 | #6, #14, #21 | Not done: agreed with Team 4 (Kiefer) on 2026-12-05; Team 4's ADR 0001 stays Proposed until conditions 5 and 6 and the version question are settled (Govern-Repo `3f2b275`, 2026-12-08). Carried into Sprint 2 |
 | S0.4 Load trusted configuration | 2 | #7 | Done |
 | S0.5 Walking skeleton | 3 | #8 | Done |
-| S0.6 Team 4 entry point | 3 | #11 | Code merged; not done until Team 4 confirms the install and import (T0.6.2) |
+| S0.6 Team 4 entry point | 3 | #11, #22 | Done 2026-12-08, in Sprint 2: Team 4 (Kiefer) confirmed the pip install and import (T0.6.2), ran our contract tests against the real `adapter.run` (their ADR 0001, condition 7), and can now call it with `NORTHPAY_TESTER=real` (Govern-Repo `dc7eeef`). #22 fixed the packaged config they found missing. Counts toward Sprint 2 |
 | S6.1 Draft design diagrams | 2 | #10 | Done |
 
-**Velocity:** 23 points committed. 20 points completed, 3 pending (S0.6, until Team 4 confirms T0.6.2).
+**Velocity:** 23 points committed, 17 completed. S0.6 (done 2026-12-08) and S0.3 (waiting on Team 4's ADR 0001) were not done when the sprint ended, so they carry into Sprint 2, following the project plan's rule that partly finished stories count zero (`docs/plan/PROJECT_PLAN.md` §5).
 
 ## What we showed
 
@@ -30,5 +31,8 @@ Prepared 2026-12-05 by the Scrum Master (Ryan Fagan).
 
 ## Not done, carried forward
 
-- Telling Team 4 how to install and import the adapter (T0.6.2). #11 has merged; S0.6 counts as done once Team 4 confirms it works.
-- The project plan beyond the technical risks (#13, owned by the Product Owner).
+- **S0.6 Team 4 entry point:** done 2026-12-08, in Sprint 2. Team 4 found the default config missing from a pip install, #22 fixed it, and they confirmed it works. In Team 4's `run_demo.py` our real Tester answers every ticket that reaches it with `inconclusive` until S1.2, S2.2 and S2.3 are built.
+- **S0.3 contract freeze:** waiting on Team 4's ADR 0001: a real verdict on an uncommitted patch (condition 5, shown once S2.2 measures changed lines), Team 2's confirmation of `repair_context` (condition 6), and the envelope version.
+- **Refresh our pinned copy of Team 4's `contract.py`:** our contract tests all pass against Team 4's current file (checked 2026-12-08: 87 passed, the `CONTRACT_VERSION = "0.1"` alias is still there), so the refresh is routine; do it at the start of Sprint 3.
+
+The project plan beyond the technical risks, carried forward at the review, was completed in #13 (merged 2026-12-05).

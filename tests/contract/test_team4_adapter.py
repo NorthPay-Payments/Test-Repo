@@ -94,9 +94,10 @@ def test_base_commit_comes_from_team4_config(seeded_env, monkeypatch):
     seen = {}
     real_agent = adapter.TesterAgent
 
-    def spy(cfg, approvals=None):
+    def spy(cfg, approvals=None, **kwargs):
         seen["cfg"] = cfg
-        return real_agent(cfg, approvals=approvals)
+        seen.update(kwargs)
+        return real_agent(cfg, approvals=approvals, **kwargs)
 
     monkeypatch.setattr(adapter, "TesterAgent", spy)
     config = _team4_config(seeded_env)
