@@ -1220,6 +1220,20 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
+| Entry # / date | 44 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | Sprint 2 planning: propose story owners |
+| Development stage | Project management (sprint planning) |
+| Prompt (verbatim or summarized) | "fill in the sprint 2 with your suggestion", after a Sprint 2 status check showed every owner as TBD and all work in progress belonging to one person. |
+| What the AI produced | Proposed owners in `docs/sprints/sprint-2/planning.md`: Gueris for the stories he already has PRs for (S6.2, S1.1, S4.1, S4.2), Ryan for S2.1 and S1.2, Nicholas for S2.2 and S2.3, the whole team for S2.4; a "carried over from Sprint 1" line for S0.6. |
+| What I verified | Each existing assignment against the open PRs (#16–#19); point totals unchanged. |
+| What I changed and why | Marked the owners as proposed, pending the Scrum Master's and the team's agreement, because the Sprint 2 Scrum Master owns the plan. Left the commitment line unchanged for the team to settle. |
+| Outcome | Draft for the Scrum Master to accept or change in review. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
 | Entry # / date | 82 / Dec 8, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | Close S0.6 and check Team 4's demo with our real Tester |
