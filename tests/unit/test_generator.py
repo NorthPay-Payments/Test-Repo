@@ -8,6 +8,7 @@ import pytest
 
 from tester_agent.generation.generator import (
     GeneratedFile,
+    GenerationResult,
     api_shape,
     build_prompt,
     check_source,
@@ -336,6 +337,8 @@ BYPASSES = {
     "from pytest import fixture": "from pytest import fixture as f\n@f\ndef grab(request):\n    pass\ndef test_x():\n    pass\n",
     "pytest hook": "def pytest_configure(config):\n    config.rootpath\ndef test_x():\n    pass\n",
     "pytest_plugins": "pytest_plugins = ['app.evil']\ndef test_x():\n    pass\n",
+    "import a submodule, use its parent": "import unittest.case\ndef test_x():\n    unittest.mock.patch('x')\n",
+    "import a submodule, reach sys": "import unittest.case\ndef test_x():\n    unittest.case.sys.modules['os']\n",
 }
 
 
@@ -454,3 +457,19 @@ def test_helper_methods_with_parameters_are_allowed():
     assert check_source("tests/test_x.py", src, local_modules={"test_api"}) == []
     hookish = "def pytestish(x):\n    return x\n\n\ndef test_a():\n    pytestish(1)\n"
     assert check_source("tests/test_x.py", hookish) == []
+
+
+def test_a_result_with_no_files_is_not_ok_even_without_problems():
+    assert not GenerationResult().ok
+    assert GenerationResult(files=[GeneratedFile("tests/test_a.py", "", ["AC1"])]).ok
+
+
+def test_a_generated_file_cannot_be_changed_after_its_checks():
+    generated = GeneratedFile("tests/test_a.py", "x = 1\n", ["AC1"])
+    with pytest.raises(AttributeError):
+        generated.content = "import os\n"
+
+
+def test_importing_a_submodule_binds_its_top_package():
+    src = "import unittest.case\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        pass\n"
+    assert check_source("tests/test_x.py", src) == []

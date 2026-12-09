@@ -1033,3 +1033,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Each new bypass test fails on the previous code and passes now. 14 hand-applied mutants on the changed lines: 13 killed at first; the survivor (hook prefix `pytest` for `pytest_`) is now killed by a test that a helper named `pytestish` still passes. Full suite passes; Ruff clean. |
 | What I changed and why | Refused `pytest.fixture` and hooks rather than parameters on every function, so helper methods like `refund(self, amount)` stay allowed; fixtures and hooks are the only ways pytest hands objects in. Agreed to stop iterating: every safe module carries some route to `os`, so the S2.2 sandbox is the protection and `check_source` stays a first filter. |
 | Outcome | Pushed to PR #35 as the last `check_source` round; further routes go to the S2.2 sandbox, not to more static rules. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 88 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S1.2 mutation run on `generator.py` after the review rounds (PR #35) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | Mutation-testing rule for PRs with logic changes; the reviewer asked for the exact survivor count. |
+| What the AI produced | A cosmic-ray run on `generator.py` (third-round code): 315 mutants, 24 survived. Sorted against the current code: 1 is on a function since replaced; 19 are equivalent (keyword-only `*` markers, `real != node.id` comparisons whose cases the import check already refuses, decorator-loop bounds that cannot change the result, and `x.replace("_", "").isupper()`, which always equals `x.isupper()`; that redundant clause is removed); 4 were real gaps, now tested: `GenerationResult.ok` is false with no files, `GeneratedFile` stays frozen after its checks, and `import unittest.case` binds `unittest` (two bypasses through the parent package, and one test that a normal `unittest.TestCase` still passes). |
+| What I verified | Each real survivor re-applied by hand to the current code: 5 of 5 killed (one needed the must-pass test, because that mutant makes the check refuse more, not less). The fourth-round hand mutants still 14 of 14. Full suite passes; Ruff clean. |
+| What I changed and why | Did not chase the equivalent mutants with message-text assertions: detection is the same, only the wording differs. |
+| Outcome | Pushed to PR #35. |

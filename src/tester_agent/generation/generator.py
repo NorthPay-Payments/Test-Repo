@@ -269,7 +269,7 @@ def api_shape(source: str) -> str:
                     out.append(f"    def {item.name}({ast.unparse(item.args)}): ...")
         elif isinstance(node, ast.Assign) and isinstance(node.value, (ast.Constant, ast.Call)):
             targets = ", ".join(ast.unparse(t) for t in node.targets)
-            if targets.isupper() or targets.replace("_", "").isupper():
+            if targets.isupper():
                 out.append(f"{targets} = {ast.unparse(node.value)}")
     return "\n".join(out) or "(no public API found)"
 
