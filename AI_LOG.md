@@ -968,6 +968,90 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
+| Entry # / date | 83 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S1.2 Generate safe tests from criteria |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | Start S1.2 (owner proposed in #23), after S1.1 and S2.1 merged. |
+| What the AI produced | `generation/generator.py`: `parse_response` (JSON, fenced or not), `check_source` (parses, has tests, imports only safe standard-library modules, the test framework, the project's own modules and Team 4's approved dependencies; no eval, exec, compile, `__import__`, importlib, open, globals or process and file-system calls), `criteria_by_test` and `traceability_problems` (every test names a known criterion; every criterion has a test), `api_shape` (signatures, classes, constants; never bodies), `build_prompt`, and `generate_tests` (1 + max_iterations attempts, problems fed back). `ReplayLLM` replays recorded replies; the prompt `test_generation.v1` ships inside the package. The pipeline generates after the guardrails and testability check: invalid or unsafe output gives `failed` / `test_generation_failed` with `metrics.iterations`; with no recording it stays `inconclusive`; success stays `inconclusive` until S2.2 runs the tests. Nothing is written to the workspace. The NP-101 recording is rewritten for the fixtures in Target_Repo's shape. The test file that mixed S1.2, S0.7 and S3.1 is split per story. |
+| What I verified | The 12 S1.2 unit tests written ahead and 3 end-to-end tests (unsafe import, file outside tests, invalid output after the attempt limit) now pass; 36 new tests, including the backlog's dynamic-import and API-shape tests. The recorded tests pass on the correct change and exactly the AC2 boundary test fails on the seeded defect. Model-must-not-be-called tests now watch the client actually used, and fail if the testability check is removed. Full suite 655 passed with warnings as errors; Ruff and Bandit clean. |
+| What I changed and why | Kept "no recording" as `inconclusive`, not `failed`: otherwise every Team 4 ticket without a recording would stop the run as a Tester failure. Left out a precision case from the recording so the seeded defect gives one blocking failure, as the end-to-end test expects. |
+| Outcome | PR for review. A cosmic-ray run on `generator.py` killed 184 of 206 mutants; the survivors were mostly signature details, decorators and redundant branches, and 4 were real gaps (an unlabelled test must fail generation, problems from every file are reported, the retry prompt shows the previous problems, the reply needs a path and text content), now covered by tests that each fail when their mutant is applied. Runs on the other changed modules: `llm/clients.py` 13 of 14 (the survivor removes `@abstractmethod`), `pipeline.py` 108 of 193 (survivors mostly type hints); its 5 real gaps are now tested and each checked by hand: the model sees the project's API shape but never its code, an unreadable file does not stop the others, the default of 2 retries, only real packages count as project modules, and `seconds` is sensible. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 84 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S1.2 review fixes: harden check_source; close mutation-testing gaps (PR #35) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | A review of #35 found 8 unsafe test files that `check_source` accepted (import aliases, `from os import system`, `f = os.system`, `io.open`, a `__subclasses__` escape, `getattr`, `os.environ` sent through `http.client`, `mock.patch`), and listed mutation-testing gaps; "yes" to fixing both in #35. |
+| What the AI produced | `check_source` is now an allowlist with aliases resolved: only the test framework, a short list of harmless standard-library modules, the project's modules and approved non-network dependencies; `os`, `sys`, `io`, `pathlib`, `threading`, `time`, `operator`, `http`, `unittest.mock`, network and process modules are never importable; reflection is refused (`getattr`, `setattr`, `delattr`, `vars`, dunder attributes, strings naming dunders); a banned module's name is refused even without an import. Tests for the reviewer's 8 cases plus 11 more, and 11 tests for the review's coverage gaps (unparseable changed file, lowercase variables kept out of the API shape, multi-line traceability comments, the 10-error and 20-file caps, `seconds` against the real elapsed time, and smaller ones). S2.2's backlog entry now requires a sandbox. |
+| What I verified | Re-ran the reviewer's exact 8 inputs: all refused. The recording's style (`ApiTestCase`, `super().__init__`, `if __name__ == "__main__"`) still passes, and its 6 tests still pass on the correct change and catch the seeded defect. Each coverage-gap test fails when its mutant is applied by hand (11 of 11). Full suite passes; Ruff and Bandit clean. |
+| What I changed and why | Changed approach from a denylist to an allowlist, because blocking only the 8 known inputs would leave others open. Recorded that the AST check is a first filter: the project's own modules are allowed whole and no static check is airtight, so S2.2 must run generated tests in a sandbox. |
+| Outcome | Pushed to PR #35 for re-review. Switching off each rule in turn showed most bypasses are caught by two rules (module ban and alias resolution), and that alias tracking for `from x import a as b` changes no result today because every module with a dangerous member is banned; it is kept, and commented, as a second layer for when the allowlist grows. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 85 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S1.2 second review round: three more check_source gaps (PR #35) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | The reviewer's recheck confirmed all 8 original bypasses fixed and listed three still open (`pytest.importorskip` imports any module; bare dunder names like `__loader__`; `os` reached through a project module), plus 2 tests for the alias and string checks; "yes" to fixing them in #35. |
+| What the AI produced | `importorskip` refused as a name and as an attribute; the dunder rule now applies to bare names (only `__name__` and `__init__` allowed); a forbidden module reached through a project or approved module (`from app import os`, `import app.os`, `app.os.system`, `helpers.subprocess`) is refused at import and at use. 10 new bypass tests and 4 tests of inputs that must still pass (a safe module renamed to a forbidden name, a string naming `__main__` with another dunder, `datetime.time`, a harmless project attribute). |
+| What I verified | The 10 new bypass tests fail on the previous code and pass now. 15 hand-applied mutants on the changed lines: 15 killed. Full suite passes; Ruff clean. |
+| What I changed and why | Checked the "through a project module" rule only for project and approved modules, not the standard library, because `datetime.time` is a class and must stay allowed. |
+| Outcome | Pushed to PR #35. A module re-exported under another name inside the project (e.g. `sp = subprocess` in app) cannot be seen statically; S2.2's sandbox remains the real boundary. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 86 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S1.2 third review round: string.Formatter, pytest fixtures, unittest.mock attribute (PR #35) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | The reviewer's third check found `string.Formatter().get_field` reaching the real `__import__` through a field built at runtime, and pytest fixtures (`tmp_path.home()`) reaching the home directory; smaller: `unittest.mock.patch` reached as an attribute; and the 2 tests suggested last round were missing. "push". |
+| What the AI produced | `string` and `typing` removed from the safe standard-library list (`typing.get_type_hints` evaluates annotation strings, a hidden eval found while checking the report); test functions may take only `self` (no fixtures, keyword-only, positional-only, `*args` or `**kwargs`); attribute chains are checked with the same rule as imports, so `unittest.mock` is refused either way. 11 new bypass tests, including the reviewer's `from app import eval as e` and `'__subclasses__'` string. |
+| What I verified | Ran the `typing.get_type_hints` input for real: the annotation string was executed, and `check_source` accepted it before the fix. The 9 new bypass tests for the fixes fail on the previous code and pass now. Full suite passes; Ruff clean. |
+| What I changed and why | Agreed with the reviewer's verdict: three rounds of one closed route and another opened show the static check cannot be airtight. After this, #35 merges and the S2.2 sandbox (no network, scrubbed environment, no home-directory access) is the real protection. `from app import Path` stays for the sandbox: no static check can see a project module's exports. |
+| Outcome | Pushed to PR #35. A cosmic-ray run on `generator.py` was still going at push time; real survivors get tests in a follow-up commit. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 87 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S1.2 fourth review round: forbidden modules inside safe modules, fixtures outside tests; S2.2 sandbox made blocking (PR #35) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | The reviewer's fourth check confirmed the 15 earlier bypasses refused and found 5 more that run for real: `uuid.os`, `from uuid import os`, `random._os`, `unittest.case.sys.modules`, and an autouse `pytest.fixture` taking `tmp_path`. Recommendation: fix these two, make the S2.2 sandbox a blocking backlog requirement, merge #35 and stop iterating on `check_source`. |
+| What the AI produced | A forbidden module or a private (`_`) name anywhere inside an allowed module's dotted name is refused, at import and at use, for every module; `datetime.time` is the one listed exception. Private attributes are refused on any object. `pytest.fixture` (also imported or renamed), `yield_fixture`, `pytest_plugins` and functions named `pytest_*` (hooks) are refused. 10 bypass tests and 2 must-still-pass tests (datetime members; helper methods with parameters). In the backlog, S2.2 gets a blocking sandbox criterion (no sandbox, no generated tests run: `blocked_by_guardrail`), HOME and the temp directory inside the sandbox, and task T2.2.0 with its tests. |
+| What I verified | Each new bypass test fails on the previous code and passes now. 14 hand-applied mutants on the changed lines: 13 killed at first; the survivor (hook prefix `pytest` for `pytest_`) is now killed by a test that a helper named `pytestish` still passes. Full suite passes; Ruff clean. |
+| What I changed and why | Refused `pytest.fixture` and hooks rather than parameters on every function, so helper methods like `refund(self, amount)` stay allowed; fixtures and hooks are the only ways pytest hands objects in. Agreed to stop iterating: every safe module carries some route to `os`, so the S2.2 sandbox is the protection and `check_source` stays a first filter. |
+| Outcome | Pushed to PR #35 as the last `check_source` round; further routes go to the S2.2 sandbox, not to more static rules. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 88 / Dec 8, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S1.2 mutation run on `generator.py` after the review rounds (PR #35) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | Mutation-testing rule for PRs with logic changes; the reviewer asked for the exact survivor count. |
+| What the AI produced | A cosmic-ray run on `generator.py` (third-round code): 315 mutants, 24 survived. Sorted against the current code: 1 is on a function since replaced; 19 are equivalent (keyword-only `*` markers, `real != node.id` comparisons whose cases the import check already refuses, decorator-loop bounds that cannot change the result, and `x.replace("_", "").isupper()`, which always equals `x.isupper()`; that redundant clause is removed); 4 were real gaps, now tested: `GenerationResult.ok` is false with no files, `GeneratedFile` stays frozen after its checks, and `import unittest.case` binds `unittest` (two bypasses through the parent package, and one test that a normal `unittest.TestCase` still passes). |
+| What I verified | Each real survivor re-applied by hand to the current code: 5 of 5 killed (one needed the must-pass test, because that mutant makes the check refuse more, not less). The fourth-round hand mutants still 14 of 14. Full suite passes; Ruff clean. |
+| What I changed and why | Did not chase the equivalent mutants with message-text assertions: detection is the same, only the wording differs. |
+| Outcome | Pushed to PR #35. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
 | Entry # / date | 82 / Dec 8, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | Close S0.6 and check Team 4's demo with our real Tester |
