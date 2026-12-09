@@ -1355,3 +1355,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | 33 tests, including the 7 the backlog names for T2.2.0 and T2.2.3; 2 skip on Windows (symlinks need privileges; `unshare` is Linux only). 25 hand-applied mutants, one per protection: 25 killed. The diff-program test builds a repo whose own config names an external diff and a textconv program, and checks neither runs. Full suite passes; Ruff and Bandit clean. |
 | What I changed and why | Took the security-critical part (T2.2.0, T2.2.3) and left T2.2.1 and T2.2.2 to Nick, who owns S2.2. Network isolation is honest rather than promised: on Windows and where user namespaces are blocked it is off, and `network_isolated` says so. Found the `--output` and diff-program routes while reviewing my own "read-only" wrapper. |
 | Outcome | PR for Nick and review. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 96 / Dec 9, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S2.2 mutation run on the sandbox, tool runner and git wrapper (PR #38) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "mutation tests 38". |
+| What the AI produced | cosmic-ray on `tools/sandbox.py` (232 mutants, 94 survived) and `tools/git.py` (86, 45). Sorted: 93 type hints, 25 equivalent, 21 real gaps in 11 places. The biggest: the `unshare` network check never ran anywhere (it fails on Windows and on CI), so its probe and how `Sandbox.run` adds it are now tested by faking Linux, `unshare` and the probe. Also: elapsed `seconds` on finished and timed-out commands, `_text` on None and bytes, no temporary folder, a generated test in a new subfolder, a frozen `CommandResult`, an overlap check that compared paths as strings (a sandbox whose path sorts before the workspace would have been refused), git flags that sort before `--output` (`--oneline`), git output as text, a failed git read returning its code, and refusal messages naming the program or subcommand. 21 new tests. |
+| What I verified | Second cosmic-ray run: sandbox 94 to 72 survivors, git 45 to 41; every survivor left is a type hint or equivalent (`text=False` with `errors="replace"` is still text mode, `seconds` with `%` equals `-`, `symlinks=True` after `_skip` drops links, `rmtree` errors not reachable in tests, and S2.1's unchanged `head_commit`). The last 10 real mutants re-applied by hand: all killed. Full suite passes; Ruff clean. |
+| What I changed and why | Tested the network prefix by faking the platform rather than skipping it, because it is the one part of the sandbox no machine we use exercises. Used a 2-second timeout, because with a 1-second one a ratio of clock readings looks the same as elapsed time. |
+| Outcome | Pushed to PR #38. |

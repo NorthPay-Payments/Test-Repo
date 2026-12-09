@@ -234,3 +234,164 @@ def test_git_wrapper_never_runs_the_repos_diff_programs(tmp_path):
     for args in (("diff",), ("log", "-p", "-1"), ("show", "HEAD")):
         assert run_git(repo, *args).returncode == 0
     assert not marker.exists()
+
+
+# --- Gaps found by the cosmic-ray run on #38 -----------------------------------------------
+
+def test_a_command_result_cannot_be_changed(tmp_path):
+    result = run_command([*PY, "pass"], cwd=tmp_path, env=dict(os.environ), timeout=30, allowed=ALLOWED)
+    with pytest.raises(AttributeError):
+        result.returncode = 0
+
+
+def test_seconds_is_the_real_elapsed_time(tmp_path):
+    done = run_command([*PY, "pass"], cwd=tmp_path, env=dict(os.environ), timeout=30, allowed=ALLOWED)
+    assert 0 < done.seconds < 30
+    late = run_command([*PY, "import time; time.sleep(30)"], cwd=tmp_path, env=dict(os.environ),
+                       timeout=1, allowed=ALLOWED)
+    assert 1 <= late.seconds < 20
+    assert isinstance(late.stdout, str) and isinstance(late.stderr, str)
+
+
+def test_the_refusal_names_the_program(tmp_path):
+    with pytest.raises(CommandRefused, match="not-on-the-list"):
+        run_command(["not-on-the-list", "-x"], cwd=tmp_path, env={}, timeout=5, allowed=ALLOWED)
+
+
+@pytest.fixture
+def fake_linux(monkeypatch):
+    """Pretend to be Linux with unshare installed; the probe's result is set per test."""
+    sandbox._network_prefix.cache_clear()
+    monkeypatch.setattr(sandbox.sys, "platform", "linux")
+    monkeypatch.setattr(sandbox.shutil, "which", lambda name: "/usr/bin/unshare" if name == "unshare" else None)
+    yield
+    sandbox._network_prefix.cache_clear()
+
+
+@pytest.mark.parametrize("returncode, expected", [(0, True), (1, False), (-9, False)])
+def test_unshare_is_used_only_when_its_probe_succeeds(fake_linux, monkeypatch, returncode, expected):
+    probes = []
+
+    def probe(argv, **kwargs):
+        probes.append((argv, kwargs))
+        return subprocess.CompletedProcess(argv, returncode, b"", b"")
+
+    monkeypatch.setattr(sandbox.subprocess, "run", probe)
+    prefix = sandbox._network_prefix()
+    assert prefix == (("/usr/bin/unshare", "--net", "--map-root-user", "--") if expected else ())
+    argv, kwargs = probes[0]
+    assert argv[:4] == ["/usr/bin/unshare", "--net", "--map-root-user", "--"]
+    assert kwargs["timeout"] == 10 and kwargs["check"] is False and kwargs["capture_output"] is True
+
+
+@pytest.mark.parametrize("error", [OSError("no"), subprocess.TimeoutExpired("unshare", 10)])
+def test_a_failing_unshare_probe_means_no_isolation(fake_linux, monkeypatch, error):
+    def probe(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(sandbox.subprocess, "run", probe)
+    assert sandbox._network_prefix() == ()
+
+
+def test_unshare_is_never_tried_off_linux(monkeypatch):
+    sandbox._network_prefix.cache_clear()
+    monkeypatch.setattr(sandbox.sys, "platform", "win32")
+    monkeypatch.setattr(sandbox.shutil, "which", lambda name: "C:/unshare.exe")
+    monkeypatch.setattr(sandbox.subprocess, "run", lambda *a, **k: pytest.fail("probe must not run"))
+    try:
+        assert sandbox._network_prefix() == ()
+    finally:
+        sandbox._network_prefix.cache_clear()
+
+
+def test_the_probe_result_is_remembered(fake_linux, monkeypatch):
+    calls = []
+    monkeypatch.setattr(sandbox.subprocess, "run",
+                        lambda argv, **k: calls.append(argv) or subprocess.CompletedProcess(argv, 0, b"", b""))
+    sandbox._network_prefix()
+    sandbox._network_prefix()
+    assert len(calls) == 1
+
+
+def test_the_allowlist_is_checked_before_unshare_is_added(workspace, monkeypatch):
+    monkeypatch.setattr(sandbox, "_network_prefix", lambda: ("/usr/bin/unshare", "--net", "--"))
+    seen = {}
+    monkeypatch.setattr(sandbox, "_execute", lambda argv, **kw: seen.update(argv=argv, **kw))
+    with Sandbox(workspace) as box:
+        box.run([*PY, "print(1)"], timeout=5, allowed=ALLOWED)
+        assert seen["argv"] == ["/usr/bin/unshare", "--net", "--", *PY, "print(1)"]
+        assert seen["cwd"] == box.root and seen["env"]["HOME"] == str(box.home)
+        assert box.network_isolated
+        with pytest.raises(CommandRefused):
+            box.run(["/usr/bin/unshare", "--net", "--", "sh"], timeout=5, allowed=ALLOWED)
+
+
+def test_no_temporary_folder_means_no_sandbox(workspace, monkeypatch):
+    def no_space(prefix):
+        raise OSError("no space")
+
+    monkeypatch.setattr(sandbox.tempfile, "mkdtemp", no_space)
+    with pytest.raises(SandboxUnavailable, match="temporary folder"), Sandbox(workspace):
+        pass
+
+
+def test_a_generated_test_can_go_in_a_new_subfolder(workspace):
+    with Sandbox(workspace) as box:
+        path = box.add_test("tests/generated/deep/test_g.py", "def test_g():\n    pass\n", ["tests/"])
+        assert path == box.root / "tests" / "generated" / "deep" / "test_g.py" and path.is_file()
+
+
+@pytest.fixture
+def repo(tmp_path):
+    if shutil.which("git") is None:
+        pytest.skip("git not installed")
+    repo = tmp_path / "repo"
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    for key in ("user.name", "user.email"):
+        subprocess.run(["git", "-C", str(repo), "config", key, "t@example.test"], check=True)
+    (repo / "a.txt").write_text("one\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "-qm", "first", "--no-verify"], check=True)
+    return repo
+
+
+def test_git_wrapper_passes_ordinary_flags_and_returns_text(repo):
+    """Flags that sort before "--output" (--oneline, --name-only) must still work."""
+    (repo / "a.txt").write_text("two\n", encoding="utf-8")
+    (repo / "b.txt").write_text("new\n", encoding="utf-8")
+    log = run_git(repo, "log", "--oneline")
+    assert log.returncode == 0 and isinstance(log.stdout, str) and "first" in log.stdout
+    assert run_git(repo, "diff", "--name-only").stdout.split() == ["a.txt"]
+    assert run_git(repo, "status", "--porcelain").stdout.split() == ["M", "a.txt", "??", "b.txt"]
+
+
+def test_a_failed_git_read_returns_its_code_instead_of_raising(repo):
+    result = run_git(repo, "show", "no-such-commit")
+    assert result.returncode != 0 and "no-such-commit" in result.stderr
+
+
+def test_a_slow_command_takes_measurably_longer_than_a_quick_one(tmp_path):
+    env = dict(os.environ)
+    quick = run_command([*PY, "pass"], cwd=tmp_path, env=env, timeout=30, allowed=ALLOWED)
+    slow = run_command([*PY, "import time; time.sleep(30)"], cwd=tmp_path, env=env, timeout=2, allowed=ALLOWED)
+    assert slow.timed_out and 2 <= slow.seconds < 20  # the timeout, not a ratio of clock readings
+    assert slow.seconds - quick.seconds > 1
+
+
+@pytest.mark.parametrize("value, text", [(None, ""), (b"caf\xc3\xa9 \xff", "café \ufffd"), ("plain", "plain")])
+def test_output_is_always_text(value, text):
+    assert sandbox._text(value) == text
+
+
+def test_a_sandbox_whose_path_sorts_before_the_workspace_is_fine(workspace, tmp_path, monkeypatch):
+    """Only real overlap is refused; comparing paths as strings would refuse this one."""
+    box_dir = tmp_path / "a-box"  # sorts before "workspace", but is not inside it
+    box_dir.mkdir()
+    monkeypatch.setattr(sandbox.tempfile, "mkdtemp", lambda prefix: str(box_dir))
+    with Sandbox(workspace) as box:
+        assert box.root == box_dir.resolve() / "repo"
+
+
+def test_the_git_refusal_names_the_subcommand(tmp_path):
+    with pytest.raises(GitRefused, match="git commit is not allowed"):
+        run_git(tmp_path, "commit", "-m", "x")
