@@ -1921,3 +1921,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I changed and why | Updated only the status column of the plan, not its goals or exit criteria, because the plan is the Product Owner's; Nicholas is asked to check it on the PR. |
 | Outcome | PR into main. |
 
+
+---
+
+| Field | Nicholas Taormina |
+|---|---|
+| Entry # / date | 143 / Dec 10, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
+| Slice | S0.8 T0.8.1 budget guard and T0.8.2 measured metrics (issue #61) |
+| Development stage | Building the agent (implementation and testing) |
+| Prompt (verbatim or summarized) | Summarized. I linked issue #61 and asked "Help me work on this": build S0.8 as we did S2.3, writing the tests and running the suite and cosmic-ray as it goes, with the open rules listed as decisions for me to confirm. |
+| What the AI produced | New `budget.py` (`Budget`, `BudgetExceeded`, `repair_gate`), wired into generation (a repair attempt only if the largest attempt so far still fits; Gemini timeouts cut to the time left), the runner (the first run and first re-run required, later re-runs best-effort and reported as a `flaky_reruns` check, not run) and the pipeline (the scans moved before the tests; `failed` / `budget_exceeded` when required work cannot fit or a hard limit is passed). Tokens are provider counts only; a reply without one is named in the summary. 70 test cases in `test_budget.py`; full suite 1,454 passed (1,384 on main). cosmic-ray on every changed module (482 mutants): an early run led to splitting `fits` into `has_time` and `has_tokens` and timing re-runs on the budget's clock; the final run left 14 real gaps, each killed with a test and checked by hand, and 127 equivalent survivors (110 type hints). ADR-0007 update and TESTER_ADD §11 and §13. |
+| What I verified | Full suite on Python 3.13 without Gitleaks: 1,454 passed, 13 skipped, 2 xfailed; Ruff and Bandit clean; CI green on 3.12. Checked by hand that each of the 14 new tests kills its cosmic-ray mutant. Review (Ryan, 2026-12-10): full suite on WSL with Gitleaks and the Target_Repo clone, 1,465 passed, 2 skipped, 2 xfailed; Ruff clean; the backup demo's 5 scenarios unchanged. 20 hand mutants on the decision lines: 19 killed; the survivor (the repair gate predicting time from the last attempt, not the longest) is now killed by a test. |
+| What I changed and why | Kept all seven decisions as proposed. Ryan agreed with 1, 2, 4 and 6 in review; 3, 5 and 7 are Gueris's to confirm. After review, one test was added (`test_the_time_prediction_is_the_longest_attempt_so_far_not_the_last`, commit 15d461f, by Ryan) because the existing "largest not last" test checked only tokens. Two review nits left open: a budget-cut Gemini call on its last retry ends as `provider_unavailable`, not `budget_exceeded`; a best-effort re-run round cut short is counted as skipped but its finished batches are still used. |
+| Outcome | Modified: one test added after review. PR #75 from `s0.8-budget-guard` to `main`. |
