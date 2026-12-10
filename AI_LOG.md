@@ -1865,3 +1865,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I changed and why | ADR-0004 said "Story S3.3" for the mutmut benchmark; the backlog calls it L3, so the new text uses L3. |
 | Outcome | PR into main. |
 
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 138 / Dec 10, 2026 |
+| Tool / model | Claude Code (Claude Opus 5.5) |
+| Task / story | L5 and #60: evaluation run on NP-101 to NP-103; prompt v5 to remove false alarms |
+| Development stage | Evaluation |
+| Prompt (verbatim or summarized) | "Turn #60 plus L5 into one evaluation run" (5 runs of each golden ticket, correct and seeded, on Gemini), then "can we fix the false-alarm problem". |
+| What the AI produced | `evaluation/run_golden.py` and `summarize.py`, synthetic NP-102 and NP-103 changes (correct and seeded), 60 live runs (30 per prompt version), prompt `test_generation.v5`, a report with method and limits, and a Results section in the README. NP-101 re-recorded on v5. |
+| What I verified | v4: 15/15 seeded bugs caught on the right criterion, but 6 of 15 correct changes failed. Every failing test was read: all 6 asserted something no criterion says (a field `GET /payments/{id}` never returns, a status code from another story). v5 on the same changes and criteria: 15/15 caught and 15/15 correct changes passed. The seeded NP-103 change was checked by hand (exactly $500 is held). The new NP-101 recording: correct change succeeded, seeded change failed on AC2. Full suite in WSL with isolation required and the Target_Repo clone set: 1395 passed, 2 skipped, 2 xfailed. Ruff clean. |
+| What I changed and why | The first runner used a run id the contract refuses (`run-eval-...`); changed to digits. No hand mutations: the change is prompt wording and test-version strings, not decision logic; the 60 live runs are its check. S1.2's criterion "one test of the rejected case for each criterion" changed to "when the criteria state its outcome", with the reason in the backlog. |
+| Outcome | PR into main. Limits stated in the report: our own changes rather than the instructor's branches, 5 runs per case, and v5 checked on the criteria that showed the problem. |
+

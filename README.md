@@ -48,7 +48,7 @@ northpay-tester-agent/
 │   ├── samples/output/            Sample results, one per status
 │   └── upstream/                  Builder contract (what the Tester consumes)
 ├── src/tester_agent/
-│   ├── prompts/test_generation.v*.md  Versioned prompts for test generation (v4 in use; shipped in the package)
+│   ├── prompts/test_generation.v*.md  Versioned prompts for test generation (v5 in use; shipped in the package)
 │   ├── support/tester_http.py     The Tester's request helper, copied into the sandbox (loopback only, headers)
 │   ├── pipeline.py                End-to-end flow: input → tests → checks → report
 │   ├── cli.py                     Command-line entry point
@@ -70,6 +70,9 @@ northpay-tester-agent/
 │   ├── README.md                  Metrics and how they are measured (Section 10)
 │   ├── golden/                    Golden tickets NP-101 to NP-104
 │   ├── seeded_defects/            Catalogue of seeded defects and expected detection
+│   ├── run_golden.py, summarize.py  Evaluation runner (live model) and its results table
+│   ├── changes/                   Synthetic NP-102 and NP-103 changes (correct and seeded)
+│   ├── results/                   Evaluation results and reports
 │   └── recordings/                Recorded model responses for repeatable runs
 ├── docs/
 │   ├── plan/PROJECT_PLAN.md       Vision, roles, RACI, sprint plan, risk register, DoR/DoD
@@ -82,6 +85,17 @@ northpay-tester-agent/
 ├── scripts/                       Helper scripts
 └── artifacts/                     Run output: reports and logs (not committed)
 ```
+
+## Results
+
+Latest evaluation, 2026-12-10 ([report and method](evaluation/results/2026-12-10-golden-tickets.md)): NP-101 to NP-103 on live Gemini, each with a correct and a seeded change written by Team 3, 5 runs each.
+
+| Prompt | Seeded bugs caught | Correct changes passed | Avg tokens per run | Avg seconds per run |
+| --- | --- | --- | --- | --- |
+| v4 | 15/15 | 9/15 | 3,514 | 6.6 |
+| v5 | 15/15 | 15/15 | 3,299 | 7.8 |
+
+v4's 6 false alarms came from tests asserting outcomes no criterion states; v5 fixes the prompt rules that caused them. These are our own changes, not the instructor's seeded branches, and 5 runs per case is a small sample.
 
 ## Setup
 

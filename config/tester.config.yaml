@@ -28,7 +28,7 @@ sandbox:
 llm:
   provider: mock           # mock | replay | gemini | ollama (ADR-0003); tests and CI use mock
   responses_dir: ../evaluation/recordings
-  prompt_template: ../src/tester_agent/prompts/test_generation.v4.md
+  prompt_template: ../src/tester_agent/prompts/test_generation.v5.md
   gemini_model: gemini-3.5-flash-lite
   ollama_model: qwen2.5:7b
   ollama_host: http://localhost:11434
