@@ -316,6 +316,7 @@ def test_listed_new_declaration_waits_for_builder_policy(make_env, monkeypatch, 
 @pytest.mark.parametrize("changed_during", [
     "pytest", "static analysis", "patch preparation", "HEAD", "Git mode",
     pytest.param("POSIX mode", marks=pytest.mark.skipif(os.name != "posix", reason="requires POSIX permissions")),
+    pytest.param("Windows mode", marks=pytest.mark.skipif(os.name != "nt", reason="requires Windows file attributes")),
 ])
 def test_observed_post_copy_drift_cannot_publish_patch(make_env, fake_test_run, monkeypatch, tmp_path,
                                                       changed_during):
@@ -324,10 +325,12 @@ def test_observed_post_copy_drift_cannot_publish_patch(make_env, fake_test_run, 
         git(env.repo, "config", "core.filemode", "false")
     data = env.repo / "execution-input.bin"
     data.write_bytes(b"\x00before")
+    if changed_during == "POSIX mode":
+        data.chmod(0o600)
     fake_test_run(PASSING, ALL_LINES)
     name = {"pytest": "_run_in_sandbox", "static analysis": "_static_analysis",
             "patch preparation": "_tests_patch", "HEAD": "_tests_patch",
-            "Git mode": "_tests_patch", "POSIX mode": "_tests_patch"}[changed_during]
+            "Git mode": "_tests_patch", "POSIX mode": "_tests_patch", "Windows mode": "_tests_patch"}[changed_during]
     original = getattr(pipeline, name)
 
     def change_after(*args, **kwargs):
@@ -342,6 +345,9 @@ def test_observed_post_copy_drift_cannot_publish_patch(make_env, fake_test_run, 
             # An untracked file's mode is absent from Git's diff. The byte content is unchanged.
             data.chmod(0o700)
             assert stat.S_IMODE(data.stat().st_mode) == 0o700
+        elif changed_during == "Windows mode":
+            data.chmod(stat.S_IREAD)
+            assert not data.stat().st_mode & stat.S_IWRITE
         else:
             # Both versions have the same binary diff representation.
             data.write_bytes(b"\x00after")
@@ -354,8 +360,13 @@ def test_observed_post_copy_drift_cannot_publish_patch(make_env, fake_test_run, 
 
         monkeypatch.setattr(pipeline, "_static_analysis", unexpected)
     reports = tmp_path / "reports"
-    result = _call(env, _team4_config(env, artifacts_dir=reports))
-    assert (result["status"], result["errors"][0]["code"]) == ("needs_clarification", "inconclusive")
+    try:
+        result = _call(env, _team4_config(env, artifacts_dir=reports))
+    finally:
+        if changed_during == "Windows mode":
+            data.chmod(stat.S_IREAD | stat.S_IWRITE)
+    assert result["status"] == "needs_clarification"
+    assert result["errors"][0]["code"] == "inconclusive"
     assert "workspace inputs" in result["outputs"]["summary"].lower()
     assert not result["artifacts"]
     assert not list(reports.rglob("*.patch"))

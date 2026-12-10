@@ -174,6 +174,22 @@ def test_requirement_comparison_does_not_depend_on_packaging_object_equality(dep
     assert found.ambiguous_declarations == {"change-me"}
 
 
+@pytest.mark.parametrize(("before", "after"), [
+    ("sample[one]", "sample[two]"),
+    ("sample @ https://example.invalid/one.whl", "sample @ https://example.invalid/two.whl"),
+    ("sample; python_version >= '3.11'", "sample; python_version >= '3.12'"),
+])
+def test_changed_requirement_attributes_remain_ambiguous(dependency_workspace, before, after):
+    repo, _ = dependency_workspace
+    manifest = repo / "requirements.txt"
+    manifest.write_text(before + "\n", encoding="utf-8")
+    git(repo, "commit", "-qam", "trusted requirements")
+    base = git(repo, "rev-parse", "HEAD")
+    manifest.write_text(after + "\n", encoding="utf-8")
+
+    assert extract_builder_dependencies(repo, base).ambiguous_declarations == {"sample"}
+
+
 def test_standard_group_includes_and_version_metadata_are_supported(dependency_workspace):
     repo, base = dependency_workspace
     (repo / "pyproject.toml").write_text(
@@ -365,6 +381,9 @@ def test_unsafe_input_is_not_read_unbounded_for_secret_precedence(make_env, monk
                     def read(self, size):
                         assert 0 < size <= dependencies.MAX_DEPENDENCY_FILE_BYTES + 1
                         return stream.read(size)
+
+                    def fileno(self):
+                        return stream.fileno()
 
                 yield BoundedReader()
         else:

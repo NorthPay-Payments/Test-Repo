@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import os
 import re
+import stat
 import subprocess  # nosec B404
 import tomllib
 from collections import Counter
@@ -27,7 +28,7 @@ _EXECUTION_CONFIGS = {"pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml"
                       "setup.cfg", "setup.py", "sitecustomize.py", "usercustomize.py"}
 _OPAQUE_EXECUTION_SUFFIXES = {".pth", ".pyc", ".pyd", ".so"}
 _RUNNER_MODULES = {"pytest", "_pytest", "pytest_cov", "coverage"}
-_Declaration = tuple[str, Requirement]
+_PYPROJECT = "pyproject.toml"
 
 
 class DependencyExtractionError(ValueError):
@@ -36,6 +37,24 @@ class DependencyExtractionError(ValueError):
 
 class UnsupportedExecutionConfiguration(DependencyExtractionError):
     """An execution input has dependency effects the Tester cannot verify."""
+
+
+@dataclass(frozen=True)
+class _Input:
+    data: bytes
+    mode: int
+
+
+@dataclass(frozen=True)
+class _RequirementKey:
+    name: str
+    extras: frozenset[str]
+    specifier: str
+    url: str | None
+    marker: str | None
+
+
+_Declaration = tuple[str, _RequirementKey]
 
 
 @dataclass(frozen=True)
@@ -50,17 +69,25 @@ class DependencyChanges:
     test_only_imports: frozenset[str] = frozenset()
 
 
-def _role(path: Path) -> str | None:
+def _role(path: Path, *, historical: bool = False) -> str | None:
     if path.suffix == ".py":
         return "python"
-    if path.name == "pyproject.toml":
-        return "pyproject"
+    if path.name.casefold() == _PYPROJECT:
+        if path.name == _PYPROJECT or historical:
+            return "pyproject"
+        # pytest asks for the canonical spelling. The underlying directory may
+        # resolve that spelling to this file, regardless of the OS default.
+        try:
+            if path.samefile(path.with_name(_PYPROJECT)):
+                return "pyproject"
+        except FileNotFoundError:
+            pass
     if path.match("requirements*.txt"):
         return "requirements"
     return None
 
 
-def _read_inputs(repo: Path) -> dict[str, bytes]:
+def _read_inputs(repo: Path) -> dict[str, _Input]:
     """Read the copied workspace, including data which Python can read at runtime."""
     sources = {}
     total = 0
@@ -89,17 +116,18 @@ def _read_inputs(repo: Path) -> dict[str, bytes]:
                     limit = min(MAX_DEPENDENCY_FILE_BYTES, limit)
                 with path.open("rb") as stream:
                     data = stream.read(limit + 1)
+                    mode = stat.S_IMODE(os.fstat(stream.fileno()).st_mode)
                 if len(data) > limit:
                     raise DependencyExtractionError("Dependency inputs exceed the read limit")
                 total += len(data)
-                sources[path.relative_to(repo).as_posix()] = data
+                sources[path.relative_to(repo).as_posix()] = _Input(data, mode)
     except (OSError, RuntimeError) as exc:
         raise DependencyExtractionError("Could not read workspace dependency inputs") from exc
     return sources
 
 
-def _digests(sources: dict[str, bytes]) -> dict[str, str]:
-    return {path: sha256(data).hexdigest() for path, data in sources.items()}
+def _digests(sources: dict[str, _Input]) -> dict[str, str]:
+    return {path: f"{source.mode:o}:{sha256(source.data).hexdigest()}" for path, source in sources.items()}
 
 
 def verify_dependency_inputs(repo: Path, expected: dict[str, str]) -> None:
@@ -146,13 +174,13 @@ def _extract(repo: Path, base: str | None) -> DependencyChanges:
     tracked = run_git(repo, "ls-files", "--cached", "-z", encoding="utf-8")
     if tracked.returncode or sources.keys() - changes.keys() - set(tracked.stdout.split("\0")):
         raise DependencyExtractionError("The workspace diff does not cover all dependency inputs")
-    _verify_omitted_inputs(repo, base, {name: sources[name] for name in sources.keys() - changes.keys()})
+    _verify_omitted_inputs(repo, base, {name: sources[name].data for name in sources.keys() - changes.keys()})
 
     # Configuration and loaders can use other copied files, even without a diff in the
     # configuration or loader itself.
     manifests = {}
     python = {}
-    for name, data in sources.items():
+    for name, source in sources.items():
         path = Path(name)
         if path.name.lower() in _EXECUTION_CONFIGS or path.suffix.lower() in _OPAQUE_EXECUTION_SUFFIXES:
             raise UnsupportedExecutionConfiguration
@@ -160,11 +188,11 @@ def _extract(repo: Path, base: str | None) -> DependencyChanges:
         if (import_path[0].lower() in _RUNNER_MODULES
                 or len(import_path) == 1 and path.suffix.lower() == ".py" and path.stem.lower() in _RUNNER_MODULES):
             raise UnsupportedExecutionConfiguration
-        role = _role(path)
+        role = _role(repo / path)
         if role in {"pyproject", "requirements"}:
-            manifests[name] = _declared_requirements(role, data.decode("utf-8-sig"))
+            manifests[name] = _declared_requirements(role, source.data.decode("utf-8-sig"))
         elif role == "python":
-            python[name] = _imports(data.decode("utf-8-sig"), path)
+            python[name] = _imports(source.data.decode("utf-8-sig"), path)
 
     imports: set[str] = set()
     declarations: set[str] = set()
@@ -172,7 +200,7 @@ def _extract(repo: Path, base: str | None) -> DependencyChanges:
     removed: set[str] = set()
     for name, change in changes.items():
         path = Path(name)
-        role = _role(path)
+        role = _role(repo / path, historical=change.deleted)
         if role is None or WORKSPACE_EXCLUDED_NAMES.intersection(path.parts):
             continue
         if change.deleted:
@@ -186,7 +214,7 @@ def _extract(repo: Path, base: str | None) -> DependencyChanges:
 
         previous = ""
         if change.base_path is not None:
-            previous_role = _role(Path(change.base_path))
+            previous_role = _role(Path(change.base_path), historical=True)
             if previous_role == role:
                 previous = _base_source(repo, base, change.base_path)
             elif manifests and previous_role in {"requirements", "pyproject"}:
@@ -205,6 +233,9 @@ def _extract(repo: Path, base: str | None) -> DependencyChanges:
             declarations.update(new_names - old_names)
             removed.update(old_names - new_names)
             ambiguous.update(_names(before ^ after) & old_names & new_names)
+            if change.base_path is not None and change.base_path != name:
+                # Consumers select manifests by path, even when the Git rename is R100.
+                ambiguous.update(old_names & new_names)
 
     occurrences = Counter(name for requirements in manifests.values() for name in _names(requirements))
     ambiguous.update(name for name in declarations if name in removed or occurrences[name] > 1)
@@ -294,7 +325,7 @@ def _imports(source: str, path: Path) -> tuple[set[str], bool]:
 
 
 def _names(declarations: set[_Declaration]) -> set[str]:
-    return {canonicalize_name(requirement.name) for _, requirement in declarations}
+    return {requirement.name for _, requirement in declarations}
 
 
 def _declared_requirements(role: str, source: str) -> set[_Declaration]:
@@ -340,7 +371,7 @@ def _declared_requirements(role: str, source: str) -> set[_Declaration]:
 
 def _group_dependencies(groups: dict) -> set[_Declaration]:
     edges: dict[str, set[str]] = {}
-    requirements: dict[str, set[Requirement]] = {}
+    requirements: dict[str, set[_RequirementKey]] = {}
     for group, entries in groups.items():
         key = _group_name(group)
         if key in edges or not isinstance(entries, list):
@@ -369,10 +400,19 @@ def _group_name(name: object) -> str:
     return canonicalize_name(name)
 
 
-def _requirement(item: object) -> Requirement:
+def _requirement(item: object) -> _RequirementKey:
     if isinstance(item, str):
         try:
-            return Requirement(item)
+            requirement = Requirement(item)
         except InvalidRequirement as exc:
             raise DependencyExtractionError("Unsupported requirement syntax") from exc
+        # packaging 21.x has no value equality on Requirement. Compare its parsed
+        # fields explicitly, including the source, marker, and extras.
+        return _RequirementKey(
+            canonicalize_name(requirement.name),
+            frozenset(canonicalize_name(extra) for extra in requirement.extras),
+            str(requirement.specifier),
+            requirement.url,
+            str(requirement.marker) if requirement.marker is not None else None,
+        )
     raise DependencyExtractionError("Unsupported requirement syntax")
