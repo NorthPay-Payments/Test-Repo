@@ -22,7 +22,7 @@ sequenceDiagram
     A->>P: task, settings, approval, base_commit
     P->>P: plan approval, protected branch, write scope
     P->>W: read HEAD
-    alt approval missing, protected branch, HEAD ≠ base_commit, no test-write scope
+    alt approval missing, protected branch, HEAD differs from base_commit, no test-write scope
         P-->>M: blocked_by_guardrail or failed, with the code
     end
     P->>P: criteria testable (EARS)?
@@ -47,8 +47,8 @@ sequenceDiagram
     alt network cannot be isolated
         P-->>M: blocked_by_guardrail / sandbox_unavailable
     end
-    S->>S: pytest with coverage, no network; rerun failures (flaky check)
-    S-->>P: results and coverage; copy deleted
+    S->>S: pytest with coverage, no network, rerun failures (flaky check)
+    S-->>P: results and coverage, then the copy is deleted
     P->>W: read the change since base_commit
     P->>G: Bandit on changed files, secrets on added lines
     P->>P: defects per criterion, changed-line coverage, verdict

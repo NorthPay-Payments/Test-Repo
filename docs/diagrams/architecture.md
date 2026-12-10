@@ -80,7 +80,7 @@ flowchart TB
         MUT["C7 quality/mutation.py (empty)"]
         REP["C8 report.py, artifacts.py"]
         LOGGER["C9 StepLogger"]
-        BUD["C12 max_iterations; tokens and seconds reported"]
+        BUD["C12 max_iterations cap, tokens and seconds reported"]
         HELP["support/tester_http.py (trusted request helper)"]
     end
     T4 -->|"adapter.run"| V
