@@ -1355,3 +1355,45 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | The pinned body is byte-identical to Govern's file (`cmp`). Contract tests and the full suite pass; Ruff clean. The version test fails when the expected version is changed, so it guards the freeze. |
 | What I changed and why | Kept their deprecated `CONTRACT_VERSION` in the copy (the file is unedited); our test no longer uses it. |
 | Outcome | PR opened. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 103 / Dec 9, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S2.2 T2.2.0 (sandbox for generated tests, blocking) and T2.2.3 (tool runner, read-only git wrapper) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "S2.2 is the critical path ... lets start for him": start Nick's story with the blocking sandbox, so he can build the diff parser and runner (T2.2.1, T2.2.2) on it. |
+| What the AI produced | `tools/sandbox.py`: `Sandbox` copies the workspace (with the Builder's uncommitted patch) into a temp folder, leaving out `.git`, caches and every symlink; refuses a sandbox that overlaps the workspace; gives a scrubbed environment (only what Python needs to start, HOME and temp inside the sandbox, proxies pointed at a closed port, no user site-packages); cuts the network with `unshare --net` on Linux where user namespaces work, and says so through `network_isolated`; writes generated tests only through S2.1's `check_write`; removes everything afterwards. If it cannot be set up it raises `SandboxUnavailable`, for the caller to report `blocked_by_guardrail`. `run_command`: argument lists only (never a shell string), an allowlist of argv prefixes, a required positive timeout, and `CommandResult(argv, returncode, stdout, stderr, seconds, timed_out)` as the pending S2.3 tests expect. `tools/git.py` `run_git`: read-only subcommands only, refuses `--output` (it writes a file), and forces `--no-ext-diff --no-textconv` so the workspace's own `.git/config` cannot run a program. The pending coverage test now expects a fraction, matching #36. |
+| What I verified | 33 tests, including the 7 the backlog names for T2.2.0 and T2.2.3; 2 skip on Windows (symlinks need privileges; `unshare` is Linux only). 25 hand-applied mutants, one per protection: 25 killed. The diff-program test builds a repo whose own config names an external diff and a textconv program, and checks neither runs. Full suite passes; Ruff and Bandit clean. |
+| What I changed and why | Took the security-critical part (T2.2.0, T2.2.3) and left T2.2.1 and T2.2.2 to Nick, who owns S2.2. Network isolation is honest rather than promised: on Windows and where user namespaces are blocked it is off, and `network_isolated` says so. Found the `--output` and diff-program routes while reviewing my own "read-only" wrapper. |
+| Outcome | PR for Nick and review. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 104 / Dec 9, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S2.2 mutation run on the sandbox, tool runner and git wrapper (PR #38) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "mutation tests 38". |
+| What the AI produced | cosmic-ray on `tools/sandbox.py` (232 mutants, 94 survived) and `tools/git.py` (86, 45). Sorted: 93 type hints, 25 equivalent, 21 real gaps in 11 places. The biggest: the `unshare` network check never ran anywhere (it fails on Windows and on CI), so its probe and how `Sandbox.run` adds it are now tested by faking Linux, `unshare` and the probe. Also: elapsed `seconds` on finished and timed-out commands, `_text` on None and bytes, no temporary folder, a generated test in a new subfolder, a frozen `CommandResult`, an overlap check that compared paths as strings (a sandbox whose path sorts before the workspace would have been refused), git flags that sort before `--output` (`--oneline`), git output as text, a failed git read returning its code, and refusal messages naming the program or subcommand. 21 new tests. |
+| What I verified | Second cosmic-ray run: sandbox 94 to 72 survivors, git 45 to 41; every survivor left is a type hint or equivalent (`text=False` with `errors="replace"` is still text mode, `seconds` with `%` equals `-`, `symlinks=True` after `_skip` drops links, `rmtree` errors not reachable in tests, and S2.1's unchanged `head_commit`). The last 10 real mutants re-applied by hand: all killed. Full suite passes; Ruff clean. |
+| What I changed and why | Tested the network prefix by faking the platform rather than skipping it, because it is the one part of the sandbox no machine we use exercises. Used a 2-second timeout, because with a 1-second one a ratio of clock readings looks the same as elapsed time. |
+| Outcome | Pushed to PR #38. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 105 / Dec 9, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S2.2 review round 1 on PR #38: Nick's findings, fail-closed sandbox, mutation run |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | Nick's review of #38 pasted (four must-fix items, mutation gaps, a fail-closed proposal); then "agree", "progress?". |
+| What the AI produced | git wrapper: every clean, smudge and process filter in the repo's config emptied per call; `--ext-diff`, `--textconv`, `--filters` refused with their abbreviations (git accepts `--textc` in `cat-file`); `--no-optional-locks`; diff and status refresh a temporary copy of the index, because `git diff` rewrites `.git/index` even with `--no-optional-locks` (found while testing Nick's fix); `git diff` outside a repository refused. Tool runner: own process group killed on timeout and after a normal exit, `taskkill /T` on Windows timeouts, `unshare --pid --fork --mount-proc --kill-child`. Sandbox fails closed without isolation unless `allow_unisolated=True` (config `sandbox.allow_unisolated`, strict boolean, default false), as agreed on the review. CI allows user namespaces and sets `TESTER_REQUIRE_ISOLATION`. Tests for each finding and for Nick's mutation gaps. |
+| What I verified | 23 new tests fail on the previous code. The index copy first used `copyfile`, which hid a same-second, same-size change ("racy git"); a test that sets the timestamps now fails with `copyfile` and passes with `copy2`. CI on Linux: 895 passed, 4 skipped (as on main); the network test ran. cosmic-ray (5 parallel workers): git.py 183 mutants, 81 survived, none real (66 type hints, the rest equivalent or S2.1's `head_commit`; 4 showed `or arg == "--"` was redundant, so it was removed); sandbox.py 314, 98 survived: 3 real (elapsed `seconds` as a ratio or floor division on a normal run, `_drain`'s timeout branch), now tested and re-applied by hand: all killed; 5 are Linux-only branches covered by CI. Full suite passes; Ruff and Bandit clean. |
+| What I changed and why | Nick's patch could not be downloaded (the attachment needs a browser sign-in), so the fixes follow his comments. Used an index copy rather than `diff.autoRefreshIndex=false`, which would list timestamp-only changes as changed files. Renumbered this PR's AI_LOG entries 95 and 96 to 103 and 104 after #42 took 102 and #39 holds 95 to 99. |
+| Outcome | Pushed to PR #38. |

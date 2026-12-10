@@ -129,6 +129,22 @@ def test_missing_file_and_bad_yaml_fail_clearly(tmp_path):
         load_config(bad, env={})
 
 
+def test_the_sandbox_fails_closed_unless_config_opts_in(tmp_path):
+    """S2.2: without network isolation generated tests do not run, unless a developer opts in."""
+    assert load_config(_write(tmp_path, _minimal()), env={}).sandbox.allow_unisolated is False
+    data = _minimal()
+    data["sandbox"] = {"allow_unisolated": True}
+    assert load_config(_write(tmp_path, data), env={}).sandbox.allow_unisolated is True
+
+
+@pytest.mark.parametrize("value", ["yes", "true", 1, None])
+def test_only_a_yaml_boolean_opts_the_sandbox_in(tmp_path, value):
+    data = _minimal()
+    data["sandbox"] = {"allow_unisolated": value}
+    with pytest.raises(ConfigError, match=r"sandbox\.allow_unisolated"):
+        load_config(_write(tmp_path, data), env={})
+
+
 @pytest.mark.parametrize(("key", "value"), [
     ("coverage_threshold", 0.0), ("coverage_threshold", 1.0), ("coverage_threshold", 1),
     ("flaky_reruns", 0), ("flaky_reruns", 5),
@@ -208,6 +224,7 @@ def test_shipped_copy_matches_source_settings():
     """Two files, one set of settings: only the paths may differ."""
     shipped, source = load_config(PACKAGED, env={}), load_config(SOURCE_CONFIG, env={})
     assert shipped.checks == source.checks
+    assert shipped.sandbox == source.sandbox and source.sandbox.allow_unisolated is False
     assert shipped.llm.model_dump(exclude={"responses_dir", "prompt_template"}) ==         source.llm.model_dump(exclude={"responses_dir", "prompt_template"})
     assert shipped.repository.base_commit is None
 
