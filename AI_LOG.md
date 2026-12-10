@@ -1654,3 +1654,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | NP-101 correct change: `succeeded`, 11 tests passed, changed-line coverage 80.65 %. Seeded change through `adapter.run`: `failed` / `defects_found` with one high `[functional][AC2]` defect naming the test file and line. Workspace unchanged. Locally (Windows) via a test-only shim that treats the sandbox as isolated; CI is the first real run under `unshare`. Full suite 1129 passed, 15 skipped, 2 xfailed; Ruff and Bandit clean. cosmic-ray on the lines added to `pipeline.py` is in progress; results go in the PR. |
 | What I changed and why | Two fixes from my own review: a criterion counts as tested only through a generated test that ran (not the file's claimed list), and an `OSError` or scope error in the sandbox stage becomes a failed result instead of an exception to Team 4. Two mutation gaps killed so far (the "tests" log step's outcome; non-Python and deleted files kept from Bandit). |
 | Outcome | Draft PR into `s4.1-history-integration`; retarget to main after #45 merges. Open question for the team: a secret in the Builder's uncommitted patch is still stopped by #45's history gate rather than returned as a masked defect. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 123 / Dec 10, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S2.4 T2.4.1: mutation follow-up to PR #47 |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "what next", then "yes" to committing the kill tests and opening a PR. |
+| What the AI produced | Triage of the cosmic-ray run on the 243 mutants in lines #47 added to `pipeline.py` (86 killed, 157 survived), and two tests for the remaining real gaps: `reports=1` writes no report files (only a real True does), and the coverage report rounds the percentage to two places. |
+| What I verified | Each of the 14 non-type-hint survivors applied by hand against the current tests: 9 killed (6 by the two tests added to #47 before it merged, 3 by this PR's tests). Equivalent: 143 type hints (never evaluated under `from __future__ import annotations`); `checks[1]` and `checks[+1]` (the list has exactly two records there, so both are `checks[-1]`); the secret-scan `and` to `or` (a change with no added lines gives an empty mapping either way); `*` to `/` in `_result` (every caller passes those arguments positionally); the `artifacts_required` default (only the final return can be succeeded, and it passes the flag). Full suite 1131 passed, 15 skipped, 2 xfailed; Ruff clean. |
+| What I changed and why | Tests only; no code change. |
+| Outcome | PR into `s4.1-history-integration`. |

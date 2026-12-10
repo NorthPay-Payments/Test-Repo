@@ -258,6 +258,16 @@ def test_only_a_real_true_writes_reports(env, fake_test_run, monkeypatch):
     monkeypatch.setattr(pipeline, "write_reports", lambda *a, **k: pytest.fail("no report files"))
     fake_test_run(PASSING, ALL_LINES)
     assert _run(env, reports="yes").artifacts == []
+    assert _run(env, reports=1).artifacts == []  # 1 == True, but it is not True
+
+
+def test_the_coverage_report_rounds_the_percentage_to_two_places(env, fake_test_run, monkeypatch):
+    monkeypatch.setattr(pipeline, "changed_line_coverage", lambda coverage, changed: (2 / 3, {"app.py": [5]}))
+    fake_test_run(PASSING, ALL_LINES)
+    result = _run(env)
+    report = _report(env, result, "coverage_report")
+    assert report["changed_lines_percent"] == 66.67 and report["changed_line_coverage"] == 2 / 3
+    assert report["threshold"] == 0.8 and report["missed_lines"] == {"app.py": [5]}
 
 
 # --- helpers ---------------------------------------------------------------------------------
