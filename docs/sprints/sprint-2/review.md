@@ -1,6 +1,6 @@
 # Sprint 2 review
 
-Draft prepared 2026-12-10 by Ryan Fagan for the Scrum Master (Gueris Arriaza) to edit. The points and pull requests come from the repository; the committed points, what we showed and the feedback are left for the team to fill in.
+Draft prepared 2026-12-10 by Ryan Fagan for the Scrum Master (Gueris Arriaza) to edit. The points and pull requests come from the repository; what we showed and the feedback were filled in on 2026-12-10 from the pull requests and issues, for the Scrum Master to confirm.
 
 ## Sprint goal
 
@@ -24,8 +24,8 @@ The Tester passes all contract tests on mock inputs and handles golden ticket NP
 
 ## Velocity
 
-- Committed points: *TBD (planning proposed about 20 to 23)*
-- Completed points: 37 (S6.2, S2.1, S1.1, S4.1, S4.2, S1.2, S2.2, S2.3 and the carried-over S0.6). S2.4 and S0.3 count zero, following the rule that partly finished stories carry over (`docs/plan/PROJECT_PLAN.md` §5).
+- Committed points: no final number was recorded. Planning proposed about 20 to 23 (16 required points plus stretch stories from 21 proposed; `sprint-2/planning.md`).
+- Completed points: 37, above the proposed commitment (S6.2, S2.1, S1.1, S4.1, S4.2, S1.2, S2.2, S2.3 and the carried-over S0.6). S2.4 and S0.3 count zero, following the rule that partly finished stories carry over (`docs/plan/PROJECT_PLAN.md` §5).
 
 ## Exit criteria (`docs/plan/PROJECT_PLAN.md` §2)
 
@@ -34,11 +34,14 @@ The Tester passes all contract tests on mock inputs and handles golden ticket NP
 
 ## What we showed
 
-- TBD
+- **NP-101 verdicts:** the correct change returns `succeeded` and the seeded one-line defect returns `failed` with `defects_found`, on the team's fixtures (#47) and on a local Target_Repo clone (#49).
+- **Team 4's demo on 2026-12-08:** our Tester ran inside Team 4's orchestrator. Real-model runs RT-1 to RT-4 were blocked, because there was no real model client yet (T2.4.2).
 
 ## Feedback received
 
-- TBD
+- **Team 4, 2026-12-08:** their demo run returned `needs_clarification`. Led to #51 and to the empty-test fix (#53, #54).
+- **Team 4, pip install:** the configuration files were missing from an installed package. Fixed in #22.
+- **Team 4 (Kiefer), 2026-12-10:** the history scan failed with Ubuntu's Gitleaks 8.16, and a plain install could not run tests. Fixed in #55 (minimum Gitleaks 8.19.1) and #56 (pytest as a runtime dependency); the 404 false fail found while checking was fixed in #57. This came after the sprint's work and is listed here because it answers the demo.
 
 ## Carry forward
 

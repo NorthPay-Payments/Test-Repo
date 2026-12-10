@@ -1766,3 +1766,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Ran Team 4's setup (fresh `pip install`, Python 3.14.4, Gitleaks 8.24.2, Gemini 3.5, `adapter.run` on a copy of Target_Repo). Before: every generated test refunded a payment that did not exist (`/payments/1/refunds`), got 404, and the correct change was `failed`. After v3 alone: the tests created and captured a payment, but guessed `/refund` for `/refunds`. With routes in the outline: correct change `succeeded` (19 passed, changed-line coverage 96.3 %), seeded change `failed` / `defects_found` with 2 defects, both from the exact-boundary AC2 tests. The fixture recording replays the same way. Full suite in WSL with Gitleaks required, isolation required and the Target_Repo clone set: 1278 passed, 2 skipped (S0.7, S3.1), 2 xfailed. 16 hand mutations of the new lines, all killed. Ruff clean. |
 | What I changed and why | Left out tests the Builder changed, so a wrong expectation in them cannot be copied; when the change cannot be read, no tests are shown. This sends Target_Repo's existing test code (synthetic course code) to Gemini, not only signatures. An old test committed the Builder's change with the post-change commit as base, so its tests looked unchanged; it now checks the outline only, since Team 4 hands the change over uncommitted. |
 | Outcome | PR into main, after #56. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 132 / Dec 10, 2026 |
+| Tool / model | Claude Code (Claude Opus 5.5) |
+| Task / story | Sprint 2 review and retrospective (#50) |
+| Development stage | Sprint ceremonies |
+| Prompt (verbatim or summarized) | "Sprint 2 TBDs with Gueris (#50) we will do now instead of waiting", asked for suggested answers to each open question, then chose option B for the improvement. |
+| What the AI produced | Filled in the Sprint 2 review (committed points, what we showed, feedback), the retro (start, stop, continue, one improvement with owner and measure) and the velocity table. |
+| What I verified | Every pull request, issue and date named was checked against GitHub. The committed points are given as the planning proposal (about 20 to 23) because no final number was recorded. |
+| What I changed and why | Chose option B (run Team 4's way before every release) over a merge limit, because it would have caught every problem Kiefer reported on Dec 10. Start, stop and continue are a draft for the team; the Architecture Design Document submission still waits for the Scrum Master to confirm. S2.4 stays in Sprint 3, so Sprint 2 completed stays 37. |
+| Outcome | PR into main, for Gueris to review. |
