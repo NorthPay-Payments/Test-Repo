@@ -125,7 +125,7 @@ To check the same NP-101 verdicts on the real target (T2.4.4), clone the private
 | Role | Name |
 | --- | --- |
 | Product Owner | Nicholas Taormina |
-| Scrum Master (rotating each sprint) | Sprint 1: Ryan Fagan · Sprint 2: Gueris Arriaza · Sprint 3: TBD · Sprint 4: TBD |
+| Scrum Master (rotating each sprint) | Sprint 1: Ryan Fagan · Sprint 2: Gueris Arriaza · Sprint 3: Nicholas Taormina · Sprint 4: TBD |
 | Tech Lead | Ryan Fagan |
 | Quality Lead | Gueris Arriaza |
 | AI Practice Lead | Work on as whole group |

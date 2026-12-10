@@ -1,10 +1,12 @@
 # Sprint 3 planning: Integrate (draft)
 
-Draft prepared 2026-12-10 by Ryan Fagan for the team to change at Sprint 3 planning. Nothing here is decided: the commitment, the owners and the answers to the open questions are the team's.
+Draft prepared 2026-12-10 by Ryan Fagan for the team to change at Sprint 3 planning. The Scrum Master and the owners were agreed by the team on 2026-12-10. The commitment and the answers to the open questions are still the team's to decide at planning.
 
 **Sprint goal (project plan §4, brief §7.3):** connect the Tester to Team 4's orchestrator and run NP-101 end to end with both approval gates and an audit trail. The milestone demo in Week 12 is this sprint's review.
 
-**Scrum Master:** TBD (rotates; PR #12) · **Product Owner:** Nicholas Taormina
+**Scrum Master:** Nicholas Taormina (rotates; PR #12) · **Product Owner:** Nicholas Taormina
+
+Nicholas holds both roles this sprint, by the team's choice: he is the only member who has not been Scrum Master yet.
 
 ## Capacity
 
@@ -124,4 +126,15 @@ Tracked this sprint (`sprint-2/retro.md`, #62):
 
 ## Owners
 
-To be agreed at planning.
+Agreed by the team on 2026-12-10. Each owner opens the PR for their story; anyone other than the author reviews it.
+
+| Story | Points | Owner |
+| --- | --- | --- |
+| S0.3 Freeze contract v1.0 | 3 | Ryan Fagan |
+| S0.7 Injection and dependency checks | 3 | Gueris Arriaza |
+| S0.8 Spend the budget in ADR-0007's order | 3 | Nicholas Taormina |
+| S3.1 Changed-line mutation testing | 8 | Nicholas Taormina, paired with Ryan Fagan (R12) |
+| S4.3 Catch card-number logging | 5 | Gueris Arriaza |
+| L1 Integrate with Team 4's orchestrator (and the 2 spare points) | unsized | Ryan Fagan |
+
+If S3.1 needs more help, Ryan leads it with Nicholas pairing, and S4.3 is the first story to move to Sprint 4.
