@@ -2,12 +2,21 @@
 
 from __future__ import annotations
 
+import json
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from abc import ABC, abstractmethod
 from pathlib import Path
 
 
 class LLMClient(ABC):
     """Common interface for all LLM providers."""
+
+    # Tokens the provider reported for every reply so far (ADR-0003: from the provider's
+    # response, never invented). Clients that call no model report 0.
+    tokens_used: int = 0
 
     @abstractmethod
     def generate(self, prompt: str) -> str:
@@ -46,3 +55,90 @@ class ReplayLLM(LLMClient):
     def generate(self, prompt: str) -> str:
         self.prompts.append(prompt)
         return self.response
+
+
+class ProviderError(RuntimeError):
+    """The model could not be reached, or gave no usable reply. Asking again with feedback
+    cannot fix this, so the run stops as failed / provider_unavailable (ADR-0003)."""
+
+
+GEMINI_API = "https://generativelanguage.googleapis.com/v1beta"
+# Rate limit and overload: worth a bounded retry. Any other HTTP error (a bad key, an
+# unknown model, a malformed request) fails at once.
+_RETRY_STATUS = frozenset({429, 500, 502, 503, 504})
+
+
+class GeminiLLM(LLMClient):
+    """Gemini's REST ``generateContent`` with the standard library only (ADR-0003).
+
+    The key goes in the ``x-goog-api-key`` header, never in the URL, and no error message
+    carries the key, the prompt or the reply. Rate-limit and overload replies, timeouts and
+    connection errors are retried ``retries`` times with a doubling wait; then
+    ``ProviderError``. Send synthetic data only: free-tier prompts may be used by Google."""
+
+    def __init__(self, api_key: str, model: str, *, base_url: str = GEMINI_API, timeout: float = 30.0,
+                 retries: int = 2, backoff: float = 2.0, sleep=time.sleep,
+                 opener=urllib.request.urlopen) -> None:
+        if not isinstance(api_key, str) or not api_key.strip():
+            raise ProviderError("GEMINI_API_KEY is not set")
+        self._key = api_key.strip()
+        self.model = model
+        self._url = f"{base_url.rstrip('/')}/models/{urllib.parse.quote(model, safe='')}:generateContent"
+        self._timeout = timeout
+        self._retries = max(0, retries)
+        self._backoff = backoff
+        self._sleep = sleep
+        self._open = opener
+        self.tokens_used = 0
+        self.calls = 0
+
+    def generate(self, prompt: str) -> str:
+        body = json.dumps({
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": {"temperature": 0, "responseMimeType": "application/json"},
+        }).encode("utf-8")
+        problem = ""
+        for attempt in range(1 + self._retries):
+            if attempt:
+                self._sleep(self._backoff * 2 ** (attempt - 1))
+            request = urllib.request.Request(self._url, data=body, method="POST", headers={
+                "Content-Type": "application/json", "x-goog-api-key": self._key})
+            self.calls += 1
+            try:
+                with self._open(request, timeout=self._timeout) as response:
+                    raw = response.read()
+            except urllib.error.HTTPError as e:
+                e.close()
+                if e.code not in _RETRY_STATUS:
+                    raise ProviderError(f"Gemini returned HTTP {e.code} for model {self.model}") from None
+                problem = f"HTTP {e.code}"
+            except (urllib.error.URLError, TimeoutError, OSError) as e:
+                problem = type(e).__name__
+            else:
+                return self._read(raw)
+        raise ProviderError(f"Gemini did not answer after {1 + self._retries} attempt(s) (last: {problem})")
+
+    def _read(self, raw: bytes) -> str:
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            raise ProviderError("Gemini's reply is not JSON") from None
+        if not isinstance(data, dict):
+            raise ProviderError("Gemini's reply is not a JSON object")
+        usage = data.get("usageMetadata")
+        total = usage.get("totalTokenCount") if isinstance(usage, dict) else None
+        if isinstance(total, int) and not isinstance(total, bool) and total >= 0:
+            self.tokens_used += total
+        candidates = data.get("candidates")
+        first = candidates[0] if isinstance(candidates, list) and candidates else None
+        content = first.get("content") if isinstance(first, dict) else None
+        parts = content.get("parts") if isinstance(content, dict) else None
+        texts = [p["text"] for p in parts if isinstance(p, dict) and isinstance(p.get("text"), str)] \
+            if isinstance(parts, list) else []
+        if not texts:
+            # A blocked prompt or an empty answer: the same prompt would be blocked again.
+            feedback = data.get("promptFeedback")
+            reason = (feedback.get("blockReason") if isinstance(feedback, dict) else None) or \
+                (first.get("finishReason") if isinstance(first, dict) else None) or "no candidates"
+            raise ProviderError(f"Gemini returned no text ({reason})")
+        return "".join(texts)

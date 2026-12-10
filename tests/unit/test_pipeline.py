@@ -78,11 +78,11 @@ def test_pipeline_calls_mock_without_network_or_api_key(correct_env, monkeypatch
 
 def test_unimplemented_provider_is_a_failed_result_not_an_exception(correct_env):
     """Contract section 5: Team 4 gets failed with a code, never an exception."""
-    correct_env.cfg.llm.provider = "gemini"
+    correct_env.cfg.llm.provider = "ollama"
     result = TesterAgent(correct_env.cfg).run(correct_env.envelope())
     assert result.status == "failed"
     assert result.errors[0].code == "provider_unavailable"
-    assert "gemini" in result.errors[0].message and result.outputs.tests_run == 0
+    assert "ollama" in result.errors[0].message and result.outputs.tests_run == 0
 
 
 @pytest.mark.parametrize("provider", ["mock", "replay"])
@@ -94,7 +94,7 @@ def test_built_providers_get_past_the_provider_check(correct_env, provider):
 
 def test_missing_approval_blocks_before_provider_check(correct_env):
     """Guardrails run before anything provider-specific (PR #11 review)."""
-    correct_env.cfg.llm.provider = "gemini"
+    correct_env.cfg.llm.provider = "ollama"
     correct_env.cfg.approvals.file.unlink()
     result = TesterAgent(correct_env.cfg).run(correct_env.envelope())
     assert result.status == "blocked_by_guardrail"
@@ -158,7 +158,7 @@ def test_untestable_criterion_needs_clarification(correct_env, monkeypatch):
 
 
 def test_untestable_criterion_precedes_provider_check(correct_env):
-    correct_env.cfg.llm.provider = "gemini"
+    correct_env.cfg.llm.provider = "ollama"
     task = correct_env.envelope(inputs={"task_spec": {"acceptance": [
         "THE SYSTEM SHALL process refunds fast.",
     ]}})

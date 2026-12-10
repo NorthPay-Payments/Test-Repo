@@ -140,10 +140,10 @@ def test_team4_wrong_base_commit_fails_before_any_work(seeded_env):
 
 
 def test_an_unbuilt_provider_reaches_team4_as_a_failed_result(seeded_env, monkeypatch):
-    """Contract section 5: with TESTER_LLM=gemini set where Team 4 runs us, the Tester returns
+    """Contract section 5: with TESTER_LLM=ollama set where Team 4 runs us, the Tester returns
     failed / provider_unavailable that Team 4's validate_result accepts, not an exception."""
     cfg = seeded_env.cfg.model_copy(deep=True)
-    cfg.llm.provider = "gemini"
+    cfg.llm.provider = "ollama"
     monkeypatch.setattr(adapter, "_base_config", lambda: cfg.model_copy(deep=True))
     result = _call(seeded_env, _team4_config(seeded_env))
     assert result["status"] == "failed"
