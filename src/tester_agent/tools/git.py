@@ -86,7 +86,7 @@ def _index_copy(git: str, repo: str | Path, timeout: float, scratch: Path) -> st
 
 def _refused_option(arg: str) -> str | None:
     """The refused option ``arg`` spells or abbreviates (``--outp``, ``--ext-diff=x``), if any."""
-    if not arg.startswith("--") or arg == "--":
+    if not arg.startswith("--"):  # "--" itself gives an empty name, never refused
         return None
     name = arg[2:].split("=", 1)[0]
     return next((option for option in _REFUSED_OPTIONS if name and option.startswith(name)), None)

@@ -599,3 +599,24 @@ def test_an_isolated_machine_needs_no_opt_in(workspace, monkeypatch):
     monkeypatch.setattr(sandbox, "_network_prefix", lambda: UNSHARE)
     with Sandbox(workspace) as box:
         assert box.network_isolated is True and box.root.is_dir()
+
+
+# --- Gaps from the second cosmic-ray run on #38 --------------------------------------------
+
+def test_seconds_on_a_normal_run_is_the_elapsed_time(tmp_path):
+    """A ratio of clock readings (about 1.0) or a floor division would pass a loose bound."""
+    done = run_command([*PY, "import time; time.sleep(1.2)"], cwd=tmp_path, env=dict(os.environ),
+                       timeout=30, allowed=ALLOWED)
+    assert done.returncode == 0 and not done.timed_out
+    assert 1.2 <= done.seconds < 10
+
+
+class _StuckPipes:
+    """A killed command whose pipes a leftover process still holds open."""
+
+    def communicate(self, timeout=None):
+        raise subprocess.TimeoutExpired("cmd", timeout)
+
+
+def test_a_killed_run_whose_pipes_stay_open_returns_no_output():
+    assert sandbox._drain(_StuckPipes()) == (None, None)
