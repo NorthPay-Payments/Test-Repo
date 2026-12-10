@@ -100,7 +100,7 @@ $env:TESTER_LLM = "mock"; pytest
 ruff check src tests
 ```
 
-Only the `mock` and `replay` model clients are built so far; `replay` reads recorded replies from `evaluation/recordings/`. Gemini and Ollama (ADR-0003) are a Sprint 3 story: until then any other `TESTER_LLM` gives a `failed` / `provider_unavailable` result. When Gemini lands, its key goes in the environment as `GEMINI_API_KEY` (see `.env.example`), never in a committed file.
+The `mock` and `replay` model clients read recorded replies from `evaluation/recordings/`, so tests and CI never reach the network. `TESTER_LLM=gemini` calls Gemini (ADR-0003; model from `TESTER_GEMINI_MODEL`, default `gemini-3.1-flash-lite`) with the key from the `GEMINI_API_KEY` environment variable (see `.env.example`), never from a committed file. Get a free key at Google AI Studio, and send only synthetic data such as the golden tickets: free-tier prompts may be used by Google. Rate-limit and overload replies are retried twice; a missing key or an unreachable model gives `failed` / `provider_unavailable`. `metrics.tokens` is the total Gemini reported for every attempt (0 for `mock` and `replay`); the 20,000-token budget is not enforced yet (S0.8). Ollama is not built yet and also gives `provider_unavailable`.
 
 Installed with pip (as Team 4 does), the Tester uses the default settings shipped inside the package (`src/tester_agent/tester.config.yaml`); a source checkout uses `config/tester.config.yaml`. Set `TESTER_CONFIG` to the path of your own file to override both.
 

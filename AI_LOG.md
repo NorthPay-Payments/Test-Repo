@@ -1696,3 +1696,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | PR numbers, dates and authors from `gh pr list`; story points from the planning doc and backlog; S2.4's acceptance criteria against `pipeline.py` (`metrics.tokens` is always 0), so S2.4 counts zero under PROJECT_PLAN §5. |
 | What I changed and why | Left committed points, the demo, feedback and the ADD submission as TBD: the repository does not record them, and the Scrum Master finalizes the review. |
 | Outcome | Draft PR into main for the Scrum Master to edit. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 126 / Dec 10, 2026 |
+| Tool / model | Claude Code (Claude Opus 5.5) |
+| Task / story | S2.4 follow-up: Gemini client and measured tokens (prerequisite for T2.4.2) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "needs the real-model recording (T2.4.2) and real token counts in metrics. Both need a Gemini client."; got a free AI Studio key, then "yes" to checking it and starting the client. |
+| What the AI produced | `GeminiLLM` in `llm/clients.py` (standard library only; key in the `x-goog-api-key` header; 429 and 5xx, timeouts and connection errors retried twice with a doubling wait; other HTTP errors, non-JSON and blocked or empty replies stop at once; tokens from `usageMetadata.totalTokenCount`, never invented). The pipeline builds it for `provider: gemini`, refuses a missing key before any scan, turns `ProviderError` into `failed` / `provider_unavailable`, and puts the token total in `metrics.tokens` on every path after generation. 53 tests with a fake HTTP opener and a fake client; the unbuilt-provider tests now use `ollama`. README paragraph. |
+| What I verified | The key works (model list, HTTP 200, `gemini-3.1-flash-lite` listed) without the key appearing in any output. Cosmic-ray on `clients.py`: 156 of 156 mutants killed. 14 hand mutations of the pipeline lines, each killed. Full suite in WSL with isolation required: 1195 passed, 11 skipped, 2 xfailed. Ruff clean. |
+| What I changed and why | The pipeline strips the key as well as the client, found when a test passed a key with spaces. A key pasted into chat was treated as leaked and replaced before use. Token budget enforcement stays with S0.8. |
+| Outcome | PR into main. The recording itself (T2.4.2) is the next PR. |

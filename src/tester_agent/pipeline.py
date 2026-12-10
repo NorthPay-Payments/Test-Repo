@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import math
+import os
 import re
 from importlib import resources
 from pathlib import Path
 from time import perf_counter
 from typing import Any
 
-from tester_agent.config import TesterConfig
+from tester_agent.config import LLMConfig, TesterConfig
 from tester_agent.contract.models import ResultEnvelope, TaskEnvelope
 from tester_agent.contract.validation import parse_task, validate_result
 from tester_agent.execution.diffparse import (
@@ -34,7 +35,7 @@ from tester_agent.guardrails.preflight import (
     protected_branch_problem,
 )
 from tester_agent.guardrails.scope import TEST_ROOTS, ScopeViolation, effective_write_roots
-from tester_agent.llm.clients import NoRecording, ReplayLLM
+from tester_agent.llm.clients import GeminiLLM, LLMClient, NoRecording, ProviderError, ReplayLLM
 from tester_agent.reporting import (
     CheckRecord,
     build_summary,
@@ -130,8 +131,13 @@ class TesterAgent:
         # Guardrails come first: a missing approval blocks even with an unbuilt provider.
         # Contract section 5: the Tester failing is a failed result with a code, never an
         # exception into Team 4's orchestrator (which would only record an agent error).
-        if self.config.llm.provider not in ("mock", "replay"):
-            message = f"LLM provider not implemented: {self.config.llm.provider} (use mock or replay)"
+        provider = self.config.llm.provider
+        if provider not in ("mock", "replay", "gemini"):
+            message = f"LLM provider not implemented: {provider} (use mock, replay or gemini)"
+            logger.log_step("provider", "failed")
+            return _result(task, start, "failed", message, "provider_unavailable", message)
+        if provider == "gemini" and not os.environ.get("GEMINI_API_KEY", "").strip():
+            message = "GEMINI_API_KEY is not set, so the gemini provider cannot run"
             logger.log_step("provider", "failed")
             return _result(task, start, "failed", message, "provider_unavailable", message)
 
@@ -143,7 +149,7 @@ class TesterAgent:
         # S1.2: generate tests from the criteria. Nothing is written into the workspace here.
         criteria = parse_all(task.inputs.task_spec.acceptance)
         try:
-            client = ReplayLLM(self.config.llm.responses_dir, task.inputs.ticket_id, task.inputs.task_spec.id)
+            client = _client(self.config.llm, task)
         except NoRecording:
             logger.log_step("generation", "not_run")
             return _result(
@@ -182,17 +188,26 @@ class TesterAgent:
         # Contract section 2: a missing constraint fails closed, so no max_iterations means
         # no repair attempts (one attempt), never a permissive default.
         max_iterations = task.constraints.max_iterations
-        generated = generate_tests(
-            client, prompt_for, repo=repo, write_roots=write_roots, criterion_ids=[c.id for c in criteria],
-            max_iterations=0 if max_iterations is None else max_iterations,
-            local_modules=_local_modules(repo), approved=frozenset(self._approved_dependencies),
-        )
+        try:
+            generated = generate_tests(
+                client, prompt_for, repo=repo, write_roots=write_roots, criterion_ids=[c.id for c in criteria],
+                max_iterations=0 if max_iterations is None else max_iterations,
+                local_modules=_local_modules(repo), approved=frozenset(self._approved_dependencies),
+            )
+        except ProviderError as e:
+            # Contract section 5: an unreachable model is a failed result, never an exception.
+            logger.log_step("generation", ERROR)
+            message = str(e)
+            return _result(task, start, "failed", f"{message}. {_SKIPPED_VERIFICATION}",
+                           "provider_unavailable", message, tokens=client.tokens_used)
+        tokens = client.tokens_used
         if not generated.ok:
             logger.log_step("generation", "failed")
             summary = (f"Could not generate safe tests in {generated.attempts} attempt(s); "
                        f"prompt {PROMPT_VERSION}.")
             errors = [{"code": "test_generation_failed", "message": problem} for problem in generated.problems[:10]]
-            return _result(task, start, "failed", summary, errors=errors, iterations=generated.attempts)
+            return _result(task, start, "failed", summary, errors=errors, iterations=generated.attempts,
+                           tokens=tokens)
         logger.log_step("generation", "passed")
         tests = sum(len(criteria_by_test(f.content)) for f in generated.files)
         generated_note = (f"Generated {tests} test(s) in {len(generated.files)} file(s) covering "
@@ -206,13 +221,13 @@ class TesterAgent:
             logger.log_step("sandbox", "blocked")
             message = f"Generated tests were not run: {e}"
             return _result(task, start, "blocked_by_guardrail", f"{generated_note} {message} {_SKIPPED_VERIFICATION}",
-                           "sandbox_unavailable", message, iterations=generated.attempts)
+                           "sandbox_unavailable", message, iterations=generated.attempts, tokens=tokens)
         except (OSError, ScopeViolation) as e:
             # Contract section 5: a Tester failure is a failed result, never an exception.
             logger.log_step("tests", ERROR)
             message = f"Generated tests could not be run: {e.__class__.__name__}"
             return _result(task, start, "failed", f"{generated_note} {message}. {_SKIPPED_VERIFICATION}",
-                           "test_run_failed", message, iterations=generated.attempts)
+                           "test_run_failed", message, iterations=generated.attempts, tokens=tokens)
         checks = pytest_checks(run, isolated=isolated)
         logger.log_step("tests", checks[-1].status)
 
@@ -263,10 +278,18 @@ class TesterAgent:
         return _result(
             task, start, status_for_verdict(verdict), f"{generated_note} {summary}",
             errors=[{"code": code, "message": message}] if code else [],
-            iterations=generated.attempts, tests_run=len(run.cases),
+            iterations=generated.attempts, tokens=tokens, tests_run=len(run.cases),
             defects=[to_contract_defect(f) for f in found.defects], artifacts=artifacts,
             artifacts_required=self._reports,
         )
+
+
+def _client(llm: LLMConfig, task: TaskEnvelope) -> LLMClient:
+    """The configured model client (ADR-0003). ``mock`` and ``replay`` both replay a recorded
+    reply, so tests and CI never reach the network. Raises NoRecording when there is none."""
+    if llm.provider == "gemini":
+        return GeminiLLM(os.environ.get("GEMINI_API_KEY", "").strip(), llm.gemini_model)
+    return ReplayLLM(llm.responses_dir, task.inputs.ticket_id, task.inputs.task_spec.id)
 
 
 def _history_gate(
@@ -400,7 +423,8 @@ def _coverage_report(coverage: float | None, missed: dict[str, list[int]], thres
 
 
 def _result(task: TaskEnvelope, start: float, status: str, summary: str, code: str = "",
-            message: str = "", *, errors: list[dict] | None = None, iterations: int = 0, tests_run: int = 0,
+            message: str = "", *, errors: list[dict] | None = None, iterations: int = 0, tokens: int = 0,
+            tests_run: int = 0,
             defects: list[dict] | None = None, artifacts: list[dict] | None = None,
             artifacts_required: bool = True) -> ResultEnvelope:
     return validate_result({
@@ -411,6 +435,6 @@ def _result(task: TaskEnvelope, start: float, status: str, summary: str, code: s
         "status": status,
         "outputs": {"tests_run": tests_run, "defects": defects or [], "summary": summary},
         "artifacts": artifacts or [],
-        "metrics": {"iterations": iterations, "tokens": 0, "seconds": perf_counter() - start},
+        "metrics": {"iterations": iterations, "tokens": tokens, "seconds": perf_counter() - start},
         "errors": errors if errors is not None else [{"code": code, "message": message}],
     }, artifacts_required=artifacts_required)
