@@ -8,7 +8,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from pathlib import Path
+
+from tester_agent.budget import BudgetExceeded
 
 
 class LLMClient(ABC):
@@ -17,6 +20,10 @@ class LLMClient(ABC):
     # Tokens the provider reported for every reply so far (ADR-0003: from the provider's
     # response, never invented). Clients that call no model report 0.
     tokens_used: int = 0
+    # Replies whose token count the provider did not report: counted, never estimated (S0.8).
+    unreported: int = 0
+    # Seconds left in the run's budget (S0.8, set by the pipeline). None: no limit here.
+    time_left: Callable[[], float] | None = None
 
     @abstractmethod
     def generate(self, prompt: str) -> str:
@@ -90,6 +97,7 @@ class GeminiLLM(LLMClient):
         self._sleep = sleep
         self._open = opener
         self.tokens_used = 0
+        self.unreported = 0
         self.calls = 0
 
     def generate(self, prompt: str) -> str:
@@ -100,12 +108,15 @@ class GeminiLLM(LLMClient):
         problem = ""
         for attempt in range(1 + self._retries):
             if attempt:
-                self._sleep(self._backoff * 2 ** (attempt - 1))
+                wait = self._backoff * 2 ** (attempt - 1)
+                self._call_timeout(wait)  # stop rather than wait when the wait alone uses up the budget
+                self._sleep(wait)
+            timeout = self._call_timeout()
             request = urllib.request.Request(self._url, data=body, method="POST", headers={
                 "Content-Type": "application/json", "x-goog-api-key": self._key})
             self.calls += 1
             try:
-                with self._open(request, timeout=self._timeout) as response:
+                with self._open(request, timeout=timeout) as response:
                     raw = response.read()
             except urllib.error.HTTPError as e:
                 e.close()
@@ -118,6 +129,16 @@ class GeminiLLM(LLMClient):
                 return self._read(raw)
         raise ProviderError(f"Gemini did not answer after {1 + self._retries} attempt(s) (last: {problem})")
 
+    def _call_timeout(self, wait: float = 0.0) -> float:
+        """The next request's timeout: ``timeout``, cut to the time left in the budget after
+        ``wait`` (S0.8). Raises BudgetExceeded when nothing is left."""
+        if self.time_left is None:
+            return self._timeout
+        left = self.time_left() - wait
+        if left <= 0:
+            raise BudgetExceeded("no time left in the budget for another call to Gemini")
+        return min(self._timeout, left)
+
     def _read(self, raw: bytes) -> str:
         try:
             data = json.loads(raw)
@@ -129,6 +150,8 @@ class GeminiLLM(LLMClient):
         total = usage.get("totalTokenCount") if isinstance(usage, dict) else None
         if isinstance(total, int) and not isinstance(total, bool) and total >= 0:
             self.tokens_used += total
+        else:
+            self.unreported += 1
         candidates = data.get("candidates")
         first = candidates[0] if isinstance(candidates, list) and candidates else None
         content = first.get("content") if isinstance(first, dict) else None
