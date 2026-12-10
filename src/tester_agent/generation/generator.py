@@ -84,6 +84,7 @@ class GenerationResult:
     attempts: int = 0
     problems: list[str] = field(default_factory=list)  # from the last attempt, when it failed
     untestable: dict[str, str] = field(default_factory=dict)  # criterion id -> the model's reason
+    stopped: str | None = None  # why a repair attempt was not made (S0.8: the budget)
 
     @property
     def ok(self) -> bool:
@@ -437,9 +438,13 @@ def _network_import(problem: str) -> bool:
 
 def generate_tests(client, prompt_for, *, repo: Path, write_roots: list[str], criterion_ids: list[str],
                    max_iterations: int, local_modules=frozenset(), approved=frozenset(),
-                   network_hint: str | None = None) -> GenerationResult:
+                   network_hint: str | None = None, may_continue=None) -> GenerationResult:
     """Ask the model, check everything it returns, and ask again with the problems listed, up to
     1 + max_iterations attempts. Nothing is written anywhere.
+
+    ``may_continue``: called before each repair attempt (S0.8). It returns None when the
+    attempt may go ahead, or the reason it may not; then no further attempt is made and the
+    reason is kept in ``stopped``.
 
     ``network_hint``: added to the feedback when a file imports a network module, to point the
     model at the Tester's request helper instead. (A generated file can never take that helper's
@@ -447,6 +452,10 @@ def generate_tests(client, prompt_for, *, repo: Path, write_roots: list[str], cr
     result = GenerationResult()
     feedback: list[str] = []
     for _ in range(1 + max(0, max_iterations)):
+        if result.attempts and may_continue is not None:
+            result.stopped = may_continue()
+            if result.stopped is not None:
+                return result
         result.attempts += 1
         problems: list[str] = []
         untestable: dict[str, str] = {}
