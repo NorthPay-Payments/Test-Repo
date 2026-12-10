@@ -1341,3 +1341,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | The new cases fail on the previous code (11 failures). 11 hand-applied mutants on the new checks, including `not (value < 0 or value > 1)` (which lets NaN through): 11 killed. Full suite passes; Ruff clean. |
 | What I changed and why | Chose fractions over percent-with-range-check: with percent, a threshold of 0.8 is a valid 0.8 % and can only be caught by banning thresholds below 1; with fractions every unit mix-up raises. This settles decision 3 of #36 the other way; Nick (S2.3 owner) and Gueris (thresholds, per the RACI) to confirm. |
 | Outcome | Pushed to PR #36. |
+
+---
+
+| Field | NP-101 integration |
+|---|---|
+| Entry # / date | Provisional 100 / Dec 9, 2026 |
+| Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Slice | S2.4 seeded NP-101 review workspace |
+| Development stage | Test-driven fixture preparation |
+| Prompt (verbatim or summarized) | Capture the base before the seeded change, verify the committed and working-tree versions, and make the smallest compatible helper change. |
+| What the AI produced | Strengthened the focused test to capture HEAD immediately before copying the seeded fixture and verify base and working-tree contents. Added an opt-in uncommitted mode to the demo helper, preserving the default committed fixture for existing callers. |
+| What I verified | The initial red test found an empty Git status for the seeded file. The strengthened red test failed because the helper recorded the Builder commit instead of the captured base. After the fix, the new test and all existing tests using the demo helper returned 152 passed and 4 existing xfailed. A follow-up pytest run with warnings treated as errors returned 152 passed, 4 xfailed and no skips in 27.88 seconds. Repository-wide Ruff reported one I001 import grouping issue in the new test. Bandit scanned 68 repository-owned Python files with no scan errors and reported 659 low, 0 medium and 0 high findings, including seven B101 assert findings in the new test. The CI-scoped Bandit run on src exited 0 and emitted a nosec advisory for demo.py. After removing the extra blank line between the two imports to fix I001, the focused warnings-as-errors run returned 1 passed in 0.59 seconds with no skips or xfails. Repository-wide Ruff passed. The CI-scoped Bandit rerun exited 0 and repeated the existing B603 nosec advisory at demo.py:42. No suppressions were added. |
+| What I changed and why | In review mode the helper records the original base commit and leaves the Builder change in the working tree. Runner and verdict integration remain pending. |
+| Outcome | Focused test green, with existing demo behavior preserved. |
