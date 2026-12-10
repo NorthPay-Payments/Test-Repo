@@ -265,18 +265,19 @@ def _snapshot(git: str, repo_path, head: str, isolated_repo: Path, work: Path, e
                     capture_output=True, text=True, check=False, timeout=30).stdout
     autocrlf = (autocrlf or "").strip().lower()
     eol = [*_NO_REPO_HOOKS, "-c", f"core.autocrlf={autocrlf if autocrlf in {'true', 'input'} else 'false'}"]
-    dirty = _run([git, *eol, "status", "--porcelain", "--untracked-files=all"], "snapshot_failed",
-                 cwd=repo_path, capture_output=True, text=True, check=True, timeout=30, env=env).stdout
-    if not (dirty and dirty.strip()):
-        return head
     snap_env = {**env, "GIT_DIR": str(isolated_repo), "GIT_WORK_TREE": str(Path(repo_path).resolve()),
                 "GIT_INDEX_FILE": str(work / "snapshot.index")}
 
     def snap(*args: str) -> str:
-        return _run([git, *eol, *args], "snapshot_failed", cwd=repo_path, capture_output=True,
-                    text=True, check=True, timeout=60, env=snap_env).stdout.strip()
+        result = _run([git, *eol, *args], "snapshot_failed", cwd=repo_path, capture_output=True,
+                      text=True, check=True, timeout=60, env=snap_env)
+        return (result.stdout or "").strip()
 
+    # Even status can refresh the index or consult repository-local filters.
+    # Use the isolated clone and private index for every working-tree operation.
     snap("read-tree", head)
+    if not snap("status", "--porcelain", "--untracked-files=all"):
+        return head
     snap("add", "--all")
     tree = snap("write-tree")
     if tree == snap("rev-parse", f"{head}^{{tree}}"):  # identical content: scan HEAD
@@ -331,6 +332,9 @@ def scan_git_history(repo_path: str | Path, base_commit: str) -> dict:
     (contract section 1), so those changes are snapshotted as a commit in the isolated clone
     and scanned too; the workspace and its index are never modified.
 
+    The interface accepts no task deadline. Git steps and Gitleaks use individual
+    subprocess timeouts, so they do not enforce a shared remaining task budget.
+
     Error codes: invalid_base_commit, head_unreadable, base_not_ancestor, clone_failed,
     snapshot_failed, gitleaks_failed, invalid_report, timeout."""
     gitleaks = shutil.which("gitleaks")
@@ -344,7 +348,8 @@ def scan_git_history(repo_path: str | Path, base_commit: str) -> dict:
     env = {key: value for key, value in os.environ.items()
            if not key.upper().startswith(("GIT_", "GITLEAKS_"))}
     env.update({"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
-                "GIT_CONFIG_SYSTEM": os.devnull, "GIT_TERMINAL_PROMPT": "0", "GIT_NO_REPLACE_OBJECTS": "1"})
+                "GIT_CONFIG_SYSTEM": os.devnull, "GIT_TERMINAL_PROMPT": "0", "GIT_NO_REPLACE_OBJECTS": "1",
+                "GIT_OPTIONAL_LOCKS": "0"})
     try:
         head = _resolve_head(git, repo_path, base_commit, env)
         with tempfile.TemporaryDirectory(prefix="tester-gitleaks-") as directory:

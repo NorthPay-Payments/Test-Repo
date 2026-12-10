@@ -8,8 +8,8 @@
 
 repository:
   path: ~/.northpay-tester/repo  # replaced by Team 4's repo_path
-  # Full 40-character commit the workspace must be on. Team 4 passes it in its config;
-  # leave null for standalone runs.
+  # Full lowercase 40-character commit recorded when the workspace was prepared.
+  # Team 4 supplies it in trusted config. Set it in local config for standalone generation.
   base_commit: null
 
 approvals:

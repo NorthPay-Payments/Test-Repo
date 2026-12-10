@@ -18,6 +18,8 @@ from pathlib import Path
 from time import perf_counter
 from typing import Any
 
+from pydantic import ValidationError
+
 from .config import TesterConfig, load_config
 from .contract import EnvelopeRejected, parse_task, validate_result
 from .pipeline import TesterAgent
@@ -42,7 +44,11 @@ def run(task: dict, repo_path: str, config: dict | None) -> dict:
 
     cfg = _base_config()
     cfg.repository.path = Path(repo_path)
-    cfg.repository.base_commit = config.get("base_commit") or None
+    try:
+        cfg.repository.base_commit = config.get("base_commit")
+    except ValidationError:
+        return _failed(parsed.run_id, parsed.task_id, started, "invalid_base_commit",
+                       "Trusted base_commit must be a full 40-character lowercase commit ID.")
     if artifacts_dir:
         cfg.artifacts.root = Path(artifacts_dir)
     # Without artifacts_dir the Tester returns no artifacts (ADR-0007); its step log then
@@ -50,7 +56,8 @@ def run(task: dict, repo_path: str, config: dict | None) -> dict:
 
     approval = config.get("approval")
     agent = TesterAgent(cfg, approvals=[approval] if approval else [],
-                        approved_dependencies=config.get("approved_dependencies") or [])
+                        approved_dependencies=config.get("approved_dependencies") or [],
+                        reports=bool(artifacts_dir))
     return agent.run(parsed).to_dict()
 
 

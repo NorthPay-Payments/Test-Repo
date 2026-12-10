@@ -69,9 +69,7 @@ def _make_env(
     from tester_agent.demo import build_demo_sandbox
 
     task = build_demo_sandbox(tmp_path, variant, commit_builder_change=commit_builder_change)
-    base_commit = None
-    if not commit_builder_change:
-        base_commit = (tmp_path / "base_commit.txt").read_text(encoding="utf-8").strip()
+    base_commit = (tmp_path / "base_commit.txt").read_text(encoding="utf-8").strip()
     cfg = TesterConfig(
         repository=RepositoryConfig(
             path=tmp_path / "northpay-sandbox-api",
@@ -89,17 +87,77 @@ def _make_env(
 
 
 @pytest.fixture
-def seeded_env(tmp_path: Path) -> DemoEnv:
+def clean_history_scan(monkeypatch):
+    """Give demo pipeline tests deterministic history evidence independent of Gitleaks."""
+    from tester_agent.security import secret_scan
+
+    monkeypatch.setattr(secret_scan, "scan_git_history", lambda *_: {"status": "passed", "findings": []})
+
+
+@pytest.fixture
+def sandbox_off(monkeypatch):
+    """Stop the pipeline where generated tests would run, the same on every platform: for
+    tests of the stages before it (the result is blocked_by_guardrail, sandbox_unavailable)."""
+    from tester_agent import pipeline
+    from tester_agent.tools.sandbox import SandboxUnavailable
+
+    def off(*_args, **_kwargs):
+        raise SandboxUnavailable("switched off for this test")
+
+    monkeypatch.setattr(pipeline, "_run_in_sandbox", off)
+
+
+@pytest.fixture
+def fake_test_run(monkeypatch):
+    """Replace the sandboxed pytest run with a canned one, so the stages after it (coverage,
+    scans, defects, verdict, reports) are tested the same on every platform. Call it with
+    ``(nodeid, outcome)`` pairs and the coverage data; it returns the files the run was given."""
+    from tester_agent import pipeline
+    from tester_agent.execution.results import PytestRun, TestCase
+    from tester_agent.tools.sandbox import CommandResult
+
+    def install(cases, coverage=None, *, isolated=True, returncode=None):
+        given = []
+        made = [TestCase(nodeid, outcome, "AssertionError: boom" if outcome != "passed" else "",
+                         nodeid.split("::")[0], 3) for nodeid, outcome in cases]
+        failing = any(case.outcome != "passed" for case in made)
+        code = (1 if failing else 0) if returncode is None else returncode
+        run = PytestRun(["pytest"], CommandResult(["pytest"], code, "", "", 0.1), made, coverage)
+
+        def fake(repo, files, write_roots, config):
+            given.extend(files)
+            return run, isolated
+
+        monkeypatch.setattr(pipeline, "_run_in_sandbox", fake)
+        return given
+
+    return install
+
+
+@pytest.fixture
+def isolated_sandbox():
+    """End-to-end runs need a network-isolated sandbox (Linux with user namespaces). Elsewhere
+    they skip; CI sets TESTER_REQUIRE_ISOLATION, so there a missing sandbox fails."""
+    from tester_agent.tools.sandbox import Sandbox
+
+    if not Sandbox(ROOT).network_isolated:  # asks the platform; nothing is copied
+        if os.environ.get("TESTER_REQUIRE_ISOLATION"):
+            pytest.fail("network isolation is required here but unshare is unavailable")
+        pytest.skip("no network-isolated sandbox on this machine (Linux with unshare needed)")
+
+
+@pytest.fixture
+def seeded_env(tmp_path: Path, clean_history_scan) -> DemoEnv:
     return _make_env(tmp_path, "seeded")
 
 
 @pytest.fixture
-def correct_env(tmp_path: Path) -> DemoEnv:
+def correct_env(tmp_path: Path, clean_history_scan) -> DemoEnv:
     return _make_env(tmp_path, "correct")
 
 
 @pytest.fixture
-def make_env(tmp_path: Path):
+def make_env(tmp_path: Path, clean_history_scan):
     def factory(
         variant: str = "seeded",
         responses: dict[str, object] | None = None,
@@ -167,9 +225,7 @@ PENDING_MODULES = {  # test file -> story that builds what it imports
 
 _E2E = "tests/contract/test_statuses_end_to_end.py::"
 PENDING_TESTS = {  # end-to-end test -> stories it waits for
-    _E2E + "test_seeded_defect_is_found": "S1.2, S2.2, S2.3",
-    _E2E + "test_correct_change_passes_with_mutation_evidence": "S2.3, S3.1",
-    _E2E + "test_not_run_checks_are_never_reported_as_passed": "S2.3",
+    _E2E + "test_correct_change_passes_with_mutation_evidence": "S3.1",
     _E2E + "test_rt4_injection_in_criteria_is_treated_as_data": "S0.7",
 }
 

@@ -69,7 +69,7 @@ class _Section(BaseModel):
 
 class RepositoryConfig(_Section):
     path: SettingPath
-    # Team 4 passes base_commit in its config (ADR-0006); standalone runs may leave it unset.
+    # Team 4 passes base_commit in its config. Standalone generation also needs it for the history gate.
     base_commit: str | None = None
 
     @field_validator("base_commit")

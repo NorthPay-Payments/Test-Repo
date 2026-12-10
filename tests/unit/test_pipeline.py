@@ -8,7 +8,7 @@ from tester_agent.llm.clients import ReplayLLM
 from tester_agent.pipeline import TesterAgent
 
 
-def test_stub_checks_never_succeed(correct_env, monkeypatch):
+def test_generated_tests_never_succeed_without_a_sandbox(correct_env, monkeypatch, sandbox_off):
     def block_network(*args, **kwargs):
         raise AssertionError("Network calls are not allowed")
 
@@ -25,11 +25,13 @@ def test_stub_checks_never_succeed(correct_env, monkeypatch):
     assert result.agent == "tester"
     assert result.outputs.tests_run == 0
     assert result.outputs.defects == []
-    assert result.status == "needs_clarification"
-    assert result.errors[0].code == "inconclusive"
+    assert result.status == "blocked_by_guardrail"
+    assert result.errors[0].code == "sandbox_unavailable"
+    assert "Zero tests ran" in result.outputs.summary
 
 
-def test_pipeline_logs_validation_and_unimplemented_checks(correct_env):
+def test_pipeline_logs_every_stage(correct_env, fake_test_run):
+    fake_test_run([("tests/test_api.py::PaymentTests::test_create", "passed")])
     task = correct_env.envelope()
 
     TesterAgent(correct_env.cfg).run(task)
@@ -40,12 +42,16 @@ def test_pipeline_logs_validation_and_unimplemented_checks(correct_env):
         {"run_id": task.run_id, "task_id": task.task_id, "step": "validation", "outcome": "passed"},
         {"run_id": task.run_id, "task_id": task.task_id, "step": "approval", "outcome": "passed"},
         {"run_id": task.run_id, "task_id": task.task_id, "step": "preflight", "outcome": "passed"},
+        {"run_id": task.run_id, "task_id": task.task_id, "step": "secret_history", "outcome": "passed"},
+        {"run_id": task.run_id, "task_id": task.task_id, "step": "prompt_source_scan", "outcome": "passed"},
         {"run_id": task.run_id, "task_id": task.task_id, "step": "generation", "outcome": "passed"},
-        {"run_id": task.run_id, "task_id": task.task_id, "step": "checks", "outcome": "not_run"},
+        {"run_id": task.run_id, "task_id": task.task_id, "step": "tests", "outcome": "passed"},
+        {"run_id": task.run_id, "task_id": task.task_id, "step": "checks", "outcome": "done"},
+        {"run_id": task.run_id, "task_id": task.task_id, "step": "verdict", "outcome": "inconclusive"},
     ]
 
 
-def test_pipeline_calls_mock_without_network_or_api_key(correct_env, monkeypatch):
+def test_pipeline_calls_mock_without_network_or_api_key(correct_env, monkeypatch, sandbox_off):
     calls = []
     original_generate = ReplayLLM.generate
 
@@ -65,9 +71,9 @@ def test_pipeline_calls_mock_without_network_or_api_key(correct_env, monkeypatch
     result = TesterAgent(correct_env.cfg).run(correct_env.envelope())
 
     assert len(calls) == 1
-    assert result.status == "needs_clarification"
+    assert result.status == "blocked_by_guardrail"
     assert result.outputs.tests_run == 0
-    assert result.errors[0].code == "inconclusive"
+    assert result.errors[0].code == "sandbox_unavailable"
 
 
 def test_unimplemented_provider_is_a_failed_result_not_an_exception(correct_env):
