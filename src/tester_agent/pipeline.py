@@ -166,7 +166,7 @@ class TesterAgent:
                 task, start, "needs_clarification",
                 "No tests could be generated for this task yet (no recorded model reply). "
                 f"Gitleaks history scan passed. {_SKIPPED_VERIFICATION}",
-                "inconclusive", "Verification checks are not implemented yet.",
+                "inconclusive", "No tests were generated without a model reply, so the verification checks did not run.",
             )
         write_roots = effective_write_roots(task.constraints.allowed_paths, TEST_ROOTS)
         template = _prompt_template(self.config.llm.prompt_template)

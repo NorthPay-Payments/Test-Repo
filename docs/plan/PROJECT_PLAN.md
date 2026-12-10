@@ -96,13 +96,13 @@ The full hierarchy (epics, stories with EARS criteria, tasks with their tests) l
 
 Five sprints of about two weeks, following the brief's course weeks.
 
-| Sprint | Weeks | Goal | Exit criteria | Milestone | Points | Status (2026-12-05) |
+| Sprint | Weeks | Goal | Exit criteria | Milestone | Points | Status (2026-12-10) |
 | --- | --- | --- | --- | --- | --- | --- |
-| 0 Inception | 4–5 | Understand the problem, plan | Backlog with epics and first stories; contract draft v0.1; risk register; tool plan; this plan | Proposal and Project Plan (Week 5) | — | Backlog and contract v0.1 merged (PR #6); risk register in PR #13; this plan being completed |
-| 1 Design | 6–7 | Freeze the contract with Team 4, draft the design diagrams, walking skeleton | Contract v1.0 agreed with Team 4; diagrams drafted; an envelope goes in and a valid result comes out | — (midterm in Week 7) | 23 | In progress: 18 pts done (S0.1, S0.2, S0.4, S0.5 merged; S0.3 contract frozen with Team 4 on Dec 5, PR #14); S6.1 (PR #10) and S0.6 (PR #11) in review |
-| 2 Build | 8–9 | The Tester works on its own | All contract tests pass on mock inputs; NP-101 correct and seeded changes give the right statuses; Tester section of the ADD submitted | Architecture Design Document (Week 9) | 32 + 5 stretch | Planned; commit Sprint 1's measured velocity in the order above (PO decision, Dec 5) |
-| 3 Integrate | 10–11 | Connect to Team 4's orchestrator | NP-101 end to end with both approval gates and an audit trail; injection, dependency, budget and RT-1 checks (S0.7, S0.8, S4.3); mutation testing (S3.1) | Milestone demo (Week 12) is this sprint's review | 19 + L1–L4 | Proposed |
-| 4 Harden and ship | 12–13 | Evaluation, red-team, polish | NP-102 and NP-103; red-team tickets through the full system; seeded-defect detection Sprint 3 vs Sprint 4; AI report; final README and resume pack | Final demo and presentation (Week 14) | L5–L9, sized at planning | Not started |
+| 0 Inception | 4–5 | Understand the problem, plan | Backlog with epics and first stories; contract draft v0.1; risk register; tool plan; this plan | Proposal and Project Plan (Week 5) | — | Done: backlog and contract v0.1 (PR #6), risk register and this plan (PR #13) |
+| 1 Design | 6–7 | Freeze the contract with Team 4, draft the design diagrams, walking skeleton | Contract v1.0 agreed with Team 4; diagrams drafted; an envelope goes in and a valid result comes out | — (midterm in Week 7) | 23 | Done: 17 of 23 pts. S0.6 finished in Sprint 2; S0.3 (contract freeze) carried over, still waiting on Team 4's ADR 0001 |
+| 2 Build | 8–9 | The Tester works on its own | All contract tests pass on mock inputs; NP-101 correct and seeded changes give the right statuses; Tester section of the ADD submitted | Architecture Design Document (Week 9) | 32 + 5 stretch | Done: 37 pts, including S0.6. The pipeline runs end to end on NP-101; S2.4 and S0.3 carried into Sprint 3 (see `sprints/sprint-2/review.md`) |
+| 3 Integrate | 10–11 | Connect to Team 4's orchestrator | NP-101 end to end with both approval gates and an audit trail; injection, dependency, budget and RT-1 checks (S0.7, S0.8, S4.3); mutation testing (S3.1) | Milestone demo (Week 12) is this sprint's review | 25 committed | In progress. Done: S2.4 (#54), NP-101 and NP-102 through Team 4's live manager (#64, #66), live evaluation of NP-101 to NP-103 (#69). **Cut for time:** S3.1 mutation testing, L3, L4, L7 (reasons in the backlog). Open: S0.3 (Team 4), S0.7 (Gueris), S0.8 and S4.3 (Nicholas) |
+| 4 Harden and ship | 12–13 | Evaluation, red-team, polish | NP-102 and NP-103; red-team tickets through the full system; seeded-defect detection Sprint 3 vs Sprint 4; AI report; final README and resume pack | Final demo and presentation (Week 14) | L5–L9, sized at planning | Started early: NP-102 and NP-103 evaluated (#69); ADD and diagrams refreshed (#70); AI report drafted (#71) and backup demo (#72) in review |
 
 ## 5. Estimation approach
 
