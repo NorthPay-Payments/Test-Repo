@@ -313,6 +313,11 @@ def _history_gate(
             outcome, status, code = FINDINGS, "blocked_by_guardrail", "secret_history_detected"
             message = ("Gitleaks history scan detected a potential secret that could not be attributed to a "
                        "verified changed line. Human review is required.")
+        elif scan.get("status") == NOT_RUN and scan.get("error") == "gitleaks_too_old":
+            outcome, status, code = NOT_RUN, "needs_clarification", "inconclusive"
+            needed = ".".join(map(str, secret_scan.GITLEAKS_MIN_VERSION))
+            message = (f"Gitleaks history scan did not run: Gitleaks {scan.get('version')} is too old; "
+                       f"install {needed} or newer from the Gitleaks releases on GitHub.")
         elif scan.get("status") == NOT_RUN:
             outcome, status, code = NOT_RUN, "needs_clarification", "inconclusive"
             message = "Gitleaks history scan did not run: Git or Gitleaks is unavailable."

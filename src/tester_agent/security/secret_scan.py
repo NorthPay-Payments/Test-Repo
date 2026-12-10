@@ -326,6 +326,23 @@ def _run_gitleaks(gitleaks: str, isolated_repo: Path, work: Path, base_commit: s
     return findings
 
 
+# `gitleaks git` (and the flags _run_gitleaks passes) needs 8.19.1: 8.18 and older have no `git`
+# command, and 8.19.0 fails on it. Ubuntu's apt package is 8.16, which Team 4 hit on 2026-12-10.
+GITLEAKS_MIN_VERSION = (8, 19, 1)
+
+
+def _gitleaks_version(gitleaks: str, env: dict) -> tuple[int, int, int] | None:
+    """The installed version, or None when it cannot be read. An unreadable version never
+    blocks the scan: the scan itself then decides, and fails closed if gitleaks cannot run."""
+    try:
+        out = subprocess.run([gitleaks, "version"], capture_output=True, text=True, check=False,  # nosec B603
+                             timeout=30, env=env).stdout
+        match = re.match(r"\s*v?(\d+)\.(\d+)\.(\d+)", out)
+    except Exception:  # noqa: BLE001 - any failure here only means "version unknown"
+        return None
+    return (int(match[1]), int(match[2]), int(match[3])) if match else None
+
+
 def scan_git_history(repo_path: str | Path, base_commit: str) -> dict:
     """Run a redacted Gitleaks scan over base..HEAD plus any uncommitted changes, without
     exposing process output. Team 4 hands over the Builder's patch applied but NOT committed
@@ -336,7 +353,8 @@ def scan_git_history(repo_path: str | Path, base_commit: str) -> dict:
     subprocess timeouts, so they do not enforce a shared remaining task budget.
 
     Error codes: invalid_base_commit, head_unreadable, base_not_ancestor, clone_failed,
-    snapshot_failed, gitleaks_failed, invalid_report, timeout."""
+    snapshot_failed, gitleaks_failed, invalid_report, timeout. Not run: gitleaks_unavailable,
+    git_unavailable, gitleaks_too_old (with "version", the installed one)."""
     gitleaks = shutil.which("gitleaks")
     if gitleaks is None:
         return {"status": NOT_RUN, "findings": [], "error": "gitleaks_unavailable"}
@@ -350,6 +368,10 @@ def scan_git_history(repo_path: str | Path, base_commit: str) -> dict:
     env.update({"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
                 "GIT_CONFIG_SYSTEM": os.devnull, "GIT_TERMINAL_PROMPT": "0", "GIT_NO_REPLACE_OBJECTS": "1",
                 "GIT_OPTIONAL_LOCKS": "0"})
+    version = _gitleaks_version(gitleaks, env)
+    if version is not None and version < GITLEAKS_MIN_VERSION:
+        return {"status": NOT_RUN, "findings": [], "error": "gitleaks_too_old",
+                "version": ".".join(map(str, version))}
     try:
         head = _resolve_head(git, repo_path, base_commit, env)
         with tempfile.TemporaryDirectory(prefix="tester-gitleaks-") as directory:

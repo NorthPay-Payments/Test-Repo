@@ -1724,3 +1724,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Four recording runs, each read before the next change: empty tests (missed the seeded bug); tests that misused the helper's return value; tests that guessed `200` and a field name; tests without the exact-balance boundary (false pass on the seeded bug). The kept recording (1,900 tokens, 1 attempt) gives `succeeded` on the correct change and `failed` / `defects_found` on the seeded one, caught by the exact-balance test; the replay test checks both. Full suite in WSL with isolation required and the Target_Repo clone set: 1230 passed, 11 skipped, 2 xfailed. Cosmic-ray on `generator.py`: 353 of 381 killed; two survivors in the new code killed with new tests; 11 are equivalent (a type annotation never evaluated); 15 are in lines this change does not touch. 6 hand mutations of the new pipeline lines: 5 killed; the survivor only adds an empty header for a test file with no helpers. Ruff clean. |
 | What I changed and why | Kept prompt v1 for the old recordings and added v2. Did not save the first three recordings. Left out two larger fixes for later: failures inside the model's own test code are still reported as product defects, and a surviving mutant still does not change the verdict (ADR-0004, S3.1). Runs vary even at temperature 0, so the recording is evidence of one run, not a guarantee. |
 | Outcome | PR into main for team review (the verdict logic changes, so Nicholas and Gueris approve). |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 129 / Dec 10, 2026 |
+| Tool / model | Claude Code (Claude Opus 5.5) |
+| Task / story | Team 4's first run of the real Tester: minimum Gitleaks version |
+| Development stage | Integration |
+| Prompt (verbatim or summarized) | Shared Team 4's report (`failed` / `secret_history_scan_failed`, Gitleaks 8.16.0 from Ubuntu's apt), then "yes" to a PR that states the minimum Gitleaks version and makes the Tester name it. |
+| What the AI produced | `_gitleaks_version` and `GITLEAKS_MIN_VERSION = (8, 19, 1)` in `secret_scan.py`: an older Gitleaks gives `not_run` / `gitleaks_too_old` with the installed version, before anything else runs; an unreadable version lets the scan decide. The pipeline turns it into `needs_clarification` / `inconclusive` with a message naming both versions, as it already does when Gitleaks is missing. README states the minimum. 32 tests. |
+| What I verified | The minimum, by running our exact `gitleaks git` command with official releases (checksums checked): 8.16.0 and 8.18.4 have no `git` command, 8.19.0 fails on it, 8.19.1 and later work. The real scan with 8.16.0, 8.19.0, 8.19.1 and 8.24.2 gives too_old, too_old, passed, passed. Full suite in WSL with Gitleaks 8.24.2 required, isolation required and the Target_Repo clone set: 1264 passed, 2 skipped (S0.7, S3.1), 2 xfailed. 14 hand mutations of the new lines, all killed. Ruff clean. |
+| What I changed and why | Treated a too-old Gitleaks like a missing one (`needs_clarification`) rather than `failed`: the Tester did not fail, the environment is not ready. Also noted that Team 4 tested commit `9bafcd0`, before #54. |
+| Outcome | PR into main. |
