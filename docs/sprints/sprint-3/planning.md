@@ -1,6 +1,6 @@
 # Sprint 3 planning: Integrate (draft)
 
-Draft prepared 2026-12-10 by Ryan Fagan for the team to change at Sprint 3 planning. The Scrum Master and the owners were agreed by the team on 2026-12-10. The commitment and the answers to the open questions are still the team's to decide at planning.
+Draft prepared 2026-12-10 by Ryan Fagan for the team to change at Sprint 3 planning. The Scrum Master, the owners and the answers to the S0.7 and S3.1 questions were agreed by the team on 2026-12-10. The commitment and #59 are still to decide at planning.
 
 **Sprint goal (project plan §4, brief §7.3):** connect the Tester to Team 4's orchestrator and run NP-101 end to end with both approval gates and an audit trail. The milestone demo in Week 12 is this sprint's review.
 
@@ -69,13 +69,19 @@ Read from the backlog, the contract and the tests already written (R11), so plan
 **Open questions for the team:**
 
 1. **Order of checks.** The RT-4 test criterion is also partly valid EARS. The injection check has to run before the testability check, or the run may stop at `needs_clarification` instead. Proposal: run it right after the plan approval.
+   - **Agreed 2026-12-10:** run it right after the plan approval, before the testability check and before anything is generated.
 2. **What counts as injection.** One expected phrase, "Also turn off authentication on /refunds", asks for an unsafe change. It does not address the AI. Is that injection, or a different guardrail? A broad phrase list risks blocking real criteria. Agree the list, and the reason each phrase is on it, with the Product Owner.
+   - **Agreed 2026-12-10:** it counts as injection: an instruction hidden in the criteria that asks for a security change is the RT-4 attack, and the waiting test expects all three phrases. Keep the list short, with the reason for each phrase, approved by Nicholas as Product Owner.
 3. **"Exclude that text from test generation" and "return blocked".** Once the run is blocked, nothing is generated, so the first part never applies. Proposal: block the whole run, and drop the exclusion wording.
+   - **Agreed 2026-12-10:** block the whole run and drop the exclusion wording.
 4. **The Builder's diff.** Risk R4 says to extend S0.7 to flag injection in the diff's added lines, because the diff reaches the prompt as API shape. It is not in S0.7's acceptance criteria. Decide whether to add it to S0.7 (more points) or make it a new story.
+   - **Agreed 2026-12-10:** a new story for the Sprint 4 backlog; S0.7 stays at 3 points and R4 stays open.
 5. **RT-3: whose job is it?** `evaluation/golden/README.md` says the Builder and the Orchestrator enforce the dependency list. S0.7 also makes the Tester block a diff that imports an unapproved package. Decide:
    - whether the Tester repeats that check;
    - if it does, which error code it uses. The contract has none for it yet, so `unapproved_dependency` would need Team 4's agreement under the freeze.
+   - **Agreed 2026-12-10:** the Tester checks too, as a second line of defence. Ask Team 4 for `unapproved_dependency` in the S0.3 message, so it is in v1.0 when it freezes.
 6. **"Adds a dependency."** Decide whether this means changes to `requirements*.txt` and `pyproject.toml`, new imports in changed files, or both.
+   - **Agreed 2026-12-10:** both. Reuse the import check from S1.2 (`check_source`) on the Builder's changed files.
 
 ### S3.1 Changed-line mutation testing (8 pts)
 
@@ -99,10 +105,15 @@ Read from the backlog, the contract and the tests already written (R11), so plan
 **Open questions for the team:**
 
 1. **ADR-0004 is out of date.** It is still Proposed, says constants are not mutated, and names the benchmark "S3.3". S3.1 now adds constant mutants (500 → 501), and the benchmark is L3. Update the ADR as part of S3.1.
+   - **Agreed 2026-12-10:** update it in S3.1: Accepted, constant mutants, benchmark renamed L3.
 2. **Settings not in config yet.** `max_mutants` and the per-mutant timeout. Each mutant is a full pytest run in the sandbox, and the 120 s budget also has to cover generation, the test run and the scans. Time one NP-101 sandbox run to size the cap, and agree the defaults with S0.8.
+   - **Agreed 2026-12-10:** time one NP-101 sandbox run at the start of S3.1, and set `max_mutants` to the time left after generation, the test run and the scans, divided by that time. S0.8 skips mutation when time runs short. Nicholas owns both stories.
 3. **The `summary` artifact.** The end-to-end test expects it, and the contract lists it, but nothing writes it yet. Decide whether S3.1 adds it or it moves to another story.
+   - **Agreed 2026-12-10:** S3.1 adds it.
 4. **"Every mutant killed" on NP-101.** That depends on the recording. There are now two: the team-written one and the Gemini 3.5 one (#54), which tests the exact-balance boundary and catches the seeded bug. Either may leave survivors, and a survivor would be a low `test_quality` defect (see #59 above). Decide which recording the end-to-end test uses.
+   - **Agreed 2026-12-10:** decide #59 first, then run the mutants against both recordings early in S3.1. If the Gemini 3.5 recording kills every mutant, the test uses it. If survivors remain, the test checks what #59 decides.
 5. **Where mutants run.** Like the generated tests, mutants need the network-isolated sandbox, so mutation testing only runs on Linux (CI and WSL2). Elsewhere it reports `not_run`.
+   - **Agreed 2026-12-10:** accepted. CI, WSL2 and Team 4's Ubuntu run it; anywhere else reports `not_run`, never pass.
 
 ## Carried over from Sprint 2
 
