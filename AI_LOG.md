@@ -1794,3 +1794,18 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Every pull request, issue and date named was checked against GitHub. The committed points are given as the planning proposal (about 20 to 23) because no final number was recorded. |
 | What I changed and why | Chose option B (run Team 4's way before every release) over a merge limit, because it would have caught every problem Kiefer reported on Dec 10. Start, stop and continue are a draft for the team; the Architecture Design Document submission still waits for the Scrum Master to confirm. S2.4 stays in Sprint 3, so Sprint 2 completed stays 37. |
 | Outcome | PR into main, for Gueris to review. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 133 / Dec 10, 2026 |
+| Tool / model | Claude Code (Claude Opus 5.5) |
+| Task / story | Backlog: Sprint 4 stories from Sprint 3 planning |
+| Development stage | Planning |
+| Prompt (verbatim or summarized) | "Backlog stories still to add: injection in the Builder's diff (S0.7 Q4); sending survivors back to the model (#59)" |
+| What the AI produced | S0.9 (flag injection in the diff's added lines, delimit the API shape) and S3.2 (send surviving mutants back to the model once, then re-run only those mutants), each with EARS criteria, tasks and test names, proposed for Sprint 4. |
+| What I verified | The new IDs are unused. S0.9 matches risk R4's open mitigation. S3.2 reuses the existing repair feedback path in `pipeline.py` and keeps #59's rule that a remaining survivor is inconclusive. |
+| What I changed and why | Points are marked proposed, to be sized at Sprint 4 planning. S3.1's survivor criterion is left for S3.1 to change with ADR-0004, as Sprint 3 planning agreed. |
+| Outcome | PR into main. |
+
