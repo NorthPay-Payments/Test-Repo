@@ -1,6 +1,8 @@
-# Sprint 3 planning: Integrate (draft)
+# Sprint 3 planning: Integrate
 
-Draft prepared 2026-12-10 by Ryan Fagan for the team to change at Sprint 3 planning. The Scrum Master, the owners and the answers to the S0.7 and S3.1 questions were agreed by the team on 2026-12-10. #59 was decided the same day (option 2). The commitment is still to decide at planning.
+Drafted 2026-12-10 by Ryan Fagan and agreed by the team the same day: the Scrum Master, the owners, the answers to the S0.7 and S3.1 questions, #59 (option 2) and the commitment.
+
+**Commitment:** 25 points: 22 points of new work, plus S2.4's 3 points, done before planning (#54). The 2 spare points against the average of 27 are held for L1.
 
 **Sprint goal (project plan §4, brief §7.3):** connect the Tester to Team 4's orchestrator and run NP-101 end to end with both approval gates and an audit trail. The milestone demo in Week 12 is this sprint's review.
 
