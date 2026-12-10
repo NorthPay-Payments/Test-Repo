@@ -1,0 +1,232 @@
+"""Run the tests in the sandbox and read what pytest reports (story S2.2, task T2.2.2).
+
+The existing suite and the generated tests run together, once, in a ``Sandbox`` (a temporary
+copy of the workspace with the Builder's uncommitted patch), with coverage. Each failing test
+is then re-run on its own up to ``checks.flaky_reruns`` times (S2.3's ``rerun_failures``).
+
+Results come from pytest's JUnit XML, not from its console output. ``junit_family=xunit1`` is
+forced because only that format records each test's ``file`` and ``line``. Coverage comes from
+coverage.py's JSON report, with paths relative to the copy, so they match the diff's paths.
+
+Everything pytest writes can be changed by the code under test (a conftest.py, a generated
+test), so both reports are read as untrusted: size-limited, a JUnit file with a DOCTYPE is
+refused, and a report that does not parse counts as no results, which is never a pass.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import re
+import sys
+from collections.abc import Mapping, Sequence
+from pathlib import Path, PurePosixPath
+
+# Bandit B405/B314: safe here because parse_junit refuses any DOCTYPE or ENTITY first.
+from xml.etree import ElementTree  # nosec B405
+
+from tester_agent.reporting import CheckRecord
+from tester_agent.tools import Sandbox
+
+from .results import ERROR, FAILED, FLAKY, PASSED, SKIPPED, PytestRun, TestCase, rerun_failures
+
+PYTEST = (sys.executable, "-m", "pytest")
+ALLOWED = (PYTEST,)  # the only command the runner starts
+DEFAULT_TIMEOUT = 300.0  # seconds for one pytest run
+_MAX_REPORT_BYTES = 20_000_000
+_MAX_MESSAGE = 2000
+_RERUN_BATCH = 50  # node ids per re-run command, well inside Windows' command-line limit
+_RANK = {PASSED: 0, SKIPPED: 1, ERROR: 2, FAILED: 3}  # a test reported twice keeps the worst
+_MARKUP = re.compile(r"<!(DOCTYPE|ENTITY)", re.IGNORECASE)
+
+
+# --------------------------------------------------------------------------- JUnit XML
+
+def parse_junit(text: str) -> list[TestCase]:
+    """Each test in a pytest JUnit report (``junit_family=xunit1``), with its node id, outcome,
+    failure message and 1-based line. Raises ``ValueError`` on a report that cannot be trusted."""
+    if _MARKUP.search(text):
+        # No DTD means no entity expansion and no external entities.
+        raise ValueError("JUnit report with a DOCTYPE or ENTITY is refused")
+    try:
+        root = ElementTree.fromstring(text)  # nosec B314
+    except ElementTree.ParseError as e:
+        raise ValueError(f"JUnit report does not parse: {e}") from None
+    cases: dict[str, TestCase] = {}
+    for element in root.iter("testcase"):
+        case = _case(element)
+        known = cases.get(case.nodeid)
+        if known is None or _RANK[case.outcome] > _RANK[known.outcome]:
+            cases[case.nodeid] = case
+    return list(cases.values())
+
+
+def _case(element: ElementTree.Element) -> TestCase:
+    file = (element.get("file") or "").replace("\\", "/")
+    name = element.get("name") or ""
+    if not file or not name:
+        raise ValueError("a JUnit testcase without file or name; run pytest with -o junit_family=xunit1")
+    classname = element.get("classname") or ""
+    module = file[:-3].replace("/", ".") if file.endswith(".py") else None
+    inner = classname[len(module) + 1:].split(".") if module and classname.startswith(module + ".") else []
+    nodeid = "::".join([file, *inner, name])
+    outcome, message = PASSED, ""
+    for tag, result in (("failure", FAILED), ("error", ERROR), ("skipped", SKIPPED)):
+        child = element.find(tag)
+        if child is not None and _RANK[result] > _RANK[outcome]:
+            outcome = result
+            parts = [child.get("message") or "", (child.text or "").strip()]
+            message = "\n".join(p for p in parts if p)[:_MAX_MESSAGE]
+    line = element.get("line")
+    number = int(line) + 1 if line is not None and line.isdigit() else None  # pytest counts from 0
+    return TestCase(nodeid, outcome, message, file, number)
+
+
+# --------------------------------------------------------------------------- coverage
+
+def changed_line_coverage(coverage: Mapping | None,
+                          changed: Mapping[str, set[int]]) -> tuple[float | None, dict[str, list[int]]]:
+    """The fraction of changed source lines the tests ran, and the lines they missed per file.
+
+    Only lines coverage.py counts as statements are measured (a continuation line or ``else:``
+    is neither run nor missed). A changed file coverage never saw was not imported, so all its
+    changed lines are gaps. No coverage data, or no measurable changed line, is ``None``: "not
+    measured", never 0 % or 100 %."""
+    files = coverage.get("files") if isinstance(coverage, Mapping) else None
+    if not isinstance(files, Mapping):
+        return None, {}
+    measured = {str(path).replace("\\", "/").removeprefix("./"): data for path, data in files.items()}
+    total = covered = 0
+    gaps: dict[str, list[int]] = {}
+    for path, lines in changed.items():
+        data = measured.get(path)
+        if not isinstance(data, Mapping):
+            total += len(lines)
+            if lines:
+                gaps[path] = sorted(lines)
+            continue
+        executed = set(data.get("executed_lines") or [])
+        missing = set(data.get("missing_lines") or [])
+        total += len(lines & (executed | missing))
+        covered += len(lines & executed)
+        if lines & missing:
+            gaps[path] = sorted(lines & missing)
+    return (covered / total if total else None), gaps
+
+
+# --------------------------------------------------------------------------- running pytest
+
+def run_pytest(sandbox: Sandbox, *, targets: Sequence[str] | None = None, coverage: bool = True,
+               timeout: float = DEFAULT_TIMEOUT) -> PytestRun:
+    """Run pytest once in ``sandbox``: the whole suite, or only ``targets`` (node ids)."""
+    reports = _report_dir(sandbox)
+    junit = reports / "junit.xml"
+    argv = [*PYTEST, "-q", "-p", "no:cacheprovider", "--rootdir", str(sandbox.root),
+            "-o", "junit_family=xunit1", "-o", "junit_logging=no", f"--junitxml={junit}"]
+    coverage_json = reports / "coverage.json"
+    measure = coverage and importlib.util.find_spec("pytest_cov") is not None
+    if measure:
+        rc = reports / "coveragerc"
+        rc.write_text(f"[run]\nrelative_files = True\ndata_file = {reports / '.coverage'}\n", encoding="utf-8")
+        argv += ["--cov=.", f"--cov-config={rc}", f"--cov-report=json:{coverage_json}"]
+    if targets:
+        argv += ["--", *_checked_targets(targets)]
+    result = sandbox.run(argv, timeout=timeout, allowed=ALLOWED)
+    return PytestRun(argv, result, _read_cases(junit), _read_coverage(coverage_json) if measure else None)
+
+
+def run_tests(sandbox: Sandbox, *, flaky_reruns: int, timeout: float = DEFAULT_TIMEOUT) -> PytestRun:
+    """The whole suite with coverage, then each failing test re-run up to ``flaky_reruns`` times
+    and settled (flaky only if a re-run ended differently). Coverage is from the first run."""
+    first = run_pytest(sandbox, coverage=True, timeout=timeout)
+
+    def rerun(nodeids: list[str]) -> list[TestCase]:
+        usable = [n for n in nodeids if _inside(sandbox.root, n)]
+        cases: list[TestCase] = []
+        for start in range(0, len(usable), _RERUN_BATCH):
+            batch = usable[start:start + _RERUN_BATCH]
+            cases += run_pytest(sandbox, targets=batch, coverage=False, timeout=timeout).cases
+        return cases
+
+    return rerun_failures(first, rerun, flaky_reruns)
+
+
+def pytest_checks(run: PytestRun | None, *, isolated: bool) -> list[CheckRecord]:
+    """The required check records for the verdict: ``sandbox_isolation`` (not run when the
+    sandbox had no network isolation, so the verdict is inconclusive) and ``pytest``."""
+    isolation = CheckRecord("sandbox_isolation", "passed", True) if isolated else CheckRecord(
+        "sandbox_isolation", "not_run", True, "no network isolation (sandbox.allow_unisolated)")
+    status, detail = _pytest_status(run)
+    return [isolation, CheckRecord("pytest", status, required=True, detail=detail)]
+
+
+def _pytest_status(run: PytestRun | None) -> tuple[str, str | None]:
+    if run is None:
+        return "not_run", "the tests did not run"
+    if run.result.timed_out:
+        return "error", "pytest timed out"
+    if run.result.returncode not in (0, 1):
+        return "error", f"pytest exited with code {run.result.returncode}"
+    if not run.cases:
+        return "error", "no test results (JUnit report missing, unreadable or empty)"
+    # The report and the exit code come from the same first run (a flaky test failed in it).
+    # Code under test runs inside pytest and can rewrite the report, so they must agree.
+    failed = any(case.outcome in (FAILED, ERROR, FLAKY) for case in run.cases)
+    if failed != (run.result.returncode == 1):
+        return "error", f"the JUnit report does not match pytest's exit code {run.result.returncode}"
+    return ("findings" if failed else "passed"), None
+
+
+def _report_dir(sandbox: Sandbox) -> Path:
+    n = 1
+    while (sandbox.temp / f"reports-{n}").exists():
+        n += 1
+    folder = sandbox.temp / f"reports-{n}"
+    folder.mkdir()
+    return folder
+
+
+def _checked_targets(targets: Sequence[str]) -> list[str]:
+    for target in targets:
+        if not isinstance(target, str) or not target or target.startswith("-") or "\0" in target:
+            raise ValueError(f"not a test node id: {target!r}")
+    return list(targets)
+
+
+def _inside(root: Path, nodeid: str) -> bool:
+    """A node id from the report names a test file inside the copy (the report is untrusted)."""
+    file = nodeid.split("::", 1)[0]
+    if not file or file.startswith("-") or "\0" in nodeid or PurePosixPath(file).is_absolute():
+        return False
+    path = (root / file).resolve()
+    return path.is_file() and root.resolve() in path.parents
+
+
+def _read_cases(junit: Path) -> list[TestCase]:
+    text = _read_report(junit)
+    if text is None:
+        return []
+    try:
+        return parse_junit(text)
+    except ValueError:
+        return []
+
+
+def _read_coverage(path: Path) -> dict | None:
+    text = _read_report(path)
+    if text is None:
+        return None
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return None
+    return data if isinstance(data, dict) and isinstance(data.get("files"), dict) else None
+
+
+def _read_report(path: Path) -> str | None:
+    try:
+        if not path.is_file() or path.is_symlink() or path.stat().st_size > _MAX_REPORT_BYTES:
+            return None
+        return path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
