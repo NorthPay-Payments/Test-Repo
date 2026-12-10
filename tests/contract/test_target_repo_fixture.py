@@ -16,12 +16,14 @@ def test_target_repo_fixture_uses_configured_local_directory(monkeypatch, reques
     assert request.getfixturevalue("target_repo") == synthetic_repo.resolve()
 
 
-@pytest.mark.parametrize("kind", ["blank", "missing", "file"])
+@pytest.mark.parametrize("kind", ["blank", "spaces", "missing", "file"])
 def test_target_repo_fixture_rejects_invalid_configured_path(kind, monkeypatch, request, tmp_path):
     path = tmp_path / "synthetic-target"
     if kind == "file":
         path.touch()
-    monkeypatch.setenv("NORTHPAY_REPO_PATH", "" if kind == "blank" else str(path))
+    # Spaces only: on Windows Path("   ") resolves to the current folder, which exists.
+    value = {"blank": "", "spaces": "   "}.get(kind, str(path))
+    monkeypatch.setenv("NORTHPAY_REPO_PATH", value)
 
     with pytest.raises(pytest.fail.Exception, match="NORTHPAY_REPO_PATH.*existing local directory"):
         request.getfixturevalue("target_repo")
