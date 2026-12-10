@@ -30,7 +30,7 @@ from pathlib import Path
 
 from tester_agent.guardrails.scope import ScopeViolation, check_write
 
-PROMPT_VERSION = "test_generation.v4"
+PROMPT_VERSION = "test_generation.v5"
 
 # The AST check is an ALLOWLIST and a first filter only: a static check of Python can never be
 # airtight, so S2.2 must also run generated tests in a sandbox (a temp copy of the repo, no shell,

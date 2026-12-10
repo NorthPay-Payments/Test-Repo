@@ -43,7 +43,7 @@ from tester_agent.security import secret_scan
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "evaluation" / "recordings" / "gemini"
-TEMPLATE = ROOT / "src" / "tester_agent" / "prompts" / "test_generation.v4.md"
+TEMPLATE = ROOT / "src" / "tester_agent" / "prompts" / "test_generation.v5.md"
 
 
 class RecordingGemini(GeminiLLM):

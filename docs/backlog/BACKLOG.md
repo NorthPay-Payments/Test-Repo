@@ -240,7 +240,7 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 **Acceptance criteria**
 - WHEN tests are generated, THE SYSTEM SHALL label each test with the criterion it covers.
 - THE SYSTEM SHALL take expected values from the acceptance criteria, and SHALL use the Builder's diff only for API shape (functions, endpoints, names), never for expected results.
-- WHEN tests are generated, THE SYSTEM SHALL produce at least one test of the required behaviour and one of the rejected case for each testable criterion.
+- WHEN tests are generated, THE SYSTEM SHALL produce at least one test of the required behaviour for each testable criterion, and a test of the rejected case when the criteria state its outcome. *(Changed 2026-12-10, prompt v5: asking for a rejected case that no criterion describes made the model invent its outcome, giving 6 false alarms in 15 correct runs; see `evaluation/results/2026-12-10-golden-tickets.md`.)*
 - THE SYSTEM SHALL use `constraints.max_iterations` as the repair-attempt limit and report attempts in `metrics.iterations`.
 - IF generated code does not parse, imports a module outside the allow-list, or uses `eval`, `exec`, `__import__` or `importlib`, THEN THE SYSTEM SHALL reject it.
 - IF the model returns invalid output, THEN THE SYSTEM SHALL retry up to the attempt limit and then return `failed`.
