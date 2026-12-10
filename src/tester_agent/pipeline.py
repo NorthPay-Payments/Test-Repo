@@ -30,10 +30,16 @@ from tester_agent.reporting import (
     error_code_for_verdict,
     status_for_verdict,
 )
+from tester_agent.security import secret_scan
+from tester_agent.security.status import ERROR, FINDINGS, NOT_RUN, PASSED
 from tester_agent.step_logger import StepLogger
 
 _UNVERIFIED_COUNTS = (
-    "Zero tests ran (executed: 0, passed: 0, failed: 0, flaky: 0). Verification was not performed."
+    "Zero tests ran (executed: 0, passed: 0, failed: 0, flaky: 0). Test verification was not performed."
+)
+_SKIPPED_VERIFICATION = (
+    f"{_UNVERIFIED_COUNTS} Pytest, Bandit and changed-line secret scanning did not run. "
+    "Changed-line coverage was not measured."
 )
 
 
@@ -107,6 +113,11 @@ class TesterAgent:
             logger.log_step("provider", "failed")
             return _result(task, start, "failed", message, "provider_unavailable", message)
 
+        repo = self.config.repository.path
+        stopped = _history_gate(task, start, logger, repo, self.config.repository.base_commit)
+        if stopped is not None:
+            return stopped
+
         # S1.2: generate tests from the criteria. Nothing is written into the workspace here.
         criteria = parse_all(task.inputs.task_spec.acceptance)
         try:
@@ -115,14 +126,31 @@ class TesterAgent:
             logger.log_step("generation", "not_run")
             return _result(
                 task, start, "needs_clarification",
-                f"No tests could be generated for this task yet (no recorded model reply). {_UNVERIFIED_COUNTS} "
-                "Pytest, Bandit and Gitleaks did not run. Changed-line coverage was not measured.",
+                "No tests could be generated for this task yet (no recorded model reply). "
+                f"Gitleaks history scan passed. {_SKIPPED_VERIFICATION}",
                 "inconclusive", "Verification checks are not implemented yet.",
             )
-        repo = self.config.repository.path
         write_roots = effective_write_roots(task.constraints.allowed_paths, TEST_ROOTS)
         template = _prompt_template(self.config.llm.prompt_template)
         api = {path: api_shape(source) for path, source in _source_files(repo).items()}
+
+        # Git history does not cover every source input, such as ignored files. Screen
+        # the exact paths and rendered API text that will be used to build the prompt.
+        prompt_sources = {path: dict(enumerate([path, *shape.splitlines()], 1)) for path, shape in api.items()}
+        screening = secret_scan.scan_lines(prompt_sources, allowlist=())
+        if screening.get("status") == FINDINGS:
+            logger.log_step("prompt_source_scan", FINDINGS)
+            message = "A potential secret was detected in workspace-derived prompt input. Human review is required."
+            return _result(task, start, "blocked_by_guardrail",
+                           f"{message} Gitleaks history scan passed. {_SKIPPED_VERIFICATION}",
+                           "prompt_source_secret_detected", message)
+        if screening.get("status") != PASSED or screening.get("findings") != []:
+            logger.log_step("prompt_source_scan", ERROR)
+            message = "Workspace-derived prompt input could not be screened reliably."
+            return _result(task, start, "failed",
+                           f"{message} Gitleaks history scan passed. {_SKIPPED_VERIFICATION}",
+                           "prompt_source_scan_failed", message)
+        logger.log_step("prompt_source_scan", PASSED)
 
         def prompt_for(feedback: list[str]) -> str:
             return build_prompt(template, ticket_id=task.inputs.ticket_id, task_title=task.inputs.task_spec.title,
@@ -151,7 +179,10 @@ class TesterAgent:
         checks = [
             CheckRecord("pytest", "not_run", required=True, detail="S2.2 runner unavailable"),
             CheckRecord("static_analysis", "not_run", required=True, detail="verified changed lines unavailable"),
-            CheckRecord("secret_scan", "not_run", required=True, detail="finding integration unavailable"),
+            CheckRecord(
+                "secret_scan", NOT_RUN, required=True,
+                detail="Gitleaks history scan passed; changed-line secret scanning did not run",
+            ),
         ]
         verdict, reasons = decide_verdict(
             checks,
@@ -172,6 +203,34 @@ class TesterAgent:
             errors=[{"code": code, "message": message}] if code else [],
             iterations=generated.attempts,
         )
+
+
+def _history_gate(
+    task: TaskEnvelope, start: float, logger: StepLogger, repo: Path, base_commit: str | None
+) -> ResultEnvelope | None:
+    if base_commit is None:
+        outcome, status, code = NOT_RUN, "needs_clarification", "inconclusive"
+        message = "Gitleaks history scan did not run: trusted base_commit is missing."
+    else:
+        scan = secret_scan.scan_git_history(repo, base_commit)
+        if scan == {"status": PASSED, "findings": []}:
+            logger.log_step("secret_history", PASSED)
+            return None
+        # History findings have no verified changed-line attribution here. Do not
+        # forward their locations or evidence as defects against the current Builder.
+        if scan.get("status") == FINDINGS:
+            outcome, status, code = FINDINGS, "blocked_by_guardrail", "secret_history_detected"
+            message = ("Gitleaks history scan detected a potential secret that could not be attributed to a "
+                       "verified changed line. Human review is required.")
+        elif scan.get("status") == NOT_RUN:
+            outcome, status, code = NOT_RUN, "needs_clarification", "inconclusive"
+            message = "Gitleaks history scan did not run: Git or Gitleaks is unavailable."
+        else:
+            outcome, status, code = ERROR, "failed", "secret_history_scan_failed"
+            message = "Gitleaks history scan failed to return a trustworthy result."
+    logger.log_step("secret_history", outcome)
+    summary = f"{message} Prompt-source screening did not run. {_SKIPPED_VERIFICATION}"
+    return _result(task, start, status, summary, code, message)
 
 
 def _prompt_template(configured: Path) -> str:

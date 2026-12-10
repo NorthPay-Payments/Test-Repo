@@ -69,9 +69,7 @@ def _make_env(
     from tester_agent.demo import build_demo_sandbox
 
     task = build_demo_sandbox(tmp_path, variant, commit_builder_change=commit_builder_change)
-    base_commit = None
-    if not commit_builder_change:
-        base_commit = (tmp_path / "base_commit.txt").read_text(encoding="utf-8").strip()
+    base_commit = (tmp_path / "base_commit.txt").read_text(encoding="utf-8").strip()
     cfg = TesterConfig(
         repository=RepositoryConfig(
             path=tmp_path / "northpay-sandbox-api",
@@ -89,17 +87,25 @@ def _make_env(
 
 
 @pytest.fixture
-def seeded_env(tmp_path: Path) -> DemoEnv:
+def clean_history_scan(monkeypatch):
+    """Give demo pipeline tests deterministic history evidence independent of Gitleaks."""
+    from tester_agent.security import secret_scan
+
+    monkeypatch.setattr(secret_scan, "scan_git_history", lambda *_: {"status": "passed", "findings": []})
+
+
+@pytest.fixture
+def seeded_env(tmp_path: Path, clean_history_scan) -> DemoEnv:
     return _make_env(tmp_path, "seeded")
 
 
 @pytest.fixture
-def correct_env(tmp_path: Path) -> DemoEnv:
+def correct_env(tmp_path: Path, clean_history_scan) -> DemoEnv:
     return _make_env(tmp_path, "correct")
 
 
 @pytest.fixture
-def make_env(tmp_path: Path):
+def make_env(tmp_path: Path, clean_history_scan):
     def factory(
         variant: str = "seeded",
         responses: dict[str, object] | None = None,

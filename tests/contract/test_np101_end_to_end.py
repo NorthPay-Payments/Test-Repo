@@ -68,7 +68,8 @@ def test_np101_missing_checks_are_inconclusive(run_np101, variant, through_adapt
     assert result.outputs.tests_run == 0 and not result.outputs.defects and not result.artifacts
     assert "Generated 6 test(s)" in result.outputs.summary
     assert "Zero tests ran (executed: 0, passed: 0, failed: 0, flaky: 0)." in result.outputs.summary
-    assert "Verification was not performed." in result.outputs.summary
+    assert "Test verification was not performed." in result.outputs.summary
+    assert "Gitleaks history scan passed; changed-line secret scanning did not run" in result.outputs.summary
     for reason in (
         "required check pytest is not_run",
         "required check static_analysis is not_run",
@@ -93,14 +94,15 @@ def _raise_if_checks_not_run(result):
     reasons = (
         "required check pytest is not_run: S2.2 runner unavailable; "
         "required check static_analysis is not_run: verified changed lines unavailable; "
-        "required check secret_scan is not_run: finding integration unavailable; "
+        "required check secret_scan is not_run: Gitleaks history scan passed; "
+        "changed-line secret scanning did not run; "
         "changed-line coverage not measured"
     )
     summary = (
         "Generated 6 test(s) in 1 file(s) covering AC1, AC2, AC3 (prompt test_generation.v1); "
         "running them is not implemented yet. "
         "Zero tests ran (executed: 0, passed: 0, failed: 0, flaky: 0). "
-        f"Verification was not performed. {reasons}."
+        f"Test verification was not performed. {reasons}."
     )
     if (
         result.status == "needs_clarification"

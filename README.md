@@ -104,6 +104,8 @@ Only the `mock` and `replay` model clients are built so far; `replay` reads reco
 
 Installed with pip (as Team 4 does), the Tester uses the default settings shipped inside the package (`src/tester_agent/tester.config.yaml`); a source checkout uses `config/tester.config.yaml`. Set `TESTER_CONFIG` to the path of your own file to override both.
 
+Both default files set `repository.base_commit: null`. A standalone run with an otherwise valid, approved task stops before the required Gitleaks history scan and prompt construction with `needs_clarification / inconclusive` if the trusted base is missing. Set `repository.base_commit` in your trusted configuration to the full lowercase commit ID recorded when the workspace was prepared. The Tester checks that workspace `HEAD` matches that commit. Team 4 supplies the value separately in its trusted config.
+
 ## Ground rules
 
 - Use synthetic data only. Never commit secrets, keys, or real card numbers.

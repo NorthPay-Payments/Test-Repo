@@ -164,7 +164,8 @@ def test_without_a_recording_the_result_stays_inconclusive(make_env):
     assert result.status == "needs_clarification" and result.errors[0].code == "inconclusive"
     assert "no recorded model reply" in result.outputs.summary
     assert "Zero tests ran (executed: 0, passed: 0, failed: 0, flaky: 0)." in result.outputs.summary
-    assert "Verification was not performed." in result.outputs.summary
+    assert "Test verification was not performed." in result.outputs.summary
+    assert "Gitleaks history scan passed." in result.outputs.summary
     assert env.status() == ""
 
 
