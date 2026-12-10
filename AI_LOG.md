@@ -1341,3 +1341,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | The new cases fail on the previous code (11 failures). 11 hand-applied mutants on the new checks, including `not (value < 0 or value > 1)` (which lets NaN through): 11 killed. Full suite passes; Ruff clean. |
 | What I changed and why | Chose fractions over percent-with-range-check: with percent, a threshold of 0.8 is a valid 0.8 % and can only be caught by banning thresholds below 1; with fractions every unit mix-up raises. This settles decision 3 of #36 the other way; Nick (S2.3 owner) and Gueris (thresholds, per the RACI) to confirm. |
 | Outcome | Pushed to PR #36. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 102 (provisional; open PRs #38–#41 hold 95–101) / Dec 10, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S0.3: refresh the pinned copy of Team 4's `contract.py` (ADR 0001 check of 2026-12-08) |
+| Development stage | Integrating with other teams |
+| Prompt (verbatim or summarized) | "Refresh our pinned copy of their contract.py (CONTRACT_VERSION became CONTRACT_VERSIONS["tester"])", from Team 4's check, which ran 82 of 83 of our contract tests against their current file. |
+| What the AI produced | `tests/contract/team4_contract.py` replaced with Govern-Repo `contract.py` at `845fdc8` (2026-12-08), unedited under the pin header. `test_pinned_copy_is_contract_v0_1` now reads the Tester's per-agent version, `CONTRACT_VERSIONS["tester"]`, and checks it equals our own `CONTRACT_VERSION`, so freeze day fails the test until both sides change together. |
+| What I verified | The pinned body is byte-identical to Govern's file (`cmp`). Contract tests and the full suite pass; Ruff clean. The version test fails when the expected version is changed, so it guards the freeze. |
+| What I changed and why | Kept their deprecated `CONTRACT_VERSION` in the copy (the file is unedited); our test no longer uses it. |
+| Outcome | PR opened. |
