@@ -1893,3 +1893,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I changed and why | The old documents described the Tester writing generated tests into the workspace; it never does (tests run in a copy, and Team 4 applies the patch), so that flow was removed rather than marked implemented. A claim that every ticket reaching the Tester in Team 4's run got a real verdict was narrowed to NP-101 to NP-103, which is what the run shows. |
 | Outcome | PR into main. |
 
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 140 / Dec 10, 2026 |
+| Tool / model | Claude Code (Claude Opus 5.5) |
+| Task / story | L8: AI-Assisted Development Report, first draft |
+| Development stage | Documentation |
+| Prompt (verbatim or summarized) | "start" the AI-Assisted Development Report from AI_LOG, following the brief's Section 9 structure. |
+| What the AI produced | A draft of `docs/ai-report/AI_ASSISTED_DEV_REPORT.md` (about 2,900 words): tool inventory, workflow by stage with one worked example each, six prompts before and after refinement, seven defects in AI output, measured impact, and eight lessons. Lines marked [TEAM] are left for teammates. |
+| What I verified | Every entry number, count and quoted prompt against `AI_LOG.md`; PR and commit counts against GitHub and git; the question count against the Sprint 3 plan; the evaluation numbers against the report. |
+| What I changed and why | Corrected four claims that the log did not fully support: the log has 132 entries numbered to 139 (95–101 unused), not 139; the dead "reserved path" check was found in review, not by mutation testing; not every integration problem was reported by Team 4 (two we found by reproducing their setup); the walking-skeleton suite "was not run" rather than "never ran". Left tiers, time estimates and teammates' lessons blank rather than inventing them. |
+| Outcome | Draft PR for the team to complete. |
+
