@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -22,7 +24,10 @@ from tester_agent.tools import (
     run_git,
     sandbox,
 )
+from tester_agent.tools import git as git_module
 
+# Most tests opt in to running without network isolation (allow_unisolated=True), because
+# Windows and macOS have none; the fail-closed default is tested on its own below.
 PY = [sys.executable, "-c"]
 ALLOWED = [PY]
 REPORT = ("import json, os, pathlib, tempfile; print(json.dumps({'cwd': os.getcwd(), 'env': dict(os.environ), "
@@ -50,7 +55,7 @@ def _report(box: Sandbox) -> dict:
 # --- T2.2.0: the sandbox -------------------------------------------------------------------
 
 def test_generated_tests_run_in_a_temp_copy(workspace):
-    with Sandbox(workspace) as box:
+    with Sandbox(workspace, allow_unisolated=True) as box:
         box.add_test("tests/test_generated.py", "def test_g():\n    pass\n", ["tests/"])
         seen = _report(box)
         root = box.root
@@ -68,7 +73,7 @@ def test_sandbox_environment_has_no_secrets_or_real_home(workspace, monkeypatch)
         monkeypatch.setenv(key, "secret-value")
     monkeypatch.setenv("HTTPS_PROXY", "http://corp-proxy:8080")
     real_home = Path.home().resolve()
-    with Sandbox(workspace) as box:
+    with Sandbox(workspace, allow_unisolated=True) as box:
         seen = _report(box)
         assert "secret-value" not in json.dumps(seen["env"])
         assert Path(seen["home"]).resolve() == box.home and box.home != real_home
@@ -85,7 +90,7 @@ def test_no_sandbox_means_generated_tests_do_not_run(workspace, monkeypatch):
         raise OSError("disk full")
 
     monkeypatch.setattr(shutil, "copytree", broken_copy)
-    with pytest.raises(SandboxUnavailable, match="could not copy"), Sandbox(workspace) as box:
+    with pytest.raises(SandboxUnavailable, match="could not copy"), Sandbox(workspace, allow_unisolated=True) as box:
         box.run([*PY, "print(1)"], timeout=5, allowed=ALLOWED)
     assert ran == []
 
@@ -101,13 +106,13 @@ def test_a_sandbox_inside_the_workspace_is_refused(workspace, monkeypatch):
     inside.mkdir()
     monkeypatch.setattr(sandbox.tempfile, "mkdtemp", lambda prefix: str(inside / "box"))
     (inside / "box").mkdir()
-    with pytest.raises(SandboxUnavailable, match="overlap"), Sandbox(workspace):
+    with pytest.raises(SandboxUnavailable, match="overlap"), Sandbox(workspace, allow_unisolated=True):
         pass
     assert not (inside / "box").exists()
 
 
 def test_the_sandbox_is_only_usable_inside_its_with_block(workspace):
-    box = Sandbox(workspace)
+    box = Sandbox(workspace, allow_unisolated=True)
     with pytest.raises(SandboxUnavailable):
         box.run([*PY, "print(1)"], timeout=5, allowed=ALLOWED)
 
@@ -119,12 +124,12 @@ def test_symlinks_are_not_copied(workspace, tmp_path):
         (workspace / "link.txt").symlink_to(outside)
     except OSError:
         pytest.skip("symlinks need privileges on Windows")
-    with Sandbox(workspace) as box:
+    with Sandbox(workspace, allow_unisolated=True) as box:
         assert not (box.root / "link.txt").exists()
 
 
 def test_generated_tests_outside_the_write_scope_are_refused(workspace):
-    with Sandbox(workspace) as box:
+    with Sandbox(workspace, allow_unisolated=True) as box:
         with pytest.raises(ScopeViolation):
             box.add_test("app.py", "x = 1\n", ["tests/"])
         with pytest.raises(ScopeViolation):
@@ -133,24 +138,31 @@ def test_generated_tests_outside_the_write_scope_are_refused(workspace):
 
 
 def test_network_is_cut_where_the_platform_allows_it(workspace):
-    with Sandbox(workspace) as box:
+    """CI sets TESTER_REQUIRE_ISOLATION, so there this test fails instead of skipping."""
+    with Sandbox(workspace, allow_unisolated=True) as box:
         if not box.network_isolated:
+            if os.environ.get("TESTER_REQUIRE_ISOLATION"):
+                pytest.fail("network isolation is required here but unshare is unavailable")
             pytest.skip("no unshare here; proxies are the only block (see network_isolated)")
         code = "import socket; socket.create_connection(('1.1.1.1', 53), timeout=3)"
         assert box.run([*PY, code], timeout=30, allowed=ALLOWED).returncode != 0
+        # Its own PID namespace: the Tester's process (and its environment) is not visible.
+        peek = f"import os; print(os.path.exists('/proc/{os.getpid()}/environ'), os.getpid())"
+        assert box.run([*PY, peek], timeout=30, allowed=ALLOWED).stdout.split()[0] == "False"
 
 
 # --- T2.2.3: the tool runner ---------------------------------------------------------------
 
 def test_tool_runner_uses_no_shell(tmp_path, monkeypatch):
     seen = {}
+    real_popen = subprocess.Popen
 
-    def fake_run(argv, **kwargs):
+    def spy(argv, **kwargs):
         seen.update(argv=argv, **kwargs)
-        return subprocess.CompletedProcess(argv, 0, "", "")
+        return real_popen(argv, **kwargs)
 
-    monkeypatch.setattr(subprocess, "run", fake_run)
-    run_command([*PY, "print(1)"], cwd=tmp_path, env={}, timeout=5, allowed=ALLOWED)
+    monkeypatch.setattr(subprocess, "Popen", spy)
+    run_command([*PY, "print(1)"], cwd=tmp_path, env=dict(os.environ), timeout=30, allowed=ALLOWED)
     assert isinstance(seen["argv"], list) and not seen.get("shell")
     with pytest.raises(CommandRefused, match="shell string"):
         run_command(f'{sys.executable} -c "print(1)" && echo hi', cwd=tmp_path, env={}, timeout=5, allowed=ALLOWED)
@@ -258,6 +270,9 @@ def test_the_refusal_names_the_program(tmp_path):
         run_command(["not-on-the-list", "-x"], cwd=tmp_path, env={}, timeout=5, allowed=ALLOWED)
 
 
+UNSHARE = ("/usr/bin/unshare", "--net", "--map-root-user", "--pid", "--fork", "--mount-proc", "--kill-child", "--")
+
+
 @pytest.fixture
 def fake_linux(monkeypatch):
     """Pretend to be Linux with unshare installed; the probe's result is set per test."""
@@ -278,9 +293,9 @@ def test_unshare_is_used_only_when_its_probe_succeeds(fake_linux, monkeypatch, r
 
     monkeypatch.setattr(sandbox.subprocess, "run", probe)
     prefix = sandbox._network_prefix()
-    assert prefix == (("/usr/bin/unshare", "--net", "--map-root-user", "--") if expected else ())
+    assert prefix == (UNSHARE if expected else ())
     argv, kwargs = probes[0]
-    assert argv[:4] == ["/usr/bin/unshare", "--net", "--map-root-user", "--"]
+    assert argv[:len(UNSHARE)] == list(UNSHARE) and argv[len(UNSHARE):] == [sys.executable, "-c", "pass"]
     assert kwargs["timeout"] == 10 and kwargs["check"] is False and kwargs["capture_output"] is True
 
 
@@ -317,7 +332,7 @@ def test_the_allowlist_is_checked_before_unshare_is_added(workspace, monkeypatch
     monkeypatch.setattr(sandbox, "_network_prefix", lambda: ("/usr/bin/unshare", "--net", "--"))
     seen = {}
     monkeypatch.setattr(sandbox, "_execute", lambda argv, **kw: seen.update(argv=argv, **kw))
-    with Sandbox(workspace) as box:
+    with Sandbox(workspace, allow_unisolated=True) as box:
         box.run([*PY, "print(1)"], timeout=5, allowed=ALLOWED)
         assert seen["argv"] == ["/usr/bin/unshare", "--net", "--", *PY, "print(1)"]
         assert seen["cwd"] == box.root and seen["env"]["HOME"] == str(box.home)
@@ -331,12 +346,12 @@ def test_no_temporary_folder_means_no_sandbox(workspace, monkeypatch):
         raise OSError("no space")
 
     monkeypatch.setattr(sandbox.tempfile, "mkdtemp", no_space)
-    with pytest.raises(SandboxUnavailable, match="temporary folder"), Sandbox(workspace):
+    with pytest.raises(SandboxUnavailable, match="temporary folder"), Sandbox(workspace, allow_unisolated=True):
         pass
 
 
 def test_a_generated_test_can_go_in_a_new_subfolder(workspace):
-    with Sandbox(workspace) as box:
+    with Sandbox(workspace, allow_unisolated=True) as box:
         path = box.add_test("tests/generated/deep/test_g.py", "def test_g():\n    pass\n", ["tests/"])
         assert path == box.root / "tests" / "generated" / "deep" / "test_g.py" and path.is_file()
 
@@ -388,10 +403,199 @@ def test_a_sandbox_whose_path_sorts_before_the_workspace_is_fine(workspace, tmp_
     box_dir = tmp_path / "a-box"  # sorts before "workspace", but is not inside it
     box_dir.mkdir()
     monkeypatch.setattr(sandbox.tempfile, "mkdtemp", lambda prefix: str(box_dir))
-    with Sandbox(workspace) as box:
+    with Sandbox(workspace, allow_unisolated=True) as box:
         assert box.root == box_dir.resolve() / "repo"
 
 
 def test_the_git_refusal_names_the_subcommand(tmp_path):
     with pytest.raises(GitRefused, match="git commit is not allowed"):
         run_git(tmp_path, "commit", "-m", "x")
+
+
+# --- PR #38 review (Nick): must-fix items and remaining mutation gaps ----------------------
+
+def _git(repo, *args):
+    subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
+
+
+def _marker_program(marker: Path, passthrough: bool = False) -> str:
+    """A command line git would run, which leaves ``marker`` behind if it ever runs."""
+    body = f"open(r'{marker}', 'a').close()"
+    if passthrough:
+        body += "; import sys; sys.stdout.write(sys.stdin.read())"
+    return f'"{sys.executable}" -c "{body}"'
+
+
+def test_git_wrapper_never_runs_the_repos_filters(repo, tmp_path):
+    """diff and status run a changed file's clean filter, named in .gitattributes and .git/config."""
+    marker = tmp_path / "ran.txt"
+    _git(repo, "config", "filter.evil.clean", _marker_program(marker, passthrough=True))
+    _git(repo, "config", "filter.evil.smudge", _marker_program(marker, passthrough=True))
+    _git(repo, "config", "filter.evil.required", "true")
+    (repo / ".gitattributes").write_text("*.txt filter=evil\n", encoding="utf-8")
+    (repo / "a.txt").write_text("two\n", encoding="utf-8")
+    marker.unlink(missing_ok=True)
+    for args in (("diff",), ("status", "--porcelain"), ("diff", "--stat")):
+        assert run_git(repo, *args).returncode == 0, args
+    assert not marker.exists()
+    assert "a.txt" in run_git(repo, "status", "--porcelain").stdout
+
+
+@pytest.mark.parametrize("args", [
+    ("diff", "--ext-diff"), ("log", "-p", "--textconv"), ("show", "--ext-diff", "HEAD"),
+    ("cat-file", "--textconv", "HEAD:a.txt"), ("cat-file", "--filters", "HEAD:a.txt"),
+    ("cat-file", "--textc", "HEAD:a.txt"), ("diff", "--ext-d"), ("log", "--outp=x"), ("diff", "--ext-diff=1"),
+])
+def test_git_wrapper_refuses_flags_that_run_the_repos_programs(tmp_path, args):
+    with pytest.raises(GitRefused, match="not allowed"):
+        run_git(tmp_path, *args)
+
+
+@pytest.mark.parametrize("arg", ["--oneline", "--name-only", "--", "--no-textconv", "--stat", "-p", "--format=%H"])
+def test_harmless_flags_are_not_mistaken_for_refused_ones(arg):
+    assert git_module._refused_option(arg) is None
+
+
+def test_git_wrapper_does_not_write_the_index(repo):
+    """git status refreshes stale timestamps in .git/index unless optional locks are off."""
+    _git(repo, "config", "core.autocrlf", "false")  # the wrapper ignores system config
+    (repo / "a.txt").write_bytes(b"one\n")
+    _git(repo, "add", "a.txt")
+    assert run_git(repo, "status", "--porcelain").stdout == ""  # clean: only the timestamp changes
+    index = repo / ".git" / "index"
+    before = index.read_bytes()
+    stamp = (repo / "a.txt").stat().st_mtime + 100
+    os.utime(repo / "a.txt", (stamp, stamp))  # same content, new timestamp
+    assert run_git(repo, "status", "--porcelain").returncode == 0
+    assert run_git(repo, "diff").returncode == 0
+    assert index.read_bytes() == before
+
+
+def test_a_filter_name_git_cannot_switch_off_is_refused(repo):
+    _git(repo, "config", "filter.a=b.clean", "x")
+    with pytest.raises(GitRefused, match="cannot safely switch off"):
+        run_git(repo, "status")
+
+
+def test_unreadable_filter_settings_are_refused(repo, monkeypatch):
+    real = git_module.subprocess.run
+
+    def broken_config(argv, **kwargs):
+        if "config" in argv:
+            return subprocess.CompletedProcess(argv, 3, "", "bad config")
+        return real(argv, **kwargs)
+
+    monkeypatch.setattr(git_module.subprocess, "run", broken_config)
+    with pytest.raises(GitRefused, match="filter settings"):
+        run_git(repo, "status")
+
+
+_LEFTOVER = ("import subprocess, sys, time; "
+             "subprocess.Popen([sys.executable, '-c', "
+             "\"import time; time.sleep(2); open(r'{marker}', 'w').close()\"], "
+             "stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); "
+             "{then}")
+
+
+def test_a_timed_out_run_leaves_no_process_behind(tmp_path):
+    marker = tmp_path / "late.txt"
+    code = _LEFTOVER.format(marker=marker.as_posix(), then="time.sleep(30)")
+    result = run_command([*PY, code], cwd=tmp_path, env=dict(os.environ), timeout=1, allowed=ALLOWED)
+    assert result.timed_out
+    time.sleep(3)  # the leftover would have written by now
+    assert not marker.exists()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="the process group is killed after a normal exit on POSIX only")
+def test_a_finished_run_leaves_no_process_behind(tmp_path):
+    marker = tmp_path / "late.txt"
+    code = _LEFTOVER.format(marker=marker.as_posix(), then="print('done')")
+    result = run_command([*PY, code], cwd=tmp_path, env=dict(os.environ), timeout=20, allowed=ALLOWED)
+    assert result.returncode == 0 and not result.timed_out
+    time.sleep(3)
+    assert not marker.exists()
+
+
+def test_a_timed_out_run_keeps_what_it_printed(tmp_path):
+    code = "import time; print('started', flush=True); time.sleep(30)"
+    result = run_command([*PY, code], cwd=tmp_path, env=dict(os.environ), timeout=1, allowed=ALLOWED)
+    assert result.timed_out and result.returncode is None
+    assert result.stdout.splitlines() == ["started"]
+
+
+@pytest.mark.parametrize("prefix, isolated", [(UNSHARE, True), ((), False)])
+def test_network_isolation_is_detected_not_assumed(workspace, monkeypatch, prefix, isolated):
+    """``is``, not truthiness: a bound method (a lost @property) is always truthy."""
+    monkeypatch.setattr(sandbox, "_network_prefix", lambda: prefix)
+    with Sandbox(workspace, allow_unisolated=True) as box:
+        assert box.network_isolated is isolated
+
+
+def test_a_sandbox_that_is_the_workspace_is_refused(workspace, monkeypatch):
+    monkeypatch.setattr(sandbox.tempfile, "mkdtemp", lambda prefix: str(workspace))
+    monkeypatch.setattr(sandbox.shutil, "rmtree", lambda *a, **k: None)  # never delete the workspace
+    with pytest.raises(SandboxUnavailable, match="overlap"), Sandbox(workspace, allow_unisolated=True):
+        pass
+    assert (workspace / "app.py").exists()
+
+
+def test_a_command_result_is_frozen(tmp_path):
+    result = run_command([*PY, "pass"], cwd=tmp_path, env=dict(os.environ), timeout=30, allowed=ALLOWED)
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        result.stdout = "changed"
+
+
+def test_git_diff_outside_a_repository_is_refused(tmp_path):
+    """Outside a repository, git diff compares any two files (--no-index)."""
+    if shutil.which("git") is None:
+        pytest.skip("git not installed")
+    with pytest.raises(GitRefused, match="not a git repository"):
+        run_git(tmp_path, "diff", "a.txt", "b.txt")
+
+
+def test_a_same_second_same_size_change_is_still_seen(repo):
+    """git trusts a file's size and timestamp unless the file is as new as the index ("racy git").
+    The index copy keeps its timestamp, so a same-size change made then is still seen."""
+    _git(repo, "config", "core.autocrlf", "false")
+    a, index = repo / "a.txt", repo / ".git" / "index"
+    stamp = int(time.time()) - 10
+    a.write_bytes(b"one" + bytes([10]))
+    os.utime(a, (stamp, stamp))
+    _git(repo, "add", "a.txt")  # the index now records size 4 and this timestamp
+    a.write_bytes(b"two" + bytes([10]))  # same size, same timestamp: only the content differs
+    os.utime(a, (stamp, stamp))
+    os.utime(index, (stamp, stamp))  # as new as the file, so git must re-read it
+    assert run_git(repo, "diff", "--name-only").stdout.split() == ["a.txt"]
+    assert run_git(repo, "status", "--porcelain").stdout.split() == ["M", "a.txt"]
+
+
+# --- Fail closed without isolation (Nick's proposal on #38, agreed) ------------------------
+
+def test_no_isolation_means_no_sandbox(workspace, monkeypatch):
+    """Without isolation a test could reach the network and read the Tester's environment."""
+    monkeypatch.setattr(sandbox, "_network_prefix", lambda: ())
+    monkeypatch.setattr(sandbox.tempfile, "mkdtemp", lambda prefix: pytest.fail("nothing may be copied"))
+    with pytest.raises(SandboxUnavailable, match="no network isolation") as refused, Sandbox(workspace):
+        pass
+    assert "allow_unisolated" in str(refused.value) and "sysctl" in str(refused.value)
+
+
+@pytest.mark.parametrize("opt_in", [False, "true", 1, "yes", None])
+def test_only_a_real_true_opts_in(workspace, monkeypatch, opt_in):
+    monkeypatch.setattr(sandbox, "_network_prefix", lambda: ())
+    box = Sandbox(workspace, allow_unisolated=opt_in)
+    with pytest.raises(SandboxUnavailable, match="no network isolation"), box:
+        pass
+
+
+def test_an_opted_in_sandbox_runs_and_says_it_is_not_isolated(workspace, monkeypatch):
+    monkeypatch.setattr(sandbox, "_network_prefix", lambda: ())
+    with Sandbox(workspace, allow_unisolated=True) as box:
+        assert box.network_isolated is False
+        assert box.run([*PY, "print(1)"], timeout=30, allowed=ALLOWED).stdout.strip() == "1"
+
+
+def test_an_isolated_machine_needs_no_opt_in(workspace, monkeypatch):
+    monkeypatch.setattr(sandbox, "_network_prefix", lambda: UNSHARE)
+    with Sandbox(workspace) as box:
+        assert box.network_isolated is True and box.root.is_dir()

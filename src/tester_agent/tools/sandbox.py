@@ -7,10 +7,17 @@ rounds on PR #35 each found a new route to ``os``. So generated tests only ever 
   Team 4's folder, and without ``.git`` or any symlink (a link could point outside);
 * with a scrubbed environment: no tokens, keys or proxies from the caller, and HOME and the
   temp directory pointed inside the sandbox, so ``Path.home()`` and ``tmp_path`` stay inside;
-* without a shell, only commands on an allowlist, under a timeout;
-* without network where the platform allows it (``unshare --net`` on Linux, when user
-  namespaces are available). Elsewhere the sandbox says so (``network_isolated`` is False),
-  and proxy variables point at a closed port as a best-effort block.
+* without a shell, only commands on an allowlist, under a timeout, and nothing it started
+  outlives the run;
+* without network, and in its own process namespace (``unshare`` on Linux, when user
+  namespaces are available).
+
+Without isolation (macOS, Windows, Ubuntu 24.04+ with user namespaces blocked) a generated
+test could reach the network, read the Tester's environment through /proc and find the real
+home folder, so the sandbox fails closed: ``SandboxUnavailable``. ``allow_unisolated=True``
+opts in for local development; then ``network_isolated`` is False, proxy variables point at a
+closed port as a best-effort block, and the runner records the required check
+``sandbox_isolation`` as not run, so the verdict is inconclusive, never a pass (#36).
 
 If the sandbox cannot be set up, nothing runs: ``SandboxUnavailable`` is raised, and the
 caller reports ``blocked_by_guardrail`` (S2.2's acceptance criteria).
@@ -18,9 +25,11 @@ caller reports ``blocked_by_guardrail`` (S2.2's acceptance criteria).
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import os
 import shutil
+import signal
 import subprocess  # nosec B404
 import sys
 import tempfile
@@ -37,6 +46,11 @@ _KEEP_ENV = ("PATH", "SYSTEMROOT", "WINDIR", "PATHEXT", "COMSPEC", "LANG", "LC_A
 _NOT_COPIED = frozenset({".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache",
                          ".venv", "venv", "node_modules", ".tox"})
 _CLOSED_PORT = "http://127.0.0.1:9"  # discard port: nothing listens there
+_NO_ISOLATION = (
+    "no network isolation on this machine, so generated tests do not run. On Linux, allow "
+    "unprivileged user namespaces (sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0). "
+    "For local development only, set sandbox.allow_unisolated: true; such a run is never a pass."
+)
 
 
 class SandboxUnavailable(Exception):
@@ -80,16 +94,50 @@ def _checked(argv: Sequence[str], timeout: float, allowed: Sequence[Sequence[str
 
 
 def _execute(argv: list[str], *, cwd: str | Path, env: dict[str, str], timeout: float) -> CommandResult:
+    """Run ``argv`` and kill everything it started, on a timeout and after a normal exit.
+
+    ``subprocess.run`` kills only the direct child on a timeout; anything that child started
+    (a generated test, the Builder's code, a conftest.py) would keep running, and could write
+    after the sandbox is deleted. So the command gets its own process group on POSIX, and the
+    whole group is killed. On Windows the tree is killed on a timeout (``taskkill /T``)."""
     start = perf_counter()
+    posix = os.name == "posix"
+    # A fixed argument list from the allowlist, never a shell string.
+    with subprocess.Popen(  # nosec B603
+        argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        text=True, errors="replace", start_new_session=posix,
+    ) as proc:
+        try:
+            stdout, stderr = proc.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            _kill_tree(proc, posix)
+            stdout, stderr = _drain(proc)
+            return CommandResult(argv, None, _text(stdout), _text(stderr), perf_counter() - start, timed_out=True)
+        finally:
+            if posix:
+                _kill_tree(proc, posix)  # leftovers of a run that ended normally
+    return CommandResult(argv, proc.returncode, _text(stdout), _text(stderr), perf_counter() - start)
+
+
+def _kill_tree(proc: subprocess.Popen[str], posix: bool) -> None:
+    if posix:
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(proc.pid, signal.SIGKILL)  # the group outlives its leader while members remain
+        return
+    taskkill = Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "System32" / "taskkill.exe"
+    with contextlib.suppress(OSError, subprocess.SubprocessError):
+        # A fixed argument list naming the system's own taskkill, never a shell string.
+        subprocess.run([str(taskkill), "/F", "/T", "/PID", str(proc.pid)],  # nosec B603
+                       capture_output=True, check=False, timeout=30)
+    proc.kill()
+
+
+def _drain(proc: subprocess.Popen[str]) -> tuple[str | None, str | None]:
+    """What a killed command wrote before it died (``communicate`` keeps what it already read)."""
     try:
-        # A fixed argument list from the allowlist, never a shell string.
-        done = subprocess.run(  # nosec B603
-            argv, cwd=cwd, env=env, capture_output=True, text=True, errors="replace",
-            timeout=timeout, check=False, stdin=subprocess.DEVNULL,
-        )
-    except subprocess.TimeoutExpired as e:
-        return CommandResult(argv, None, _text(e.stdout), _text(e.stderr), perf_counter() - start, timed_out=True)
-    return CommandResult(argv, done.returncode, done.stdout, done.stderr, perf_counter() - start)
+        return proc.communicate(timeout=10)
+    except subprocess.TimeoutExpired:  # a survivor still holds the pipes open
+        return None, None
 
 
 def _text(value: str | bytes | None) -> str:
@@ -100,11 +148,15 @@ def _text(value: str | bytes | None) -> str:
 
 @functools.cache
 def _network_prefix() -> tuple[str, ...]:
-    """``unshare`` argv that cuts the network, if this machine allows it; otherwise empty."""
+    """``unshare`` argv that cuts the network, if this machine allows it; otherwise empty.
+
+    The command also gets its own PID namespace with a fresh /proc: it cannot read the Tester's
+    environment (API keys) through /proc/<pid>/environ, and when the run ends (``--kill-child``)
+    every process it started dies with it."""
     unshare = shutil.which("unshare") if sys.platform.startswith("linux") else None
     if unshare is None:
         return ()
-    prefix = (unshare, "--net", "--map-root-user", "--")
+    prefix = (unshare, "--net", "--map-root-user", "--pid", "--fork", "--mount-proc", "--kill-child", "--")
     try:
         probe = subprocess.run([*prefix, sys.executable, "-c", "pass"],  # nosec B603
                                capture_output=True, timeout=10, check=False)
@@ -116,8 +168,10 @@ def _network_prefix() -> tuple[str, ...]:
 class Sandbox:
     """A throwaway copy of a workspace to run tests in. Use as a context manager."""
 
-    def __init__(self, workspace: str | Path):
+    def __init__(self, workspace: str | Path, *, allow_unisolated: bool = False):
         self.workspace = Path(workspace)
+        # Only a real True opts in (config ``sandbox.allow_unisolated``), never a truthy string.
+        self.allow_unisolated = allow_unisolated is True
         self._dir: Path | None = None
 
     # -- setup and teardown -------------------------------------------------------------------
@@ -126,6 +180,8 @@ class Sandbox:
         source = self.workspace.resolve()
         if not source.is_dir():
             raise SandboxUnavailable(f"workspace is not a folder: {self.workspace}")
+        if not self.network_isolated and not self.allow_unisolated:
+            raise SandboxUnavailable(_NO_ISOLATION)
         try:
             self._dir = Path(tempfile.mkdtemp(prefix="tester-sandbox-")).resolve()
         except OSError as e:
