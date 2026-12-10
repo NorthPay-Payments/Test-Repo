@@ -151,6 +151,20 @@ def test_network_is_cut_where_the_platform_allows_it(workspace):
         assert box.run([*PY, peek], timeout=30, allowed=ALLOWED).stdout.split()[0] == "False"
 
 
+def test_loopback_works_inside_the_isolated_sandbox(workspace):
+    """Target_Repo's tests serve HTTP on 127.0.0.1: the cut network must still have loopback."""
+    with Sandbox(workspace, allow_unisolated=True) as box:
+        if not box.network_isolated:
+            if os.environ.get("TESTER_REQUIRE_ISOLATION"):
+                pytest.fail("network isolation is required here but unshare is unavailable")
+            pytest.skip("no unshare here")
+        code = ("import socket; s = socket.create_server(('127.0.0.1', 0)); "
+                "c = socket.create_connection(s.getsockname(), timeout=3); a, _ = s.accept(); "
+                "c.sendall(b'ok'); print(a.recv(2).decode())")
+        done = box.run([*PY, code], timeout=30, allowed=ALLOWED)
+        assert done.returncode == 0 and done.stdout.strip() == "ok", done.stderr
+
+
 # --- T2.2.3: the tool runner ---------------------------------------------------------------
 
 def test_tool_runner_uses_no_shell(tmp_path, monkeypatch):
@@ -270,7 +284,8 @@ def test_the_refusal_names_the_program(tmp_path):
         run_command(["not-on-the-list", "-x"], cwd=tmp_path, env={}, timeout=5, allowed=ALLOWED)
 
 
-UNSHARE = ("/usr/bin/unshare", "--net", "--map-root-user", "--pid", "--fork", "--mount-proc", "--kill-child", "--")
+UNSHARE = ("/usr/bin/unshare", "--net", "--map-root-user", "--pid", "--fork", "--mount-proc", "--kill-child", "--",
+           sys.executable, "-I", "-c", sandbox._LOOPBACK_UP)
 
 
 @pytest.fixture

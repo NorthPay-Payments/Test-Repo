@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import math
+import re
 from importlib import resources
 from pathlib import Path
 from time import perf_counter
@@ -8,9 +10,18 @@ from typing import Any
 from tester_agent.config import TesterConfig
 from tester_agent.contract.models import ResultEnvelope, TaskEnvelope
 from tester_agent.contract.validation import parse_task, validate_result
+from tester_agent.execution.diffparse import (
+    DiffError,
+    FileChange,
+    changed_source_lines,
+    workspace_changes,
+)
+from tester_agent.execution.results import PytestRun
+from tester_agent.execution.runner import changed_line_coverage, pytest_checks, run_tests
 from tester_agent.generation.criteria import clarification_questions, parse_all
 from tester_agent.generation.generator import (
     PROMPT_VERSION,
+    GeneratedFile,
     api_shape,
     build_prompt,
     criteria_by_test,
@@ -22,21 +33,29 @@ from tester_agent.guardrails.preflight import (
     plan_approval_problem,
     protected_branch_problem,
 )
-from tester_agent.guardrails.scope import TEST_ROOTS, effective_write_roots
+from tester_agent.guardrails.scope import TEST_ROOTS, ScopeViolation, effective_write_roots
 from tester_agent.llm.clients import NoRecording, ReplayLLM
 from tester_agent.reporting import (
     CheckRecord,
+    build_summary,
+    collect_defects,
     decide_verdict,
     error_code_for_verdict,
     status_for_verdict,
+    to_contract_defect,
+    write_reports,
 )
 from tester_agent.security import secret_scan
-from tester_agent.security.status import ERROR, FINDINGS, NOT_RUN, PASSED
+from tester_agent.security.static_analysis import classify_bandit
+from tester_agent.security.status import ERROR, FINDINGS, NOT_RUN, PASSED, STATUSES
 from tester_agent.step_logger import StepLogger
+from tester_agent.tools.git import GitRefused
+from tester_agent.tools.sandbox import Sandbox, SandboxUnavailable
 
 _UNVERIFIED_COUNTS = (
     "Zero tests ran (executed: 0, passed: 0, failed: 0, flaky: 0). Test verification was not performed."
 )
+_PARAMS = re.compile(r"\[.*\]$")  # a parametrized test id, e.g. test_exact[0.00]
 _SKIPPED_VERIFICATION = (
     f"{_UNVERIFIED_COUNTS} Pytest, Bandit and changed-line secret scanning did not run. "
     "Changed-line coverage was not measured."
@@ -47,13 +66,16 @@ class TesterAgent:
     __test__ = False  # This is an agent, not a pytest test class.
 
     def __init__(self, config: TesterConfig, approvals: list[Any] | None = None,
-                 approved_dependencies: list[str] | None = None):
+                 approved_dependencies: list[str] | None = None, *, reports: bool = True):
         """``approvals``: the approval records Team 4 passes in its trusted config
         (see adapter.py). When None, a standalone run reads ``config.approvals.file``.
-        ``approved_dependencies``: packages generated tests may import (Team 4's config)."""
+        ``approved_dependencies``: packages generated tests may import (Team 4's config).
+        ``reports``: write report files under ``config.artifacts.root``. False when Team 4
+        gave no ``artifacts_dir``: the result then carries no artifacts (ADR-0007)."""
         self.config = config
         self._approvals = approvals
         self._approved_dependencies = [d for d in (approved_dependencies or []) if isinstance(d, str)]
+        self._reports = reports is True
 
     def run(self, task: TaskEnvelope | dict | str | bytes) -> ResultEnvelope:
         start = perf_counter()
@@ -173,35 +195,77 @@ class TesterAgent:
             return _result(task, start, "failed", summary, errors=errors, iterations=generated.attempts)
         logger.log_step("generation", "passed")
         tests = sum(len(criteria_by_test(f.content)) for f in generated.files)
+        generated_note = (f"Generated {tests} test(s) in {len(generated.files)} file(s) covering "
+                          f"{', '.join(c.id for c in criteria)} (prompt {PROMPT_VERSION}).")
 
-        # Generation is not verification. Keep required checks explicit until the
-        # runner, verified change scope and finding-to-defect integration can supply evidence.
-        checks = [
-            CheckRecord("pytest", "not_run", required=True, detail="S2.2 runner unavailable"),
-            CheckRecord("static_analysis", "not_run", required=True, detail="verified changed lines unavailable"),
-            CheckRecord(
-                "secret_scan", NOT_RUN, required=True,
-                detail="Gitleaks history scan passed; changed-line secret scanning did not run",
-            ),
-        ]
+        # S2.2: run the workspace's own tests and the generated ones in a throwaway copy.
+        # Nothing is written into the workspace; without network isolation nothing runs.
+        try:
+            run, isolated = _run_in_sandbox(repo, generated.files, write_roots, self.config)
+        except SandboxUnavailable as e:
+            logger.log_step("sandbox", "blocked")
+            message = f"Generated tests were not run: {e}"
+            return _result(task, start, "blocked_by_guardrail", f"{generated_note} {message} {_SKIPPED_VERIFICATION}",
+                           "sandbox_unavailable", message, iterations=generated.attempts)
+        except (OSError, ScopeViolation) as e:
+            # Contract section 5: a Tester failure is a failed result, never an exception.
+            logger.log_step("tests", ERROR)
+            message = f"Generated tests could not be run: {e.__class__.__name__}"
+            return _result(task, start, "failed", f"{generated_note} {message}. {_SKIPPED_VERIFICATION}",
+                           "test_run_failed", message, iterations=generated.attempts)
+        checks = pytest_checks(run, isolated=isolated)
+        logger.log_step("tests", checks[-1].status)
+
+        # S2.2, S4.1, S4.2: what the Builder changed since the commit Team 4 recorded (the
+        # history gate above stops a run without one), its coverage, Bandit and secrets.
+        changes = _changes(repo, self.config.repository.base_commit)
+        if changes is None:
+            checks.append(CheckRecord("change_scope", ERROR, required=True,
+                                      detail="the workspace's changes since base_commit could not be read"))
+            coverage, missed = None, {}
+        else:
+            coverage, missed = changed_line_coverage(run.coverage, changed_source_lines(changes))
+        static = _static_analysis(repo, changes)
+        secrets = _secret_scan(repo, changes)
+        checks += [_check_record("static_analysis", static), _check_record("secret_scan", secrets),
+                   CheckRecord("mutation", NOT_RUN, required=False, detail="mutation testing comes in S3.1")]
+        logger.log_step("checks", "done")
+
+        # S2.3: defects, verdict, reports and summary.
+        mapping = _criteria_map(generated.files, run)
+        found = collect_defects(run, mapping, static, secrets, None)
+        if found.errored:
+            # Setup or collection broke, maybe through the Tester's own tests: never a pass.
+            checks.append(CheckRecord("test_errors", ERROR, required=True,
+                                      detail=f"{len(found.errored)} test(s) errored"))
+        # A criterion counts as tested only through a generated test that ran (its ``# AC``
+        # comment), not because a file claims it: file entries have no "::".
+        covered = {criterion for key, ids in mapping.items() if "::" in key for criterion in ids}
         verdict, reasons = decide_verdict(
             checks,
-            defects=[],
-            coverage=None,
+            defects=found.defects,
+            coverage=coverage,
             coverage_threshold=self.config.checks.coverage_threshold,
-            flaky_count=0,
-            untested_criteria=[],
+            flaky_count=len(found.flaky),
+            untested_criteria=[c.id for c in criteria if c.id not in covered],
         )
+        artifacts = []
+        if self._reports:
+            artifacts = write_reports(
+                self.config.artifacts.root, task.run_id, task.task_id, run=run, found=found, verdict=verdict,
+                reasons=reasons, checks=checks,
+                coverage=_coverage_report(coverage, missed, self.config.checks.coverage_threshold),
+            )
         message = "; ".join(reasons)
         code = error_code_for_verdict(verdict)
-        logger.log_step("checks", "not_run")
+        logger.log_step("verdict", verdict)
+        summary = build_summary(verdict, reasons, run=run, found=found, coverage=coverage, checks=checks)
         return _result(
-            task, start, status_for_verdict(verdict),
-            f"Generated {tests} test(s) in {len(generated.files)} file(s) covering "
-            f"{', '.join(c.id for c in criteria)} (prompt {PROMPT_VERSION}); "
-            f"running them is not implemented yet. {_UNVERIFIED_COUNTS} {message}.",
+            task, start, status_for_verdict(verdict), f"{generated_note} {summary}",
             errors=[{"code": code, "message": message}] if code else [],
-            iterations=generated.attempts,
+            iterations=generated.attempts, tests_run=len(run.cases),
+            defects=[to_contract_defect(f) for f in found.defects], artifacts=artifacts,
+            artifacts_required=self._reports,
         )
 
 
@@ -261,16 +325,92 @@ def _local_modules(repo: Path) -> frozenset[str]:
     return frozenset(names)
 
 
+def _run_in_sandbox(repo: Path, files: list[GeneratedFile], write_roots: list[str],
+                    config: TesterConfig) -> tuple[PytestRun, bool]:
+    """The whole suite plus the generated tests, in a copy that is deleted afterwards."""
+    with Sandbox(repo, allow_unisolated=config.sandbox.allow_unisolated) as box:
+        for file in files:
+            box.add_test(file.path, file.content, write_roots)
+        return run_tests(box, flaky_reruns=config.checks.flaky_reruns), box.network_isolated
+
+
+def _changes(repo: Path, base_commit: str | None) -> dict[str, FileChange] | None:
+    """Every change in the workspace since ``base_commit``, or None when it cannot be read."""
+    if base_commit is None:
+        return None
+    try:
+        return workspace_changes(repo, base_commit)
+    except (DiffError, GitRefused, OSError):
+        return None
+
+
+def _static_analysis(repo: Path, changes: dict[str, FileChange] | None) -> dict | None:
+    """Bandit on the changed Python files; a finding blocks only on a line the change added."""
+    if changes is None:
+        return None
+    added = {path: change.added_lines for path, change in changes.items()
+             if path.lower().endswith(".py") and not change.deleted and not change.binary}
+    return classify_bandit(repo, sorted(added), added)
+
+
+def _secret_scan(repo: Path, changes: dict[str, FileChange] | None) -> dict | None:
+    """The S4.1 line scanner on every added line. Findings carry masked values only."""
+    if changes is None:
+        return None
+    lines = {path: dict(change.added) for path, change in changes.items() if change.added and not change.binary}
+    return secret_scan.scan_lines(lines, allowlist=(), repo_root=Path(repo))
+
+
+def _check_record(name: str, result: dict | None) -> CheckRecord:
+    """A required check from a scanner's result. A status outside the shared vocabulary is an
+    error, so a scanner bug can never count as evidence."""
+    if result is None:
+        return CheckRecord(name, NOT_RUN, required=True, detail="the workspace's changes could not be read")
+    status = result.get("status")
+    if status not in STATUSES:
+        return CheckRecord(name, ERROR, required=True, detail=f"unknown status {status!r}")
+    error = result.get("error")
+    return CheckRecord(name, status, required=True, detail=str(error) if error else None)
+
+
+def _criteria_map(files: list[GeneratedFile], run: PytestRun) -> dict[str, list[str]]:
+    """Generated test id (and file) -> the criteria its ``# AC<n>`` comments name, for
+    ``collect_defects``. Keys are node ids as pytest reported them, so a test in a class
+    (``file::Class::test``) is found too."""
+    mapping: dict[str, list[str]] = {}
+    by_file = {}
+    for file in files:
+        mapping[file.path] = list(file.criteria)
+        by_file[file.path] = criteria_by_test(file.content)
+    for case in run.cases:
+        base = _PARAMS.sub("", case.nodeid)
+        path, _, rest = base.partition("::")
+        ids = by_file.get(path, {}).get(rest.rpartition("::")[2])
+        if ids:
+            mapping[base] = ids
+    return mapping
+
+
+def _coverage_report(coverage: float | None, missed: dict[str, list[int]], threshold: float) -> dict | None:
+    """``coverage.json``: written only when coverage was measured (never a made-up number)."""
+    if coverage is None or math.isnan(coverage):
+        return None
+    return {"changed_line_coverage": coverage, "changed_lines_percent": round(coverage * 100, 2),
+            "threshold": threshold, "missed_lines": missed}
+
+
 def _result(task: TaskEnvelope, start: float, status: str, summary: str, code: str = "",
-            message: str = "", *, errors: list[dict] | None = None, iterations: int = 0) -> ResultEnvelope:
+            message: str = "", *, errors: list[dict] | None = None, iterations: int = 0, tests_run: int = 0,
+            defects: list[dict] | None = None, artifacts: list[dict] | None = None,
+            artifacts_required: bool = True) -> ResultEnvelope:
     return validate_result({
         "contract_version": "0.1",
         "run_id": task.run_id,
         "task_id": task.task_id,
         "agent": "tester",
         "status": status,
-        "outputs": {"tests_run": 0, "defects": [], "summary": summary},
-        "artifacts": [],
+        "outputs": {"tests_run": tests_run, "defects": defects or [], "summary": summary},
+        "artifacts": artifacts or [],
         "metrics": {"iterations": iterations, "tokens": 0, "seconds": perf_counter() - start},
         "errors": errors if errors is not None else [{"code": code, "message": message}],
-    })
+    }, artifacts_required=artifacts_required)

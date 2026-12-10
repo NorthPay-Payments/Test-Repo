@@ -1640,3 +1640,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | `scan_git_history` returns exactly `{"status": "passed", "findings": []}` on success, so the gate's equality check is safe. cosmic-ray on the 76 mutants in lines this PR added to `pipeline.py` (of 274 in the file), with real gitleaks 8.24.2: 44 killed, 32 survived, all equivalent: 22 type hints; `is` against the status constants the scanner itself returns; the screening findings check, redundant because `scan_lines` reports passed only with no findings, and `<` versus `!=` where every other status sorts before "passed"; and the line numbering of screening input, whose findings are never read. Full suite passes after the merge; Ruff clean. |
 | What I changed and why | No code change was needed. Noted for S2.4: since #43 and #46, a finding in the snapshot of an uncommitted patch can become a masked critical defect for the Builder rather than a guardrail stop. Team 4's machine needs gitleaks installed, or every run stays `needs_clarification`. |
 | Outcome | Pushed to PR #45. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 122 / Dec 10, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S2.4 T2.4.1: wire all stages in `pipeline.py` |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "lets start" (S2.4 wiring), then "yes" to a draft PR based on #45's branch. |
+| What the AI produced | The wiring after generation: sandboxed pytest run with flaky re-runs, changed-line coverage against `base_commit`, Bandit on changed Python files, the S4.1 line scanner on added lines, `collect_defects`, `decide_verdict`, report files (the test report now lists every check) and the summary. `sandbox_unavailable` is `blocked_by_guardrail`; a broken sandbox stage is `failed` / `test_run_failed`; errored tests and unreadable diffs are inconclusive; `reports=False` when Team 4 gives no `artifacts_dir`. Sandbox: bring loopback up inside the `unshare --net` namespace (NP-101's tests serve HTTP on 127.0.0.1). 26 platform-independent wiring tests with a canned run, and fixtures `sandbox_off`, `fake_test_run`, `isolated_sandbox`. |
+| What I verified | NP-101 correct change: `succeeded`, 11 tests passed, changed-line coverage 80.65 %. Seeded change through `adapter.run`: `failed` / `defects_found` with one high `[functional][AC2]` defect naming the test file and line. Workspace unchanged. Locally (Windows) via a test-only shim that treats the sandbox as isolated; CI is the first real run under `unshare`. Full suite 1129 passed, 15 skipped, 2 xfailed; Ruff and Bandit clean. cosmic-ray on the lines added to `pipeline.py` is in progress; results go in the PR. |
+| What I changed and why | Two fixes from my own review: a criterion counts as tested only through a generated test that ran (not the file's claimed list), and an `OSError` or scope error in the sandbox stage becomes a failed result instead of an exception to Team 4. Two mutation gaps killed so far (the "tests" log step's outcome; non-Python and deleted files kept from Bandit). |
+| Outcome | Draft PR into `s4.1-history-integration`; retarget to main after #45 merges. Open question for the team: a secret in the Builder's uncommitted patch is still stopped by #45's history gate rather than returned as a masked defect. |

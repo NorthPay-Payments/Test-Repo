@@ -27,7 +27,7 @@ def _run(env, **patch):
 # ----------------------------------------------------- failed (defects found)
 
 
-def test_seeded_defect_is_found(seeded_env):
+def test_seeded_defect_is_found(seeded_env, isolated_sandbox):
     """Verdict fail -> status failed, so Team 4 sends the defects back to the Builder."""
     builder_commit = seeded_env.head()
     res = _run(seeded_env)
@@ -49,7 +49,7 @@ def test_seeded_defect_is_found(seeded_env):
 
 def _artifact(env, res, kind):
     uri = next(a.uri for a in res.artifacts if a.type == kind)
-    return json.loads((env.cfg.artifacts.root.parent / uri).read_text())
+    return json.loads((env.cfg.artifacts.root / uri).read_text(encoding="utf-8"))  # relative to artifacts_dir
 
 
 def test_correct_change_passes_with_mutation_evidence(correct_env):
@@ -67,7 +67,7 @@ def test_correct_change_passes_with_mutation_evidence(correct_env):
     assert correct_env.tracked_changes() == ""  # mutants were all reverted
 
 
-def test_not_run_checks_are_never_reported_as_passed(correct_env):
+def test_not_run_checks_are_never_reported_as_passed(correct_env, isolated_sandbox):
     # Mutation testing is switched in trusted config, not in the envelope.
     correct_env.cfg.checks.mutation_testing = False
     res = _run(correct_env)

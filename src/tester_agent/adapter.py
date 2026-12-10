@@ -56,7 +56,8 @@ def run(task: dict, repo_path: str, config: dict | None) -> dict:
 
     approval = config.get("approval")
     agent = TesterAgent(cfg, approvals=[approval] if approval else [],
-                        approved_dependencies=config.get("approved_dependencies") or [])
+                        approved_dependencies=config.get("approved_dependencies") or [],
+                        reports=bool(artifacts_dir))
     return agent.run(parsed).to_dict()
 
 
