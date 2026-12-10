@@ -14,7 +14,7 @@ Keep one folder per sprint (`sprint-0/`, `sprint-1/`, …), each containing:
 | --- | --- | --- | --- |
 | 0 | | | |
 | 1 | 23 | 17 | S0.6 done in Sprint 2; S0.3 carried over (see `sprint-1/review.md`) |
-| 2 | TBD | 37 (draft) | Includes S0.6 from Sprint 1; S2.4 and S0.3 carried into Sprint 3 (see `sprint-2/review.md`) |
+| 2 | ~20–23 (proposed; no final number recorded) | 37 | Includes S0.6 from Sprint 1; S2.4 and S0.3 carried into Sprint 3 (see `sprint-2/review.md`) |
 | 3 | | | |
 | 4 | | | |
 
