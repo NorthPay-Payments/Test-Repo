@@ -1402,7 +1402,133 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | NP-101 integration |
 |---|---|
-| Entry # / date | Provisional 106 / Dec 9, 2026 |
+| Entry # / date | 106 / Dec 9, 2026 |
+| Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Slice | S2.4 seeded NP-101 review workspace |
+| Development stage | Test-driven fixture preparation |
+| Prompt (verbatim or summarized) | Capture the base before the seeded change, verify the committed and working-tree versions, and make the smallest compatible helper change. |
+| What the AI produced | Strengthened the focused test to capture HEAD immediately before copying the seeded fixture and verify base and working-tree contents. Added an opt-in uncommitted mode to the demo helper, preserving the default committed fixture for existing callers. |
+| What I verified | The initial red test found an empty Git status for the seeded file. The strengthened red test failed because the helper recorded the Builder commit instead of the captured base. After the fix, the new test and all existing tests using the demo helper returned 152 passed and 4 existing xfailed. A follow-up pytest run with warnings treated as errors returned 152 passed, 4 xfailed and no skips in 27.88 seconds. Repository-wide Ruff reported one I001 import grouping issue in the new test. Bandit scanned 68 repository-owned Python files with no scan errors and reported 659 low, 0 medium and 0 high findings, including seven B101 assert findings in the new test. The CI-scoped Bandit run on src exited 0 and emitted a nosec advisory for demo.py. After removing the extra blank line between the two imports to fix I001, the focused warnings-as-errors run returned 1 passed in 0.59 seconds with no skips or xfails. Repository-wide Ruff passed. The CI-scoped Bandit rerun exited 0 and repeated the existing B603 nosec advisory at demo.py:42. No suppressions were added. |
+| What I changed and why | In review mode the helper records the original base commit and leaves the Builder change in the working tree. Runner and verdict integration remain pending. |
+| Outcome | Focused test green, with existing demo behavior preserved. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 107 / Dec 9, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S2.4 mutation check on the uncommitted review workspace (PR #40) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "do 39 40 and 41 need mutation tests?", then "yes" to adding the missing tests. |
+| What the AI produced | Mutants applied by hand to `build_demo_sandbox`'s new switch. One gap: nothing checked that the default (committed) mode records the Builder's commit; with that line removed the demo records the base commit and all 892 tests still passed. Added `test_committed_np101_change_records_the_builder_commit`. |
+| What I verified | 4 mutants re-applied by hand: all killed (the default-value mutant by existing demo tests). Full suite passes; Ruff clean. |
+| What I changed and why | Recorded as a separate entry so the Codex entry above stays as written. |
+| Outcome | Pushed to PR #40. |
+
+---
+
+| Field | NP-101 target repository gate |
+|---|---|
+| Entry # / date | 108 / Dec 9, 2026 |
+| Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Slice | T2.4.4 optional local Target_Repo fixture |
+| Development stage | Test-driven fixture preparation |
+| Prompt (verbatim or summarized) | Specify and implement the local path gate, with a clear skip when unset and an error for invalid configuration. Verify using only synthetic paths. |
+| What the AI produced | Added the pytest fixture that reads NORTHPAY_REPO_PATH, resolves an existing directory and rejects invalid configured paths. Tests cover unset, valid directory, blank, missing and file values. |
+| What I verified | Red: both initial tests failed with fixture target_repo not found. Green: pytest with -W error reported 5 passed in 1.74 seconds and no skips or xfails. Repository-wide Ruff passed. CI-scoped Bandit on src exited 0 with the existing B603 nosec advisory at demo.py:42. |
+| What I changed and why | Added only the path gate and synthetic tests. No access to the real Target_Repo, parity execution or verdict integration was needed. |
+| Outcome | Path gate verified. Parity tests still depend on execution and verdict integration. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 109 / Dec 9, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S2.4 mutation check on the Target_Repo fixture gate (PR #41) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "do 39 40 and 41 need mutation tests?", then "yes" to adding the missing tests. |
+| What the AI produced | Mutants applied by hand to the `target_repo` fixture. One gap: the `.strip()` that rejects a value of only spaces was untested, and it matters on Windows, where `Path("   ")` resolves to the current folder. Added a `spaces` case to the invalid-path test. |
+| What I verified | 7 mutants re-applied by hand: 6 killed. The survivor, `resolve(strict=False)`, is equivalent: a missing folder then fails the directory check with the same message. Full suite passes; Ruff clean. |
+| What I changed and why | Recorded as a separate entry so the Codex entry above stays as written. |
+| Outcome | Pushed to PR #41. |
+
+---
+
+| Field | Tester ADD maintenance |
+|---|---|
+| Entry # / date | 110 / Dec 9, 2026 |
+| Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Slice | S6.2 Tester ADD prose refresh for main commit `40cd9d1` |
+| Development stage | Architecture documentation and verification |
+| Prompt (verbatim or summarized) | Refresh the ADD prose against current code, preserve the existing status and process table, keep open issues visible, and record verification. |
+| What the AI produced | Updated runtime replay and configuration, preflight and generation checks, memory and logging, standalone scanners and verdict rules, and remaining integration. Identified the linked diagrams as describing `4424251` and needing a separate update. |
+| What I verified | Confirmed HEAD was `40cd9d1` and inspected the pipeline, adapter, settings, model clients, logger, scanner and verdict interfaces, ADRs, and frozen contract. Compared the existing status paragraph and process table before and after the edit, checked the changed-path list, and ran `git diff --check`. Verification was by source and diff inspection. Runtime tests and current Govern-Repo verification were outside this documentation update. |
+| What I changed and why | Recorded that standalone Gitleaks can snapshot uncommitted changes while real-workspace verification remains open. Kept pre-model enforcement and unchanged-line High Bandit mapping open pending integration decisions. |
+| Outcome | Local ADD prose and AI log update ready for review. |
+
+---
+
+| Field | Tester DFD maintenance |
+|---|---|
+| Entry # / date | 111 / Dec 9, 2026 |
+| Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Slice | S6.2 Level 0 DFD refresh for main commit `40cd9d1` |
+| Development stage | Architecture documentation and verification |
+| Prompt (verbatim or summarized) | Refresh Level 0 statuses and Mermaid arrows against current implementation. Preserve F1–F9 and open issues, and identify the Level 1 follow-up without editing it. |
+| What the AI produced | Split F3 into implemented HEAD and source inputs and planned diff and test inputs. Updated the flow descriptions for adapter inputs, replay-backed generation, logging and addressable results. Documented standalone scanners and verdict rules, and identified the Level 1 balance edits. |
+| What I verified | Compared both DFDs with local main `40cd9d1`, the pipeline, adapter, settings, replay client, scanner and verdict interfaces, and frozen contract. Checked F1–F9 endpoints and styles, the three F1 arguments, the changed paths and `git diff --check`. Verification was by source and diff inspection. Mermaid rendering and runtime tests were outside this check. |
+| What I changed and why | Preserved the open pre-model interface and result mapping, real-workspace Gitleaks integration, and unchanged-line High Bandit finding mapping. |
+| Outcome | Level 0 updated locally. Level 1 refresh remains pending. |
+
+---
+
+| Field | Tester DFD maintenance |
+|---|---|
+| Entry # / date | 112 / Dec 9, 2026 |
+| Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Slice | S6.2 Level 1 DFD refresh for main commit `40cd9d1` |
+| Development stage | Architecture documentation and verification |
+| Prompt (verbatim or summarized) | Update Level 1 and balance F1–F9 with Level 0. Verify each solid internal flow, including early adapter rejection and generation result inputs. |
+| What the AI produced | Refreshed the seven processes, module mapping, internal flows, logging and boundary balance. Described standalone scanners and verdict rules and kept the integration issues open. |
+| What I verified | Traced I1–I5 and I13 against the adapter and pipeline. Checked that a supplied invalid artifact directory returns through `_failed` before pipeline logging and that generation passes summary, errors and attempt metrics to `_result`. Compared the Mermaid boundary endpoints, directions and styles for F1–F9 across both levels, including both styles for F3, and ran `git diff --check`. Verification was by source inspection and structural comparison. Mermaid and runtime tests were not run. |
+| What I changed and why | Kept I13 as a logical indication of verification status after successful generation. The pipeline encodes it in the I5 result inputs and step log without supplying a separate check record. |
+| Outcome | Level 1 updated locally. The Level 0 note about the older Level 1 baseline was left as requested. |
+
+---
+
+| Field | Tester architecture maintenance |
+|---|---|
+| Entry # / date | 113 / Dec 9, 2026 |
+| Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Slice | S6.2 capability and technology architecture refresh for `40cd9d1` |
+| Development stage | Architecture documentation and verification |
+| Prompt (verbatim or summarized) | Align both architecture views with the revised DFDs and current code. Keep the shared identifiers, mapping, integration issues and separate development CI. |
+| What the AI produced | Replaced the mock probe with local replay, added integrated workspace inputs, preflight, testability, candidate validation, result construction and logging flows, and updated the mapping and memory design. Marked scanner and verdict components standalone. |
+| What I verified | Compared both views with local main `40cd9d1`, the two DFDs, pipeline, adapter, configuration, scanner and verdict interfaces, and CI workflow. Checked that the two Mermaid views share A1, A2 and C1–C13, preserve corresponding edge endpoints and styles, and leave C13 disconnected. Checked the mapping rows and ran `git diff --check`. Mermaid rendering and runtime tests were not run. |
+| What I changed and why | Kept external model exchange, execution, scanner integration and check-derived verdicts planned. Preserved pre-model enforcement and result mapping, real-workspace Gitleaks integration, and unchanged-line High Bandit handling as open issues. |
+| Outcome | Architecture refresh recorded locally. |
+
+---
+
+| Field | Tester sequence maintenance |
+|---|---|
+| Entry # / date | 114 / Dec 9, 2026 |
+| Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Slice | S6.2 Tester sequence refresh for `40cd9d1` and manual diagram preview record |
+| Development stage | Architecture documentation and verification |
+| Prompt (verbatim or summarized) | Update the current Tester sequence, preserve the intended workflow and continuation conditions, and record the user's manual preview of the other views. |
+| What the AI produced | Updated the current adapter and pipeline branches, logging and result construction, and reconciled the accompanying prose with replay and the standalone components. |
+| What I verified | Compared the current sequence against local main `40cd9d1`, adapter, pipeline, generation and logging paths and the revised DFDs and architecture. Compared the three intended Mermaid blocks before and after and ran `git diff --check`. The user manually previewed the Level 0 and Level 1 DFDs and the capability and technology architecture views. The user also reported successfully previewing all four Tester sequence diagrams and confirmed that the revised Part A sequence rendered successfully in a follow-up manual preview. These previews covered the diagram views. Review of the final integrated ADD remains pending. Codex did not render the updated sequence or rerun runtime tests. |
+| What I changed and why | Preserved the intended continuation conditions and kept pre-model result mapping, Gitleaks workspace integration and unchanged-line High Bandit reporting open. |
+| Outcome | Current implementation sequence updated locally. |
+
+---
+
+| Field | NP-101 integration |
+|---|---|
+| Entry # / date | 115 / Dec 9, 2026 |
 | Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
 | Slice | S2.4 uncommitted NP-101 cases and fail-closed verdict wiring |
 | Development stage | Test-driven integration |
@@ -1415,3 +1541,5 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | Review follow-up verification | Red: the NP-101 summary and gate cases had 6 failures and 2 deselections in 3.90 seconds. The separate missing-recording summary test failed in 2.79 seconds. Green: the relevant warnings-as-errors run had 157 passed, 6 xfailed and no skips in 32.64 seconds. The six xfails include the two strict pending verdicts and four existing cases. Repository-wide Ruff passed. CI-scoped Bandit exited 0 with the existing B603 nosec advisories at demo.py:42 and tools/sandbox.py:130. |
 | Final S2.4 verification (Dec 10, 2026) | Reviewed the full diff against a519a6c, including the untracked NP-101 tests. Strict xfail accepts only the dedicated exception for the exact validated pending result, and a future passing assertion set produces strict XPASS. The summaries state zero tests ran and verification was not performed. Required pytest, Bandit and Gitleaks checks remain not_run and coverage unmeasured, so the verdict remains inconclusive. GitHub confirms PR #40 merged into main at 3b312fb, and the working-tree demo.py matches the merged Git blob exactly. Only this log changed during final review. |
 | Final full test run | pytest with warnings treated as errors exited 0 in 75.41 seconds: 900 passed, 7 skipped and 6 xfailed. Four skips are pending modules and three are environment or platform skips. Two xfails are the strict NP-101 verdict cases and four are existing pending end-to-end cases. git diff --check passed. |
+| Local merge verification (Dec 10, 2026) | Resolved the AI log conflict against origin/main at bef30bd. Preserved its 107 entries and retained this branch's S2.4 entry as 115 after main's 114. The automatic conftest merge retains both opt-in uncommitted-workspace setup and the Target_Repo path gate. Confirmed the pipeline, NP-101 end-to-end tests and generator assertions match the pre-merge branch. No conflict markers remained. |
+| Local merge checks | Relevant pytest with warnings treated as errors exited 0 in 36.59 seconds: 165 passed, 6 xfailed, no skips. Both new NP-101 verdict xfails and four existing xfails remain. Repository-wide Ruff passed. CI-scoped Bandit exited 0 with existing B603 nosec advisories at demo.py:42 and tools/sandbox.py:130. Git diff whitespace checks passed. The merge commit was left pending. |
