@@ -1715,6 +1715,20 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
+| Entry # / date | 127 / Dec 10, 2026 |
+| Tool / model | Claude Code (Claude Opus 5.5) |
+| Task / story | Sprint 3 planning draft; readiness notes for S0.7 and S3.1 |
+| Development stage | Sprint planning |
+| Prompt (verbatim or summarized) | "draft sprint" and "Read through S0.7 (prompt injection) and S3.1 (mutation testing) and their tests that are already written ... list what each one needs and anything unclear in the backlog", then "yes" to a draft PR. |
+| What the AI produced | `docs/sprints/sprint-3/planning.md`: capacity from the plan's two-sprint average (27), 25 proposed points in backlog order with the carried-over S2.4 and S0.3, unsized L1-L4, a cut order, risks; for S0.7 and S3.1, what is already built, which written-ahead tests wait on them, and open questions. |
+| What I verified | Points and order against `BACKLOG.md` and `PROJECT_PLAN.md`; each "already in place" claim against the code (prompt `<criteria>` block, `check_source`, `ChecksConfig`, the `mutation` check record) and the contract (codes, artifact types); the waiting tests' expectations from `test_injection.py`, `test_mutation.py` and `test_statuses_end_to_end.py`. |
+| What I changed and why | Removed an unmeasured estimate of the sandbox run time; the draft now says to time it. Owners, the Scrum Master and the commitment are left to the team. |
+| Outcome | Draft PR into main for Sprint 3 planning. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
 | Entry # / date | 128 / Dec 10, 2026 |
 | Tool / model | Claude Code (Claude Opus 5.5) |
 | Task / story | Issue #53 (empty generated tests) and T2.4.2 (real-model recording); default model switched to `gemini-3.5-flash-lite` |
