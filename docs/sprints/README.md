@@ -13,8 +13,8 @@ Keep one folder per sprint (`sprint-0/`, `sprint-1/`, …), each containing:
 | Sprint | Committed pts | Completed pts | Notes |
 | --- | --- | --- | --- |
 | 0 | | | |
-| 1 | 23 | 18 done; 23 pending | S0.6 (#11) and S6.1 (#10) in review; contract frozen as v1.0 with Team 4 on 2026-12-05 |
-| 2 | | | |
+| 1 | 23 | 17 | S0.6 done in Sprint 2; S0.3 carried over (see `sprint-1/review.md`) |
+| 2 | TBD | 37 (draft) | Includes S0.6 from Sprint 1; S2.4 and S0.3 carried into Sprint 3 (see `sprint-2/review.md`) |
 | 3 | | | |
 | 4 | | | |
 
