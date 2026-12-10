@@ -1683,6 +1683,8 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I changed and why | A missing or doubled anchor raises `AnchorMissing`, so a changed target fails loudly instead of testing something else. |
 | Outcome | PR into main. |
 
+---
+
 | Field | Ryan Fagan |
 |---|---|
 | Entry # / date | 125 / Dec 10, 2026 |
