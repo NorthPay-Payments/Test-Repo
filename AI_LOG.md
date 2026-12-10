@@ -1341,3 +1341,73 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | The new cases fail on the previous code (11 failures). 11 hand-applied mutants on the new checks, including `not (value < 0 or value > 1)` (which lets NaN through): 11 killed. Full suite passes; Ruff clean. |
 | What I changed and why | Chose fractions over percent-with-range-check: with percent, a threshold of 0.8 is a valid 0.8 % and can only be caught by banning thresholds below 1; with fractions every unit mix-up raises. This settles decision 3 of #36 the other way; Nick (S2.3 owner) and Gueris (thresholds, per the RACI) to confirm. |
 | Outcome | Pushed to PR #36. |
+
+---
+
+| Field | Tester ADD maintenance |
+|---|---|
+| Entry # / date | Provisional 95 / Dec 9, 2026 |
+| Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Slice | S6.2 Tester ADD prose refresh for main commit `40cd9d1` |
+| Development stage | Architecture documentation and verification |
+| Prompt (verbatim or summarized) | Refresh the ADD prose against current code, preserve the existing status and process table, keep open issues visible, and record verification. |
+| What the AI produced | Updated runtime replay and configuration, preflight and generation checks, memory and logging, standalone scanners and verdict rules, and remaining integration. Identified the linked diagrams as describing `4424251` and needing a separate update. |
+| What I verified | Confirmed HEAD was `40cd9d1` and inspected the pipeline, adapter, settings, model clients, logger, scanner and verdict interfaces, ADRs, and frozen contract. Compared the existing status paragraph and process table before and after the edit, checked the changed-path list, and ran `git diff --check`. Verification was by source and diff inspection. Runtime tests and current Govern-Repo verification were outside this documentation update. |
+| What I changed and why | Recorded that standalone Gitleaks can snapshot uncommitted changes while real-workspace verification remains open. Kept pre-model enforcement and unchanged-line High Bandit mapping open pending integration decisions. |
+| Outcome | Local ADD prose and AI log update ready for review. |
+
+---
+
+| Field | Tester DFD maintenance |
+|---|---|
+| Entry # / date | Provisional 96 / Dec 9, 2026 |
+| Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Slice | S6.2 Level 0 DFD refresh for main commit `40cd9d1` |
+| Development stage | Architecture documentation and verification |
+| Prompt (verbatim or summarized) | Refresh Level 0 statuses and Mermaid arrows against current implementation. Preserve F1–F9 and open issues, and identify the Level 1 follow-up without editing it. |
+| What the AI produced | Split F3 into implemented HEAD and source inputs and planned diff and test inputs. Updated the flow descriptions for adapter inputs, replay-backed generation, logging and addressable results. Documented standalone scanners and verdict rules, and identified the Level 1 balance edits. |
+| What I verified | Compared both DFDs with local main `40cd9d1`, the pipeline, adapter, settings, replay client, scanner and verdict interfaces, and frozen contract. Checked F1–F9 endpoints and styles, the three F1 arguments, the changed paths and `git diff --check`. Verification was by source and diff inspection. Mermaid rendering and runtime tests were outside this check. |
+| What I changed and why | Preserved the open pre-model interface and result mapping, real-workspace Gitleaks integration, and unchanged-line High Bandit finding mapping. |
+| Outcome | Level 0 updated locally. Level 1 refresh remains pending. |
+
+---
+
+| Field | Tester DFD maintenance |
+|---|---|
+| Entry # / date | Provisional 97 / Dec 9, 2026 |
+| Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Slice | S6.2 Level 1 DFD refresh for main commit `40cd9d1` |
+| Development stage | Architecture documentation and verification |
+| Prompt (verbatim or summarized) | Update Level 1 and balance F1–F9 with Level 0. Verify each solid internal flow, including early adapter rejection and generation result inputs. |
+| What the AI produced | Refreshed the seven processes, module mapping, internal flows, logging and boundary balance. Described standalone scanners and verdict rules and kept the integration issues open. |
+| What I verified | Traced I1–I5 and I13 against the adapter and pipeline. Checked that a supplied invalid artifact directory returns through `_failed` before pipeline logging and that generation passes summary, errors and attempt metrics to `_result`. Compared the Mermaid boundary endpoints, directions and styles for F1–F9 across both levels, including both styles for F3, and ran `git diff --check`. Verification was by source inspection and structural comparison. Mermaid and runtime tests were not run. |
+| What I changed and why | Kept I13 as a logical indication of verification status after successful generation. The pipeline encodes it in the I5 result inputs and step log without supplying a separate check record. |
+| Outcome | Level 1 updated locally. The Level 0 note about the older Level 1 baseline was left as requested. |
+
+---
+
+| Field | Tester architecture maintenance |
+|---|---|
+| Entry # / date | Provisional 98 / Dec 9, 2026 |
+| Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Slice | S6.2 capability and technology architecture refresh for `40cd9d1` |
+| Development stage | Architecture documentation and verification |
+| Prompt (verbatim or summarized) | Align both architecture views with the revised DFDs and current code. Keep the shared identifiers, mapping, integration issues and separate development CI. |
+| What the AI produced | Replaced the mock probe with local replay, added integrated workspace inputs, preflight, testability, candidate validation, result construction and logging flows, and updated the mapping and memory design. Marked scanner and verdict components standalone. |
+| What I verified | Compared both views with local main `40cd9d1`, the two DFDs, pipeline, adapter, configuration, scanner and verdict interfaces, and CI workflow. Checked that the two Mermaid views share A1, A2 and C1–C13, preserve corresponding edge endpoints and styles, and leave C13 disconnected. Checked the mapping rows and ran `git diff --check`. Mermaid rendering and runtime tests were not run. |
+| What I changed and why | Kept external model exchange, execution, scanner integration and check-derived verdicts planned. Preserved pre-model enforcement and result mapping, real-workspace Gitleaks integration, and unchanged-line High Bandit handling as open issues. |
+| Outcome | Architecture refresh recorded locally. |
+
+---
+
+| Field | Tester sequence maintenance |
+|---|---|
+| Entry # / date | Provisional 99 / Dec 9, 2026 |
+| Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Slice | S6.2 Tester sequence refresh for `40cd9d1` and manual diagram preview record |
+| Development stage | Architecture documentation and verification |
+| Prompt (verbatim or summarized) | Update the current Tester sequence, preserve the intended workflow and continuation conditions, and record the user's manual preview of the other views. |
+| What the AI produced | Updated the current adapter and pipeline branches, logging and result construction, and reconciled the accompanying prose with replay and the standalone components. |
+| What I verified | Compared the current sequence against local main `40cd9d1`, adapter, pipeline, generation and logging paths and the revised DFDs and architecture. Compared the three intended Mermaid blocks before and after and ran `git diff --check`. The user manually previewed the Level 0 and Level 1 DFDs and the capability and technology architecture views. The user also reported successfully previewing all four Tester sequence diagrams and confirmed that the revised Part A sequence rendered successfully in a follow-up manual preview. These previews covered the diagram views. Review of the final integrated ADD remains pending. Codex did not render the updated sequence or rerun runtime tests. |
+| What I changed and why | Preserved the intended continuation conditions and kept pre-model result mapping, Gitleaks workspace integration and unchanged-line High Bandit reporting open. |
+| Outcome | Current implementation sequence updated locally. |

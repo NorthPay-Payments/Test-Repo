@@ -1,10 +1,10 @@
 # Sequence: Tester call and intended verification
 
-**Status: S6.2 working draft.** Diagram 1 describes the Tester implementation at local `main` snapshot `4424251`; The three intended-workflow parts describe intended functionality and cross-team context, not an implemented or fully agreed execution order. S1.1, S4.1 and S4.2 are separate unmerged PR work.
+**Status: S6.2 working draft.** Diagram 1 describes local `main` at `40cd9d1`, aligned with the [Level 0 DFD](dfd-level0.md), [Level 1 DFD](dfd-level1.md) and [architecture views](architecture.md). Parts A–C describe the intended full workflow.
 
 The [frozen contract](../../contracts/TESTER_CONTRACT.md) and [ADR-0005](../adr/0005-status-vs-verdict.md) document Team 4's agreement to route on `status` and the first error code. The contract and [ADR-0007](../adr/0007-artifacts-generated-tests-and-budget.md) report implementation of routing, artifact configuration and patch handling in Govern-Repo commit `0f4ac3c`. Govern-Repo's implementation was not independently reverified in this review; the earlier statement that the agreed routing was not implemented is outdated relative to those records. Team 4 owns the integrated NP-101 orchestration, workspace lifecycle, commits and human gates.
 
-## Diagram 1: current Tester implementation at `4424251`
+## Diagram 1: current Tester implementation at `40cd9d1`
 
 ```mermaid
 sequenceDiagram
@@ -13,64 +13,100 @@ sequenceDiagram
     participant A as Tester adapter
     participant C as Local trusted configuration
     participant P as Tester pipeline
+    participant W as Review workspace
     participant L as StepLogger / JSONL
-    participant Mock as Internal MockLLM
+    participant R as ReplayLLM / local recordings
 
     M->>A: run(task, repo_path, config)
     A->>A: parse and validate task
     alt Invalid task with usable run_id and task_id
-        A->>A: construct and validate failed result
-        A-->>M: failed / validation error code
+        A-->>M: validated failed result with validation error code
     else Invalid task without usable identifiers
         A-->>M: raise envelope exception
-        Note over M,A: Contract: Team 4 handles agent exception
     else Valid task
         opt artifacts_dir supplied in trusted config
-            A->>A: validate absolute path outside repo_path
+            A->>A: check absolute path outside repo_path
         end
         alt Supplied artifacts_dir invalid
-            A->>A: construct and validate failed result
-            A-->>M: failed / artifacts_dir_invalid
+            A-->>M: validated failed / artifacts_dir_invalid
         else Valid or absent artifacts_dir
-            A->>C: load YAML settings and environment overrides
-            C-->>A: local Tester configuration
-            A->>A: apply repo_path, base_commit, artifacts_dir and approval
-            Note over A,C: If artifacts_dir is absent, use configured log root<br/>and return no artifacts in this skeleton
-            A->>P: run validated task with trusted configuration and approval
+            A->>C: load YAML and environment overrides
+            C-->>A: local Tester settings
+            A->>A: apply workspace path, base commit and optional artifact root
+            A->>P: run parsed task with settings, approval and approved dependencies
             P->>P: parse and validate task again
             P->>L: validation / passed
             P->>P: check PLAN_APPROVAL, matching run_id and approved is true
             alt Approval missing or invalid
                 P->>L: approval / blocked
-                P->>P: construct and validate blocked result
-                P-->>A: blocked_by_guardrail / approval_missing
-                A-->>M: blocked result envelope
+                Note over P: Select blocked_by_guardrail / approval_missing
             else Approval valid
                 P->>L: approval / passed
-                P->>P: validate configured provider
-                alt Provider is not mock
-                    P-->>A: raise NotImplementedError
-                    A-->>M: propagate exception
-                else Provider is mock
-                    P->>Mock: generate fixed walking-skeleton probe
-                    Mock-->>P: default empty response
-                    Note over P,Mock: Response is ignored and no tests are generated
-                    P->>L: checks / not_run
-                    P->>P: construct and validate inconclusive result
-                    P-->>A: needs_clarification / inconclusive<br/>tests_run=0, iterations=0, tokens=0
-                    A-->>M: inconclusive result envelope
+                P->>P: check target branch, configured base commit,<br/>and effective test-write scope in that order
+                Note over P,W: Read workspace HEAD only if branch check passes<br/>and a trusted base_commit is configured
+                alt Target branch protected
+                    P->>L: branch / blocked
+                    Note over P: Select blocked_by_guardrail / protected_branch
+                else Configured commit mismatch or HEAD unreadable
+                    P->>L: commit / failed
+                    Note over P: Select failed / commit_mismatch
+                else No effective test-write scope
+                    P->>L: write_scope / blocked
+                    Note over P: Select blocked_by_guardrail / no_test_write_scope
+                else Preflight passed
+                    P->>L: preflight / passed
+                    P->>P: parse criteria and check testability
+                    alt Criterion needs clarification
+                        P->>L: testability / needs_clarification
+                        Note over P: Select needs_clarification / untestable_criterion with questions
+                    else Criteria testable
+                        P->>P: select configured provider
+                        alt Gemini or Ollama
+                            P->>L: provider / failed
+                            Note over P: Select failed / provider_unavailable
+                        else mock or replay
+                            P->>R: open ticket-and-task recording or ticket-level fallback
+                            alt No recording
+                                R-->>P: NoRecording
+                                P->>L: generation / not_run
+                                Note over P: Select needs_clarification / inconclusive
+                            else Recording available
+                                R-->>P: replay client ready
+                                P->>W: read top-level Python source and inspect local modules
+                                W-->>P: source and module inputs
+                                loop Until candidates pass or attempts are exhausted
+                                    P->>R: versioned prompt with criteria, API shapes and any feedback
+                                    R-->>P: same recorded reply each attempt
+                                    P->>P: validate candidate paths, source, imports and criterion traceability
+                                end
+                                alt Candidate validation fails
+                                    P->>L: generation / failed
+                                    Note over P: Select failed / test_generation_failed with errors and attempts
+                                else Candidates accepted in memory
+                                    P->>L: generation / passed
+                                    P->>L: checks / not_run
+                                    Note over P: Select needs_clarification / inconclusive<br/>with candidate summary and attempts
+                                end
+                            end
+                        end
+                    end
                 end
             end
+            P->>P: construct and validate the selected envelope
+            P-->>A: zero tests run, no defects or artifacts
+            A-->>M: result envelope as a dict
         end
     end
-    Note over M,A: Contract: Team 4 handles timeout, exception or invalid result<br/>as its own failed result. Config and logging errors can also propagate.
+    Note over M,A: The frozen contract assigns timeouts, exceptions<br/>and invalid results to Team 4
 ```
 
-The adapter validates the task before checking a supplied `artifacts_dir`; both may return before the pipeline and its log exist. Local config includes model and check settings, while Team 4 supplies trusted approval, `base_commit`, `artifacts_dir`, check commands and approved dependencies. The current adapter uses approval, path, base commit and an optional artifact root; check commands and approved dependencies are for later stories. An absent approval is passed as no approval and blocks. No provider validation or invocation happens on the blocked path. The current pipeline does not run repository, generation, scanning or execution checks.
+Addressable task and artifact-directory rejections occur before pipeline logging. The pipeline appends events to `<artifacts root>/<run_id>/<task_id>/steps.jsonl`. The root comes from Team 4 or local settings. Configuration and logging errors can propagate. Trusted approved dependencies feed import validation. The trusted `check_commands` setting awaits execution integration.
+
+Replay stays local for both `mock` and `replay`. The iteration limit permits one initial attempt plus `max_iterations` repairs, with zero repairs when omitted. Candidate counts go into the summary and attempts into metrics. The secret scanner, Bandit scanner and verdict rules remain standalone. The pipeline leaves candidates in memory and performs no external model call, test execution, runtime scan or check-derived verdict.
 
 ## Intended full verification workflow: parts A?C
 
-**Illustrative integration sketch, not an approved complete order.** The three parts show necessary relationships and outcomes; the relative ordering of planned checks remains subject to integration agreement. No planned stage is claimed as implemented at `4424251`. Continuation labels describe logical handoffs within the same run, not new contract fields or messages.
+**Illustrative integration sketch.** Part A includes responsibilities already present in the Tester. Parts B and C also show planned protections, checks and artifact handling. The order of remaining integrations still needs agreement. Continuation labels describe logical handoffs within the same run.
 
 ### Part A: Approval, preparation and preflight
 
@@ -82,7 +118,7 @@ sequenceDiagram
     participant B as Builder agent
     participant W as Review workspace
     participant T as Tester
-    participant L as Planned JSONL step log
+    participant L as JSONL step log
 
     H->>M: plan approval decision
     alt Plan approval denied or absent
@@ -95,19 +131,20 @@ sequenceDiagram
         M->>W: prepare workspace and apply uncommitted patch
         M->>T: run(task, repo_path, config)
         T->>T: validate task and trusted plan approval
-        T->>L: planned validation and approval events
+        T->>L: implemented validation and approval events
         alt Missing plan approval
             T-->>M: blocked_by_guardrail / approval_missing
             Note over M,T: Skip part B and continue to part C for routing and cleanup
         else Approved for further checks
             T->>W: repository data and authorized write-scope checks
-            T->>L: planned guardrail outcome event
+            T->>L: implemented branch, commit or write-scope failure event<br/>or preflight passed
             alt Repository or write-scope guardrail stops work
                 T-->>M: contract-compliant blocked or failed result
                 Note over M,T: Skip part B and continue to part C for routing and cleanup
             else Checks can proceed
                 T->>T: assess acceptance-criteria testability
-                T->>L: planned testability outcome event
+                T->>L: implemented testability clarification event when needed
+                Note over T,L: Logging successful testability is planned
                 alt Criterion untestable
                     T-->>M: needs_clarification / untestable_criterion with questions
                     Note over M,T: Skip part B and continue to part C for routing and cleanup
@@ -206,15 +243,15 @@ The generated tests must be written only within the intersection of `tests/` and
 ## Participants, paths and notation
 
 - **Team 4 manager** owns orchestration and passes `task`, `repo_path` and trusted `config`; **human reviewer** supplies the plan decision and later merge decision. The **Builder** creates the proposed change. The **prepared repository** and disposable **review workspace** are distinct.
-- The **adapter** validates and converts the Team 4 call; the **pipeline** checks approval and currently probes the internal **MockLLM**; **StepLogger / JSONL** appends step records under the configured artifacts root. The intended workflow adds an external **model provider**, proposed pre-model **security protection**, **sandboxed tools** and persistent **artifacts directory**.
+- The **adapter** validates the Team 4 call and a supplied artifact directory. The **pipeline** checks approval, preflight and testability before generation through local **ReplayLLM** recordings. **StepLogger / JSONL** appends step events. The intended workflow adds pre-model protection, external model exchange, sandboxed tools and persistent report and patch outputs.
 - Solid messages are calls or data sent; dashed messages are returns. `alt`/`else` denote mutually exclusive paths, `opt` denotes conditional work, and notes give context. In the intended-workflow parts these conventions show an illustrative design and do not establish implementation status or settle unresolved ordering.
-- The approved skeleton currently returns `needs_clarification / inconclusive`; addressable invalid tasks and invalid artifact directories can produce `failed`; a missing approval gives `blocked_by_guardrail`. An unaddressable invalid task and unsupported provider raise. Team 4's contract describes handling exceptions, timeouts and invalid results.
+- The current sequence returns guardrail stops, clarification or Tester failures as applicable. A missing recording or accepted candidates without verification yields `needs_clarification / inconclusive`. Team 4 handles exceptions, timeouts and invalid results under the contract.
 - For the intended result paths, Team 4 routes `failed / defects_found` to Builder repair; other Tester failures stop the run; `needs_clarification` and `blocked_by_guardrail` require a human; only `succeeded` goes toward the merge gate. These are documented agreements, not a fresh verification of Govern-Repo.
 
 ## Pending integration dependencies
 
-1. Agree the pre-model security interface, its inputs and enforcement; prevent sensitive source from reaching a model before that protection is effective.
-2. Resolve Gitleaks history availability and scanning of the uncommitted Builder patch: commit-history scanning cannot by itself see a patch that is not in history.
-3. Resolve the unchanged-line High Bandit finding versus the frozen result contract through the agreed decision process; do not change severity or contract silently.
-4. Reconcile the final order of approval, testability, repository/scope validation, security checks, generation and execution with the integrating stories. Preserve approval before testability and model invocation; the rest of the inter-stage order requires agreement.
-5. Integrate and verify S1.1, S4.1, S4.2 and the remaining execution/verdict stories before describing them as operational. Team 4 must confirm its current orchestration and artifact behavior for the integrated NP-101 sequence.
+1. Agree on pre-model security inputs, enforcement and contract result mapping before enabling an external provider.
+2. Integrate the standalone Gitleaks scanner and verify history availability, tool availability and patch coverage in Team 4's workspace. The scanner can snapshot uncommitted changes in an isolated clone.
+3. Agree how unchanged-line High Bandit findings enter verdict and contract reporting while preserving severity. The standalone verdict rules block supplied Medium or higher defects, and the frozen contract bars High defects in a `succeeded` result.
+4. Agree the order of remaining integrations for working-tree diff and scope, pre-model protection, generation and execution. Preserve approval, preflight and testability before provider selection.
+5. Integrate and verify execution, standalone scanners, evidence aggregation, verdict rules and artifact output. Confirm Team 4's current orchestration and artifact handling for the integrated NP-101 sequence.
