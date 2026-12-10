@@ -1893,3 +1893,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I changed and why | The old documents described the Tester writing generated tests into the workspace; it never does (tests run in a copy, and Team 4 applies the patch), so that flow was removed rather than marked implemented. A claim that every ticket reaching the Tester in Team 4's run got a real verdict was narrowed to NP-101 to NP-103, which is what the run shows. |
 | Outcome | PR into main. |
 
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 141 / Dec 10, 2026 |
+| Tool / model | Claude Code (Claude Opus 5.5) |
+| Task / story | Backup demo for the final presentation |
+| Development stage | Documentation (demo) |
+| Prompt (verbatim or summarized) | "A backup demo script, in case live Gemini fails during the demo": "yes". |
+| What the AI produced | `scripts/backup_demo.py`, five offline scenarios on the recorded NP-101 Gemini reply (correct change, seeded bug, no approval, vague criterion, secret in the change), and `docs/demo/BACKUP_DEMO.md` with setup, expected results and what to say. README links it. |
+| What I verified | Ran all five in WSL with the sandbox and Gitleaks 8.24.2: succeeded (14 tests, patch written); failed / defects_found with 2 high defects on AC2; blocked_by_guardrail / approval_missing; needs_clarification / untestable_criterion; blocked_by_guardrail / secret_history_detected, with the key never printed. Ruff clean; Gitleaks finds nothing in the script. |
+| What I changed and why | The first run showed scenario 4's vague criterion leaking into scenario 5: it was appended to a list shared with the demo module, so scenario 5 stopped at the criterion check instead of the secret check. It now builds a new list. The minimum Gitleaks version was corrected to 8.19.1, from the code. |
+| Outcome | PR into main. |
+

@@ -97,6 +97,8 @@ Latest evaluation, 2026-12-10 ([report and method](evaluation/results/2026-12-10
 
 v4's 6 false alarms came from tests asserting outcomes no criterion states; v5 fixes the prompt rules that caused them. These are our own changes, not the instructor's seeded branches, and 5 runs per case is a small sample.
 
+Offline demo of the main outcomes, for when live runs are not available: `python scripts/backup_demo.py` ([guide](docs/demo/BACKUP_DEMO.md)).
+
 ## Setup
 
 Python **3.12**, the version CI runs. Newer versions may work, but CI does not check them, so run the checks below before opening a pull request.
