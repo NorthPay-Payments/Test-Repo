@@ -1682,3 +1682,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | With a local clone and a test-only shim standing in for Linux isolation: correct change `succeeded` (18 tests, changed-line coverage 96.3 %), seeded change `failed` / `defects_found` with one high `[functional][AC2]` defect; the clone's status unchanged. Without a clone the two tests skip; the 5 anchor tests run everywhere. Full suite 1136 passed, 17 skipped, 2 xfailed; Ruff clean. A real run under WSL2 Ubuntu is pending. |
 | What I changed and why | A missing or doubled anchor raises `AnchorMissing`, so a changed target fails loudly instead of testing something else. |
 | Outcome | PR into main. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 125 / Dec 10, 2026 |
+| Tool / model | Claude Code (Claude Opus 5.5) |
+| Task / story | Sprint 2 review and retro draft, velocity table |
+| Development stage | Sprint close-out |
+| Prompt (verbatim or summarized) | "The Sprint 2 review and retro docs are still TBD ... I can draft the list of completed stories with PR numbers", then "yes" to committing and opening a draft PR. |
+| What the AI produced | A draft Sprint 2 review: each story with points, merged PRs and state; 37 points completed; S2.4 and S0.3 carried over; exit criteria; carry-forward list. Fixed the Sprint 1 row in the velocity table (17, matching the Sprint 1 review) and added a draft Sprint 2 row. Added suggested topics to the retro, leaving start, stop and continue to the team. |
+| What I verified | PR numbers, dates and authors from `gh pr list`; story points from the planning doc and backlog; S2.4's acceptance criteria against `pipeline.py` (`metrics.tokens` is always 0), so S2.4 counts zero under PROJECT_PLAN §5. |
+| What I changed and why | Left committed points, the demo, feedback and the ADD submission as TBD: the repository does not record them, and the Scrum Master finalizes the review. |
+| Outcome | Draft PR into main for the Scrum Master to edit. |
