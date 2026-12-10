@@ -1543,3 +1543,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | Final full test run | pytest with warnings treated as errors exited 0 in 75.41 seconds: 900 passed, 7 skipped and 6 xfailed. Four skips are pending modules and three are environment or platform skips. Two xfails are the strict NP-101 verdict cases and four are existing pending end-to-end cases. git diff --check passed. |
 | Local merge verification (Dec 10, 2026) | Resolved the AI log conflict against origin/main at bef30bd. Preserved its 107 entries and retained this branch's S2.4 entry as 115 after main's 114. The automatic conftest merge retains both opt-in uncommitted-workspace setup and the Target_Repo path gate. Confirmed the pipeline, NP-101 end-to-end tests and generator assertions match the pre-merge branch. No conflict markers remained. |
 | Local merge checks | Relevant pytest with warnings treated as errors exited 0 in 36.59 seconds: 165 passed, 6 xfailed, no skips. Both new NP-101 verdict xfails and four existing xfails remain. Repository-wide Ruff passed. CI-scoped Bandit exited 0 with existing B603 nosec advisories at demo.py:42 and tools/sandbox.py:130. Git diff whitespace checks passed. The merge commit was left pending. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 116 / Dec 10, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S2.4 review of PR #44 (fail-closed NP-101 pipeline) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "pr 44", then "we will commit these changes". |
+| What the AI produced | A review of the pipeline wiring, fail-closed behaviour and uncommitted-workspace tests, and one change: the required checks are named `static_analysis` and `secret_scan`, as in the status vocabulary and every other check record, instead of `Bandit` and `Gitleaks`, because the names reach the summary Team 4 shows at the merge gate. |
+| What I verified | The not-run checks make the verdict inconclusive, never a pass; the tests prove HEAD, status, the patch and every file are unchanged after the run; the pending final verdicts are strict xfails that fail on any other result. The secret scan already snapshots uncommitted changes, so it can run for real once S2.3's defect mapping (#43) merges; Bandit waits for S2.2's diff parser. Full suite passes; Ruff clean. |
+| What I changed and why | Kept the tools' names in the prose sentence, where people read them; renamed only the check records. No mutation run: this is wiring, and the tests pin the exact reasons and summary. |
+| Outcome | Pushed to PR #44. |

@@ -71,8 +71,8 @@ def test_np101_missing_checks_are_inconclusive(run_np101, variant, through_adapt
     assert "Verification was not performed." in result.outputs.summary
     for reason in (
         "required check pytest is not_run",
-        "required check Bandit is not_run",
-        "required check Gitleaks is not_run",
+        "required check static_analysis is not_run",
+        "required check secret_scan is not_run",
         "changed-line coverage not measured",
     ):
         assert reason in result.outputs.summary
@@ -92,8 +92,8 @@ _PENDING_VERDICT = pytest.mark.xfail(
 def _raise_if_checks_not_run(result):
     reasons = (
         "required check pytest is not_run: S2.2 runner unavailable; "
-        "required check Bandit is not_run: verified changed lines unavailable; "
-        "required check Gitleaks is not_run: finding integration unavailable; "
+        "required check static_analysis is not_run: verified changed lines unavailable; "
+        "required check secret_scan is not_run: finding integration unavailable; "
         "changed-line coverage not measured"
     )
     summary = (

@@ -150,8 +150,8 @@ class TesterAgent:
         # runner, verified change scope and finding-to-defect integration can supply evidence.
         checks = [
             CheckRecord("pytest", "not_run", required=True, detail="S2.2 runner unavailable"),
-            CheckRecord("Bandit", "not_run", required=True, detail="verified changed lines unavailable"),
-            CheckRecord("Gitleaks", "not_run", required=True, detail="finding integration unavailable"),
+            CheckRecord("static_analysis", "not_run", required=True, detail="verified changed lines unavailable"),
+            CheckRecord("secret_scan", "not_run", required=True, detail="finding integration unavailable"),
         ]
         verdict, reasons = decide_verdict(
             checks,
