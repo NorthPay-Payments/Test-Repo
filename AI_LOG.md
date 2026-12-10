@@ -1907,3 +1907,31 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I changed and why | Corrected four claims that the log did not fully support: the log has 132 entries numbered to 139 (95–101 unused), not 139; the dead "reserved path" check was found in review, not by mutation testing; not every integration problem was reported by Team 4 (two we found by reproducing their setup); the walking-skeleton suite "was not run" rather than "never ran". Left tiers, time estimates and teammates' lessons blank rather than inventing them. |
 | Outcome | Draft PR for the team to complete. |
 
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 141 / Dec 10, 2026 |
+| Tool / model | Claude Code (Claude Opus 5.5) |
+| Task / story | Backup demo for the final presentation |
+| Development stage | Documentation (demo) |
+| Prompt (verbatim or summarized) | "A backup demo script, in case live Gemini fails during the demo": "yes". |
+| What the AI produced | `scripts/backup_demo.py`, five offline scenarios on the recorded NP-101 Gemini reply (correct change, seeded bug, no approval, vague criterion, secret in the change), and `docs/demo/BACKUP_DEMO.md` with setup, expected results and what to say. README links it. |
+| What I verified | Ran all five in WSL with the sandbox and Gitleaks 8.24.2: succeeded (14 tests, patch written); failed / defects_found with 2 high defects on AC2; blocked_by_guardrail / approval_missing; needs_clarification / untestable_criterion; blocked_by_guardrail / secret_history_detected, with the key never printed. Ruff clean; Gitleaks finds nothing in the script. |
+| What I changed and why | The first run showed scenario 4's vague criterion leaking into scenario 5: it was appended to a list shared with the demo module, so scenario 5 stopped at the criterion check instead of the secret check. It now builds a new list. The minimum Gitleaks version was corrected to 8.19.1, from the code. |
+| Outcome | PR into main. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 142 / Dec 10, 2026 |
+| Tool / model | Claude Code (Claude Opus 5.5) |
+| Task / story | Stale status: project plan's sprint table and a pipeline message |
+| Development stage | Documentation |
+| Prompt (verbatim or summarized) | "README still identifies execution, coverage, verdict generation and mutation testing as ongoing work", then "recomnedation" and "yes". |
+| What the AI produced | The README on main was already current (#70), so it searched the other documents and code for the same kind of stale status. It found two: the project plan's status column, frozen at 2026-12-05, and a result message saying "Verification checks are not implemented yet". Both updated. |
+| What I verified | Sprint figures against `docs/sprints/README.md` and the sprint reviews; PR numbers against GitHub; ruff clean; full suite 1377 passed on Windows (the known schema test deselected). |
+| What I changed and why | Updated only the status column of the plan, not its goals or exit criteria, because the plan is the Product Owner's; Nicholas is asked to check it on the PR. |
+| Outcome | PR into main. |
+
