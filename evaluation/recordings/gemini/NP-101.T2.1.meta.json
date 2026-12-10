@@ -3,10 +3,10 @@
   "task": "T2.1",
   "provider": "gemini",
   "model": "gemini-3.5-flash-lite",
-  "recorded_at": "2026-12-10T19:00:41+00:00",
-  "prompt": "test_generation.v3",
+  "recorded_at": "2026-12-10T20:53:02+00:00",
+  "prompt": "test_generation.v4",
   "attempts": 1,
-  "tokens": 2891,
+  "tokens": 3311,
   "variant": "correct",
   "verdict_when_recorded": "succeeded"
 }

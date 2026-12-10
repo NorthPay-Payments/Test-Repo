@@ -10,6 +10,9 @@ The model writes test files; nothing it writes is trusted. Every file must:
     the same file (issue #53: tests whose body was only `pass` passed on a seeded bug);
   * stay inside the Tester's write scope (S2.1) and be a new file: a generated file that reused
     an existing name would replace that test in the sandbox, so its checks would silently vanish.
+The model may instead list a criterion as untestable, with a reason (for example one that needs
+concurrent requests or hours to pass): it then has no test, so the verdict is inconclusive and a
+person checks it. Saying so is never a pass.
 Expected values come from the criteria. The prompt shows the changed code's API shape only
 (signatures, routes, constants), never function bodies, so the model cannot copy a bug. It also
 shows the existing test helpers (tests/*.py classes and their non-test methods), the only way
@@ -27,7 +30,7 @@ from pathlib import Path
 
 from tester_agent.guardrails.scope import ScopeViolation, check_write
 
-PROMPT_VERSION = "test_generation.v3"
+PROMPT_VERSION = "test_generation.v4"
 
 # The AST check is an ALLOWLIST and a first filter only: a static check of Python can never be
 # airtight, so S2.2 must also run generated tests in a sandbox (a temp copy of the repo, no shell,
@@ -79,24 +82,52 @@ class GenerationResult:
     files: list[GeneratedFile] = field(default_factory=list)
     attempts: int = 0
     problems: list[str] = field(default_factory=list)  # from the last attempt, when it failed
+    untestable: dict[str, str] = field(default_factory=dict)  # criterion id -> the model's reason
 
     @property
     def ok(self) -> bool:
-        return bool(self.files) and not self.problems
+        return bool(self.files or self.untestable) and not self.problems
+
+
+UNTESTABLE_REASON_MAX = 300
+# Generated tests may not import these to reach the API; the Tester's own helper does it for them.
+NETWORK_MODULES = frozenset({"http", "urllib", "urllib3", "requests", "httpx", "aiohttp", "socket"})
 
 
 # --------------------------------------------------------------------------- model reply
 
 def parse_response(text: str) -> list[GeneratedFile]:
     """The model's reply: {"files": [{"path", "content", "criteria"}]}, optionally in a ``` fence."""
+    files, _ = parse_reply(text)
+    if not files:
+        raise ValueError('the reply must be an object with a non-empty "files" list')
+    return files
+
+
+def parse_reply(text: str) -> tuple[list[GeneratedFile], dict[str, str]]:
+    """The files and the criteria the model says it cannot test: {"files": [...], "untestable":
+    [{"criterion", "reason"}]}. At least one of the two must be non-empty."""
     if not isinstance(text, str):
         raise ValueError("the model reply is not text")  # noqa: TRY004 - any bad reply is invalid output
     fenced = _FENCE.match(text)
     data = json.loads(fenced.group("body") if fenced else text)
-    if not isinstance(data, dict) or not isinstance(data.get("files"), list) or not data["files"]:
-        raise ValueError('the reply must be an object with a non-empty "files" list')
+    if not isinstance(data, dict) or not isinstance(data.get("files", []), list) \
+            or not isinstance(data.get("untestable", []), list):
+        raise ValueError('the reply must be an object with a "files" list')  # noqa: TRY004 - invalid output, retried
+    if not data.get("files") and not data.get("untestable"):
+        raise ValueError('the reply must have a non-empty "files" list, or list each criterion under "untestable"')
+    untestable: dict[str, str] = {}
+    for item in data.get("untestable", []):
+        if not isinstance(item, dict):
+            raise ValueError("each untestable entry must be an object")  # noqa: TRY004 - invalid output, retried
+        criterion, reason = item.get("criterion"), item.get("reason")
+        if not isinstance(criterion, str) or not criterion:
+            raise ValueError('each untestable entry needs a "criterion" id')
+        if not isinstance(reason, str) or not reason.strip():
+            raise ValueError(f'untestable {criterion} needs a "reason"')
+        untestable[criterion] = " ".join(reason.split())[:UNTESTABLE_REASON_MAX]
     files = []
-    for item in data["files"]:
+    for item in data.get("files", []):
         if not isinstance(item, dict):
             raise ValueError("each file must be an object")  # noqa: TRY004 - invalid output, retried
         path, content, criteria = item.get("path"), item.get("content"), item.get("criteria", [])
@@ -105,7 +136,7 @@ def parse_response(text: str) -> list[GeneratedFile]:
         if not isinstance(criteria, list) or not all(isinstance(c, str) for c in criteria):
             raise ValueError('"criteria" must be a list of criterion ids')
         files.append(GeneratedFile(path, content, list(criteria)))
-    return files
+    return files, untestable
 
 
 # --------------------------------------------------------------------------- source safety
@@ -153,7 +184,10 @@ def check_source(path: str, source: str, *, local_modules=frozenset(), approved=
     try:
         tree = ast.parse(source, filename=path)
     except SyntaxError as e:
-        return [f"{path}: syntax error on line {e.lineno}: {e.msg}"]
+        # Quote the line: told only "line 10", Gemini repeated the same broken line ("-----"
+        # where a ")" belonged) on every retry of Team 4's NP-101 run.
+        quoted = f': "{e.text.strip()[:120]}"' if e.text and e.text.strip() else ""
+        return [f"{path}: syntax error on line {e.lineno}{quoted}: {e.msg}"]
     problems: list[str] = []
     local_modules, approved = frozenset(local_modules), frozenset(approved)
     tests = [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
@@ -222,7 +256,9 @@ def check_source(path: str, source: str, *, local_modules=frozenset(), approved=
 # --------------------------------------------------------------------------- traceability
 
 def criteria_by_test(source: str) -> dict[str, list[str]]:
-    """Criterion ids from the comment lines right above each test (decorators are skipped)."""
+    """Criterion ids from the comment lines right above each test (decorators are skipped), or
+    from the comment lines that open its body: Gemini puts "# AC1: ..." there in about half its
+    replies (Team 4's live NP-101 run, 2026-12-10), and the label is just as clear."""
     lines = source.splitlines()
     found = {}
     for number, line in enumerate(lines):
@@ -235,23 +271,33 @@ def criteria_by_test(source: str) -> dict[str, list[str]]:
         while above >= 0 and lines[above].strip().startswith("#"):
             ids = _CRITERION.findall(lines[above]) + ids
             above -= 1
+        below = number + 1
+        while below < len(lines) and lines[below].strip().startswith("#"):
+            ids += _CRITERION.findall(lines[below])
+            below += 1
         found[match.group(1)] = list(dict.fromkeys(ids))
     return found
 
 
-def traceability_problems(files: list[GeneratedFile], criterion_ids: list[str]) -> list[str]:
-    """Every test names a known criterion, and every testable criterion has a test."""
+def traceability_problems(files: list[GeneratedFile], criterion_ids: list[str],
+                          untestable: dict[str, str] | None = None) -> list[str]:
+    """Every test names a known criterion, and every criterion has a test or is listed as
+    untestable with a reason."""
     problems, covered = [], set()
     known = set(criterion_ids)
+    unknown_untestable = [i for i in (untestable or {}) if i not in known]
+    if unknown_untestable:
+        problems.append(f"untestable names unknown criteria {unknown_untestable}")
     for generated in files:
         for test, ids in criteria_by_test(generated.content).items():
             if not ids:
-                problems.append(f"{generated.path}: {test} does not say which criterion it covers (# AC1: ...)")
+                problems.append(f'{generated.path}: {test} does not say which criterion it covers: put a '
+                                f'comment such as "# AC1: ..." on the line right above "def {test}"')
             unknown = [i for i in ids if i not in known]
             if unknown:
                 problems.append(f"{generated.path}: {test} names unknown criteria {unknown}")
             covered.update(ids)
-    missing = [i for i in criterion_ids if i not in covered]
+    missing = [i for i in criterion_ids if i not in covered and i not in (untestable or {})]
     if missing:
         problems.append(f"no test covers {missing}")
     return problems
@@ -374,17 +420,28 @@ def build_prompt(template: str, *, ticket_id: str, task_title: str, criteria: li
 
 # --------------------------------------------------------------------------- the loop
 
+def _network_import(problem: str) -> bool:
+    match = re.search(r"imports forbidden module '([\w.]+)'", problem)
+    return bool(match) and match.group(1).split(".")[0] in NETWORK_MODULES
+
+
 def generate_tests(client, prompt_for, *, repo: Path, write_roots: list[str], criterion_ids: list[str],
-                   max_iterations: int, local_modules=frozenset(), approved=frozenset()) -> GenerationResult:
+                   max_iterations: int, local_modules=frozenset(), approved=frozenset(),
+                   network_hint: str | None = None) -> GenerationResult:
     """Ask the model, check everything it returns, and ask again with the problems listed, up to
-    1 + max_iterations attempts. Nothing is written anywhere."""
+    1 + max_iterations attempts. Nothing is written anywhere.
+
+    ``network_hint``: added to the feedback when a file imports a network module, to point the
+    model at the Tester's request helper instead. (A generated file can never take that helper's
+    name: the write scope only allows test_*.py and *_test.py.)"""
     result = GenerationResult()
     feedback: list[str] = []
     for _ in range(1 + max(0, max_iterations)):
         result.attempts += 1
         problems: list[str] = []
+        untestable: dict[str, str] = {}
         try:
-            files = parse_response(client.generate(prompt_for(feedback)))
+            files, untestable = parse_reply(client.generate(prompt_for(feedback)))
         except (ValueError, json.JSONDecodeError) as e:
             problems = [f"the model reply is not valid: {e}"]
             files = []
@@ -400,10 +457,14 @@ def generate_tests(client, prompt_for, *, repo: Path, write_roots: list[str], cr
             seen.add(target)
             problems += check_source(generated.path, generated.content, local_modules=local_modules,
                                      approved=approved)
-        if files and not problems:
-            problems = traceability_problems(files, criterion_ids) + assertion_problems(files)
+        if (files or untestable) and not problems:
+            problems = traceability_problems(files, criterion_ids, untestable) + assertion_problems(files)
         if not problems:
-            result.files, result.problems = files, []
+            # Kept even when a test also names the criterion: the model said it cannot test it,
+            # so that test is partial (on NP-102, "keys expire after 24 hours" got a test of a
+            # fresh key). The criterion then counts as untested, for a person to check.
+            result.files, result.problems, result.untestable = files, [], untestable
             return result
-        result.problems, feedback = problems, problems
+        result.problems = problems
+        feedback = problems + ([network_hint] if network_hint and any(map(_network_import, problems)) else [])
     return result

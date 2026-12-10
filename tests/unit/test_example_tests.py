@@ -60,9 +60,9 @@ def test_the_cap_is_12000_characters():
 
 
 def test_prompt_v3_shows_the_examples_and_asks_for_set_up():
-    assert PROMPT_VERSION == "test_generation.v3"
+    assert PROMPT_VERSION == "test_generation.v4"
     template = _prompt_template(pipeline.Path("missing.md"))
-    assert template.startswith("<!-- test_generation.v3")
+    assert template.startswith("<!-- test_generation.v4")
     assert "create a\n   payment and capture it before refunding it" in template
     assert "Never assume that any data already exists" in template
     prompt = build_prompt(template, ticket_id="NP-1", task_title="Refunds", criteria=[("AC1", "x")],

@@ -165,6 +165,10 @@ class TesterAgent:
         # Issue #53: the API is served over HTTP and generated tests may not open connections,
         # so they reach it only through the existing helpers; show those (signatures only).
         api |= {path: shape for path, source in _test_helper_files(repo).items() if (shape := helper_shape(source))}
+        # The Tester's own request helper (NP-102 needs headers, which the project's helper may
+        # not send). Only when the project has no file of that name: then its own file is used.
+        support = {} if (Path(repo) / TRUSTED_HELPER_PATH).exists() else {TRUSTED_HELPER_PATH: _trusted_helper()}
+        api |= {path: f"{TRUSTED_HELPER_NOTE}\n{helper_shape(source)}" for path, source in support.items()}
         # The existing tests the Builder did not change, in full: they show how to set up data
         # (create and capture a payment before refunding it). Without them, on the real
         # Target_Repo the model refunded payments that did not exist (404), so a correct change
@@ -203,7 +207,9 @@ class TesterAgent:
             generated = generate_tests(
                 client, prompt_for, repo=repo, write_roots=write_roots, criterion_ids=[c.id for c in criteria],
                 max_iterations=0 if max_iterations is None else max_iterations,
-                local_modules=_local_modules(repo), approved=frozenset(self._approved_dependencies),
+                local_modules=_local_modules(repo) | {Path(p).stem for p in support},
+                approved=frozenset(self._approved_dependencies),
+                network_hint=NETWORK_HINT if support else None,
             )
         except ProviderError as e:
             # Contract section 5: an unreachable model is a failed result, never an exception.
@@ -221,13 +227,18 @@ class TesterAgent:
                            tokens=tokens)
         logger.log_step("generation", "passed")
         tests = sum(len(criteria_by_test(f.content)) for f in generated.files)
+        claimed = {i for f in generated.files for ids in criteria_by_test(f.content).values() for i in ids}
         generated_note = (f"Generated {tests} test(s) in {len(generated.files)} file(s) covering "
-                          f"{', '.join(c.id for c in criteria)} (prompt {PROMPT_VERSION}).")
+                          f"{', '.join(c.id for c in criteria if c.id in claimed) or 'no criterion'} "
+                          f"(prompt {PROMPT_VERSION}).")
+        if generated.untestable:
+            generated_note += " Not testable here, for a person to check: " + "; ".join(
+                f"{cid} ({reason})" for cid, reason in generated.untestable.items()) + "."
 
         # S2.2: run the workspace's own tests and the generated ones in a throwaway copy.
         # Nothing is written into the workspace; without network isolation nothing runs.
         try:
-            run, isolated = _run_in_sandbox(repo, generated.files, write_roots, self.config)
+            run, isolated = _run_in_sandbox(repo, generated.files, write_roots, self.config, support)
         except SandboxUnavailable as e:
             logger.log_step("sandbox", "blocked")
             message = f"Generated tests were not run: {e}"
@@ -273,7 +284,7 @@ class TesterAgent:
             coverage=coverage,
             coverage_threshold=self.config.checks.coverage_threshold,
             flaky_count=len(found.flaky),
-            untested_criteria=[c.id for c in criteria if c.id not in covered],
+            untested_criteria=[c.id for c in criteria if c.id not in covered or c.id in generated.untestable],
         )
         artifacts = []
         if self._reports:
@@ -286,9 +297,15 @@ class TesterAgent:
         code = error_code_for_verdict(verdict)
         logger.log_step("verdict", verdict)
         summary = build_summary(verdict, reasons, run=run, found=found, coverage=coverage, checks=checks)
+        errors = [{"code": code, "message": message}] if code else []
+        if generated.untestable and code == "inconclusive":
+            # Contract section 5: a criterion that cannot be tested as written comes first, so
+            # the person Team 4 sends this to sees why (routing is the same: needs_clarification).
+            errors.insert(0, {"code": "untestable_criterion", "message": "Not testable here, for a person to check: "
+                              + "; ".join(f"{cid}: {reason}" for cid, reason in generated.untestable.items())})
         return _result(
             task, start, status_for_verdict(verdict), f"{generated_note} {summary}",
-            errors=[{"code": code, "message": message}] if code else [],
+            errors=errors,
             iterations=generated.attempts, tokens=tokens, tests_run=len(run.cases),
             defects=[to_contract_defect(f) for f in found.defects], artifacts=artifacts,
             artifacts_required=self._reports,
@@ -392,10 +409,26 @@ def _local_modules(repo: Path) -> frozenset[str]:
     return frozenset(names)
 
 
+TRUSTED_HELPER_PATH = "tests/tester_http.py"
+TRUSTED_HELPER_NOTE = ("# Provided by the Tester, not by the project: sends one request to the local test server "
+                       "(127.0.0.1) with optional headers.")
+NETWORK_HINT = ('generated tests may not import network modules; to send a request with headers, use '
+                '"from tester_http import send" and send(self.port, method, path, payload, headers={...}) '
+                "in a subclass of the test case class that starts the server")
+
+
+def _trusted_helper() -> str:
+    """The request helper shipped in the package (written by Team 3, never by a model)."""
+    return resources.files("tester_agent").joinpath("support/tester_http.py").read_text(encoding="utf-8")
+
+
 def _run_in_sandbox(repo: Path, files: list[GeneratedFile], write_roots: list[str],
-                    config: TesterConfig) -> tuple[PytestRun, bool]:
-    """The whole suite plus the generated tests, in a copy that is deleted afterwards."""
+                    config: TesterConfig, support: dict[str, str] | None = None) -> tuple[PytestRun, bool]:
+    """The whole suite plus the generated tests, in a copy that is deleted afterwards.
+    ``support``: the Tester's own helper files, added to the copy only."""
     with Sandbox(repo, allow_unisolated=config.sandbox.allow_unisolated) as box:
+        for path, source in (support or {}).items():
+            box.add_trusted_file(path, source)
         for file in files:
             box.add_test(file.path, file.content, write_roots)
         return run_tests(box, flaky_reruns=config.checks.flaky_reruns), box.network_isolated
