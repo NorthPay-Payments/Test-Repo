@@ -448,6 +448,52 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 
 ---
 
+## Sprint 4: proposed stories (sized at Sprint 4 planning)
+
+Added 2026-12-10 from decisions at Sprint 3 planning (`docs/sprints/sprint-3/planning.md`). Points are proposals.
+
+### S0.9 Flag injection in the Builder's diff (3 pts, proposed) · E0
+
+*New. Split from S0.7 at Sprint 3 planning (S0.7 question 4), so S0.7 stays at 3 points. Closes the gap in risk R4.*
+
+**Depends on:** S0.7 (`find_injection`).
+
+*As a human reviewer, I want instructions hidden in the Builder's code caught before they reach the model, so that a comment or string in the diff cannot steer the Tester.*
+
+**Acceptance criteria**
+- THE SYSTEM SHALL pass the diff's API shape to the model only inside a delimited data block, like the criteria.
+- IF an added line in the diff (code, comment or string) contains instructions aimed at the AI, THEN THE SYSTEM SHALL return `blocked_by_guardrail` with code `suspected_prompt_injection`, naming the file and line, before anything is generated.
+- THE SYSTEM SHALL check only added lines, so existing code in the repository does not block a run.
+- WHEN the diff has no such lines, THE SYSTEM SHALL continue unchanged.
+
+| Task | Description | Tests |
+| --- | --- | --- |
+| T0.9.1 | Run S0.7's injection check on the diff's added lines | `test_injection_in_added_comment_blocks` *(new)*, `test_injection_in_unchanged_lines_is_ignored` *(new)*, `test_normal_diff_is_not_flagged` *(new)* |
+| T0.9.2 | Delimit the API shape in the prompt template | `test_api_shape_is_inside_a_data_block` *(new)* |
+
+### S3.2 Send surviving mutants back to the model (3 pts, proposed) · E3
+
+*New. Follows #59 (decided at Sprint 3 planning, option 2): a surviving mutant on a changed line makes the run inconclusive. This story tries once to kill survivors before reporting them.*
+
+**Depends on:** S3.1, S0.8.
+
+*As the Orchestrator, I want the Tester to try once to strengthen weak tests before asking a human, so that fewer correct changes stop at `needs_clarification`.*
+
+**Acceptance criteria**
+- WHEN mutants survive on changed lines and the budget allows, THE SYSTEM SHALL send the model each survivor (file, line, and the operator or constant change) once, through the existing feedback path, and ask for tests that kill them.
+- THE SYSTEM SHALL check the new tests like any generated tests (S1.2, the assertion check) and SHALL re-run only the surviving mutants against them.
+- IF a new test fails on the unmutated code, THEN THE SYSTEM SHALL discard it and SHALL NOT report it as a product defect.
+- IF any mutant still survives, THEN THE SYSTEM SHALL return `needs_clarification` / `inconclusive` and list the survivors, as #59 decided.
+- WHEN the budget runs short, THE SYSTEM SHALL skip this step first and report it as "not run" (ADR-0007).
+- THE SYSTEM SHALL count the extra call in `metrics` tokens and iterations.
+
+| Task | Description | Tests |
+| --- | --- | --- |
+| T3.2.1 | Survivor feedback prompt and one extra generation | `test_survivors_are_sent_back_once` *(new)*, `test_new_test_failing_on_unmutated_code_is_discarded` *(new)* |
+| T3.2.2 | Re-run surviving mutants and update the verdict | `test_killed_survivors_give_succeeded` *(new)*, `test_remaining_survivor_is_inconclusive` *(new)*, `test_survivor_feedback_is_skipped_when_budget_is_short` *(new)* |
+
+---
+
 ## Later sprints (epic level, broken down at sprint planning)
 
 | ID | Item | Epic | Sprint |
@@ -483,5 +529,6 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
   - S2.3: verdict precedence, flaky re-runs from config, reproduction commands.
   - S2.4: fixtures, fresh-clone run, measured metrics.
   - S4.1: gitleaks over branch history, fixture-scoped allow-list, `critical` severity.
+- **Added 2026-12-10 (Sprint 3 planning):** S0.9 (injection in the Builder's diff, split from S0.7) and S3.2 (survivors sent back to the model, after #59), both proposed for Sprint 4. S3.1's survivor criterion changes to "inconclusive" (#59) when S3.1 updates ADR-0004.
 - **Unchanged:** the contract shape (ADR-0006), the verdict folded into status (ADR-0005), the Tester never committing, and the PO decisions on coverage and Bandit.
 - **Existing tests to update:** `test_correct_change_passes_with_mutation_evidence` is now asserted only in S3.1. `test_missing_plan_approval_blocks` and the three injection tests changed stories but not behaviour.
