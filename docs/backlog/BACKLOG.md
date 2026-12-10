@@ -404,6 +404,8 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 
 ### S3.1 Changed-line mutation testing (8 pts) · E3
 
+**Cut 2026-12-10** (see "Cut 2026-12-10" below). The design and the survivor rule stay recorded in ADR-0004.
+
 *Moved from Sprint 2 (was 5 pts). Adds constant mutants and a per-mutant timeout. A best-effort check under ADR-0007.*
 
 **Depends on:** S2.2, S2.3, S0.8.
@@ -512,6 +514,7 @@ Added 2026-12-10 from decisions at Sprint 3 planning (`docs/sprints/sprint-3/pla
 - **L3, mutmut benchmark:** it can only start once S3.1's mutator exists, and the time is better spent on S3.1 itself. ADR-0004's built-in mutator stays the choice, without the benchmark.
 - **L4, Gemini vs Ollama:** Gemini already works end to end through Team 4's manager. ADR-0003's Ollama columns stay unmeasured, and the ADR says so.
 - **L7, NP-104 webhooks:** a stretch goal from the start. The time goes to measuring NP-101 to NP-103 instead (L5, #60).
+- **S3.1, changed-line mutation testing (8 pts):** not in the Tester's "Done when" (seeded defects caught, and failures, flaky results and coverage gaps reported apart), which the evaluation run now meets (15/15). Under #59's rule a surviving mutant would turn a correct change into `needs_clarification`, a demo risk built this late. The time goes to the graded documents instead. The check stays in the report as optional and `not_run`, and its pre-written tests stay skipped.
 
 ## Open questions for the Product Owner
 1. ~~Should the changed-line coverage threshold be 80 % or 90 %? (S2.3)~~ **Answered (Nicholas, Dec 4):** 80 %, and falling below it is `inconclusive`, not `fail`.

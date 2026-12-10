@@ -2,7 +2,7 @@
 
 > CSCI-665 capstone: Multi-Agent SDLC Architecture. NorthPay is a *simulated* payments company, and all data is synthetic.
 
-This repository is the Tester Agent, built sprint by sprint. Envelope validation, Team 4's entry point, guardrails, criteria parsing, safe test generation, secret scanning and static analysis are implemented; running the tests, coverage, the verdict and mutation testing are in progress (see [the backlog](docs/backlog/BACKLOG.md) and the epic issues). Files still empty are placeholders for stories not built yet.
+This repository is the Tester Agent, built sprint by sprint. Envelope validation, Team 4's entry point, guardrails, criteria parsing, test generation on Gemini, sandboxed test runs with changed-line coverage, secret scanning, static analysis, the verdict, reports and the `generated_tests` patch are implemented, and Team 4's manager runs it live. Not built: mutation testing (S3.1, cut), injection screening (S0.7, in progress), budget enforcement (S0.8) and card-number logging detection (S4.3); see [the backlog](docs/backlog/BACKLOG.md). The architecture is in [the Tester's ADD section](docs/design/TESTER_ADD.md).
 
 ## Tester Agent charter
 
@@ -21,7 +21,7 @@ This repository is the Tester Agent, built sprint by sprint. Envelope validation
 | --- | --- | --- |
 | E1 Test generation | Generate tests from acceptance criteria, including boundary cases | `src/tester_agent/generation/` |
 | E2 Execution and reporting | Run tests, measure coverage, triage failures (failed / flaky / coverage gap) | `src/tester_agent/execution/`, `src/tester_agent/reporting/` |
-| E3 Test-quality checks | Mutation testing, to catch tests that prove nothing | `src/tester_agent/quality/` |
+| E3 Test-quality checks | Mutation testing, to catch tests that prove nothing (S3.1 cut; design kept in ADR-0004) | `src/tester_agent/quality/` |
 | E4 Security scanning | Static analysis and secret scanning | `src/tester_agent/security/` |
 
 Every result uses one of the shared statuses: `succeeded`, `failed`, `needs_clarification`, or `blocked_by_guardrail`.
@@ -58,7 +58,7 @@ northpay-tester-agent/
 │   ├── generation/                Acceptance-criteria parsing and test generation   (E1)
 │   ├── execution/                 Test runner, coverage, failure triage              (E2)
 │   ├── reporting/                 Defect list, verdict, report artifacts             (E2)
-│   ├── quality/                   Mutation testing                                   (E3)
+│   ├── quality/                   Mutation testing (not built: S3.1 cut)             (E3)
 │   ├── security/                  Static analysis and secret scanning                (E4)
 │   ├── llm/                       Model clients (mock, replay, real provider)
 │   └── tools/                     Sandboxed tool runner and git wrapper

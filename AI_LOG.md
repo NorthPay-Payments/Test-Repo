@@ -1879,3 +1879,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I changed and why | The first runner used a run id the contract refuses (`run-eval-...`); changed to digits. No hand mutations: the change is prompt wording and test-version strings, not decision logic; the 60 live runs are its check. S1.2's criterion "one test of the rejected case for each criterion" changed to "when the criteria state its outcome", with the reason in the backlog. |
 | Outcome | PR into main. Limits stated in the report: our own changes rather than the instructor's branches, 5 runs per case, and v5 checked on the criteria that showed the problem. |
 
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 139 / Dec 10, 2026 |
+| Tool / model | Claude Code (Claude Opus 5.5) |
+| Task / story | L9 (diagrams match the code) and S6.2: refresh the ADD section and diagrams to current main; cut S3.1 |
+| Development stage | Documentation |
+| Prompt (verbatim or summarized) | Final docs: update `TESTER_ADD.md`, the README and the diagrams; then "cut S3.1". |
+| What the AI produced | Rewrites of `TESTER_ADD.md`, both DFDs, the sequence and the architecture views, from `40cd9d1` to `a153704`: Gemini generation, the sandbox and test runs, scanners in the pipeline, verdict and reports, the `generated_tests` patch, untestable criteria, the request helper and prompt v5. Level 1 adds the sandbox copy as an internal store and balances F1–F8 with Level 0. S3.1 marked cut in the backlog (with the reason), ADR-0004, the Sprint 3 plan, the README and every diagram. |
+| What I verified | Each process, flow, step name, error code and module path against `pipeline.py`, `adapter.py`, `reporting/artifacts.py`, `tools/sandbox.py`, `llm/clients.py`, `config.py` and the CI workflow; ADR statuses against the ADR files; the numbers against the evaluation report. |
+| What I changed and why | The old documents described the Tester writing generated tests into the workspace; it never does (tests run in a copy, and Team 4 applies the patch), so that flow was removed rather than marked implemented. A claim that every ticket reaching the Tester in Team 4's run got a real verdict was narrowed to NP-101 to NP-103, which is what the run shows. |
+| Outcome | PR into main. |
+

@@ -1,6 +1,6 @@
 # ADR-0004: Built-in changed-line mutation testing first
 
-- **Status:** Proposed
+- **Status:** Proposed. **Not built:** S3.1 was cut on 2026-12-10 for time (see the backlog), so this records the design and the survivor rule for later work.
 - **Date:** 2026-12-04
 
 ## Context
