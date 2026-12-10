@@ -1752,3 +1752,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Before the fix, the fresh install (Python 3.14.4, like Team 4's) ran 0 tests: "No module named pytest", JUnit report missing, `needs_clarification`. After it, a plain install from the branch has pytest 9.2.0 and pytest-cov 7.1.0, and the same run executes 19 tests with coverage measured. The new test fails without the fix and passes with it. Ruff clean. |
 | What I changed and why | Nothing in CI or on our machines caught this, because both always install `.[dev]`. The same run found a second problem, kept for its own PR: on the real Target_Repo the generated tests refund payments they never created (404), so a correct change is reported `failed`. |
 | Outcome | PR into main. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 131 / Dec 10, 2026 |
+| Tool / model | Claude Code (Claude Opus 5.5) |
+| Task / story | Integration: generated tests on the real Target_Repo (prompt `test_generation.v3`) |
+| Development stage | Integration |
+| Prompt (verbatim or summarized) | After Kiefer's demo showed NP-101 `failed_retry_limit`, "yes" to fixing the false fail found when we ran Team 4's setup ourselves. |
+| What the AI produced | Prompt v3 shows the existing tests the Builder did not change, in full (`_example_tests`, up to 12,000 characters, screened for secrets like the rest of the prompt), and asks every test to set up the data it needs. The code outline now also shows class attributes such as route patterns. New recording of the fixture run. 12 tests. |
+| What I verified | Ran Team 4's setup (fresh `pip install`, Python 3.14.4, Gitleaks 8.24.2, Gemini 3.5, `adapter.run` on a copy of Target_Repo). Before: every generated test refunded a payment that did not exist (`/payments/1/refunds`), got 404, and the correct change was `failed`. After v3 alone: the tests created and captured a payment, but guessed `/refund` for `/refunds`. With routes in the outline: correct change `succeeded` (19 passed, changed-line coverage 96.3 %), seeded change `failed` / `defects_found` with 2 defects, both from the exact-boundary AC2 tests. The fixture recording replays the same way. Full suite in WSL with Gitleaks required, isolation required and the Target_Repo clone set: 1278 passed, 2 skipped (S0.7, S3.1), 2 xfailed. 16 hand mutations of the new lines, all killed. Ruff clean. |
+| What I changed and why | Left out tests the Builder changed, so a wrong expectation in them cannot be copied; when the change cannot be read, no tests are shown. This sends Target_Repo's existing test code (synthetic course code) to Gemini, not only signatures. An old test committed the Builder's change with the post-change commit as base, so its tests looked unchanged; it now checks the outline only, since Team 4 hands the change over uncommitted. |
+| Outcome | PR into main, after #56. |

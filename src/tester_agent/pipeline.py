@@ -165,10 +165,17 @@ class TesterAgent:
         # Issue #53: the API is served over HTTP and generated tests may not open connections,
         # so they reach it only through the existing helpers; show those (signatures only).
         api |= {path: shape for path, source in _test_helper_files(repo).items() if (shape := helper_shape(source))}
+        # The existing tests the Builder did not change, in full: they show how to set up data
+        # (create and capture a payment before refunding it). Without them, on the real
+        # Target_Repo the model refunded payments that did not exist (404), so a correct change
+        # failed. Tests the Builder changed stay out, so a wrong expectation cannot be copied.
+        examples = _example_tests(repo, _changes(repo, self.config.repository.base_commit))
 
         # Git history does not cover every source input, such as ignored files. Screen
         # the exact paths and rendered API text that will be used to build the prompt.
         prompt_sources = {path: dict(enumerate([path, *shape.splitlines()], 1)) for path, shape in api.items()}
+        prompt_sources |= {f"example:{path}": dict(enumerate([path, *source.splitlines()], 1))
+                           for path, source in examples.items()}
         screening = secret_scan.scan_lines(prompt_sources, allowlist=())
         if screening.get("status") == FINDINGS:
             logger.log_step("prompt_source_scan", FINDINGS)
@@ -187,7 +194,7 @@ class TesterAgent:
         def prompt_for(feedback: list[str]) -> str:
             return build_prompt(template, ticket_id=task.inputs.ticket_id, task_title=task.inputs.task_spec.title,
                                 criteria=[(c.id, c.text) for c in criteria], api=api,
-                                write_roots=write_roots, feedback=feedback)
+                                write_roots=write_roots, feedback=feedback, examples=examples)
 
         # Contract section 2: a missing constraint fails closed, so no max_iterations means
         # no repair attempts (one attempt), never a permissive default.
@@ -357,6 +364,23 @@ def _test_helper_files(repo: Path, limit: int = 20) -> dict[str, str]:
         except (OSError, UnicodeDecodeError):
             continue
     return files
+
+
+EXAMPLE_TESTS_MAX_CHARS = 12_000  # all example files together; keeps the prompt small
+
+
+def _example_tests(repo: Path, changes: dict[str, FileChange] | None) -> dict[str, str]:
+    """tests/*.py files the change leaves untouched, in full, up to EXAMPLE_TESTS_MAX_CHARS.
+    None when the change cannot be read: then no file is known to be untouched."""
+    if changes is None:
+        return {}
+    examples, used = {}, 0
+    for path, source in _test_helper_files(repo).items():
+        if path in changes or used + len(source) > EXAMPLE_TESTS_MAX_CHARS:
+            continue
+        examples[path] = source
+        used += len(source)
+    return examples
 
 
 def _local_modules(repo: Path) -> frozenset[str]:

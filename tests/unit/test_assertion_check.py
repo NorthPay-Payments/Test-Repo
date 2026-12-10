@@ -252,9 +252,9 @@ def test_test_helper_files_reads_tests_folder(tmp_path):
 
 
 def test_prompt_v2_asks_for_helpers_and_assertions():
-    assert PROMPT_VERSION == "test_generation.v2"
+    assert PROMPT_VERSION == "test_generation.v3"
     template = _prompt_template(pipeline.Path("missing.md"))
-    assert template.startswith("<!-- test_generation.v2")
+    assert template.startswith("<!-- test_generation.v3")
     assert "Reach the code through them" in template and "Never start a server" in template
     assert "Every test must check the result with an assertion" in template
     prompt = build_prompt(template, ticket_id="NP-1", task_title="Refunds", criteria=[("AC1", "x")],
@@ -274,11 +274,15 @@ def test_the_pipeline_shows_the_helper_and_rejects_the_empty_reply(make_env, mon
     assert result.status == "failed", result.outputs.summary
     assert {e.code for e in result.errors} == {"test_generation_failed"}
     assert all("has no assertion" in e.message for e in result.errors)
-    assert "prompt test_generation.v2" in result.outputs.summary
+    assert f"prompt {PROMPT_VERSION}" in result.outputs.summary
     prompt = client.prompts[0]
     assert "# tests/test_api.py\nclass ApiTestCase(unittest.TestCase):" in prompt
     assert "    def call(self, method, path, body=None): ...  # returns (response.status, data)" in prompt
-    assert "HTTPConnection" not in prompt  # signatures only, never bodies
+    outline = prompt[prompt.index("<api_shape>"):prompt.index("</api_shape>")]
+    assert "HTTPConnection" not in outline  # the outline is signatures only, never bodies
+    examples = prompt[prompt.index("<example_tests>"):prompt.index("</example_tests>")]
+    assert "# tests/test_api.py\nimport http.client" in examples  # unchanged tests, in full
+    assert "test_refunds.py" not in examples  # the Builder changed it, so it is left out
     assert "has no assertion" in client.prompts[1]
 
 
