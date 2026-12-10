@@ -12,7 +12,7 @@ The charter asks for test-quality checks "(for example, mutation testing) to cat
 3. **A small built-in mutator** limited to the Builder's changed lines. It flips one operator at a time (`>`↔`>=`, `+`↔`-`, `and`↔`or`, `True`↔`False`), caps the number of mutants (`checks.mutation.max_mutants`), and restores the original file in `finally`.
 
 ## Decision
-Option 3 for now. It is fast, deterministic, has no extra dependency, and focuses on the code under review. Story S3.3 benchmarks it against mutmut on the seeded branches. This ADR will be superseded if mutmut proves better.
+Option 3 for now. It is fast, deterministic, has no extra dependency, and focuses on the code under review. The planned benchmark against mutmut on the seeded branches (L3) was cut on 2026-12-10 for time, so this choice is not benchmarked.
 
 ## Consequences
 - Mutation runs only when the baseline suite is green. Otherwise the score is meaningless and the check reports `not_run`.

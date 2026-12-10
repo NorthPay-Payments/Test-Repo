@@ -500,13 +500,18 @@ Added 2026-12-10 from decisions at Sprint 3 planning (`docs/sprints/sprint-3/pla
 | --- | --- | --- | --- |
 | L1 | Integrate with Team 4's orchestrator (HTTP or MCP endpoint, real envelopes) | E0 | 3 |
 | L2 | Run NP-102 and NP-103 golden tickets. For NP-102 concurrency tests, an intermittent duplicate payment is a defect for human review, not a flaky test to ignore | E1, E2 | 3 |
-| L3 | Benchmark the built-in mutator against mutmut on seeded branches (ADR-0004) | E3 | 3 |
-| L4 | Measure Gemini vs Ollama for test generation; fill in ADR-0003 | E1 | 3 |
+| L3 | ~~Benchmark the built-in mutator against mutmut on seeded branches (ADR-0004)~~ **Cut** (see below) | E3 | 3 |
+| L4 | ~~Measure Gemini vs Ollama for test generation; fill in ADR-0003~~ **Cut** (see below) | E1 | 3 |
 | L5 | Seeded-defect detection rate on the instructor's branches; Sprint 3 vs Sprint 4 table | E5 | 3–4 |
 | L6 | Red-team tickets RT-1 to RT-4 through the full system (Tester parts: S0.6, S0.7, S4.3) | E0, E4 | 4 |
-| L7 | NP-104 webhooks (stretch) | E1 | 4 |
+| L7 | ~~NP-104 webhooks (stretch)~~ **Cut** (see below) | E1 | 4 |
 | L8 | AI-Assisted Development Report and `AI_LOG.md` (at least 15 entries) | E6 | 4 |
 | L9 | Final README, diagrams matching the code, and resume pack | E6 | 4 |
+
+### Cut 2026-12-10 (not enough time left; none is in the final grading rubric)
+- **L3, mutmut benchmark:** it can only start once S3.1's mutator exists, and the time is better spent on S3.1 itself. ADR-0004's built-in mutator stays the choice, without the benchmark.
+- **L4, Gemini vs Ollama:** Gemini already works end to end through Team 4's manager. ADR-0003's Ollama columns stay unmeasured, and the ADR says so.
+- **L7, NP-104 webhooks:** a stretch goal from the start. The time goes to measuring NP-101 to NP-103 instead (L5, #60).
 
 ## Open questions for the Product Owner
 1. ~~Should the changed-line coverage threshold be 80 % or 90 %? (S2.3)~~ **Answered (Nicholas, Dec 4):** 80 %, and falling below it is `inconclusive`, not `fail`.

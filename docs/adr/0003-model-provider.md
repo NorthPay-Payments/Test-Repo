@@ -1,6 +1,6 @@
 # ADR-0003: Model provider for test generation
 
-- **Status:** Accepted (Sprint 0). The measured columns are filled in during Sprint 3 (L4 on epic #1; moved from Sprint 2, when no real provider was built yet).
+- **Status:** Accepted (Sprint 0). The measured columns were planned for Sprint 3 (L4 on epic #1), but L4 was cut on 2026-12-10 for time, so the Ollama columns stay unmeasured. Gemini is measured in our evaluation run (L5).
 - **Date:** 2026-12-04
 
 ## Context
