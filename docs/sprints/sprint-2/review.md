@@ -10,7 +10,7 @@ The Tester passes all contract tests on mock inputs and handles golden ticket NP
 
 | Story | Points | Pull requests | State |
 | --- | --- | --- | --- |
-| S6.2 Tester section of the Architecture Design Document | 3 | #19, #39 | Done. Submission in Week 9: *Scrum Master to confirm* |
+| S6.2 Tester section of the Architecture Design Document | 3 | #19, #39 | Done. Submission in Week 9: N/A |
 | S2.1 Write scope, branch and commit checks | 3 | #32 | Done |
 | S1.1 Parse EARS acceptance criteria | 5 | #16, #31, #33 | Done |
 | S4.1 Secret scanning | 3 | #17, #29, #30, #45 | Done |
