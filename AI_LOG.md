@@ -1823,3 +1823,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I changed and why | Removed a "reserved path" check I had added: the write scope already refuses any generated file not named `test_*.py`, so it could never trigger. Changed one rule after the live S1.4 run: the model listed "keys expire after 24 hours" as untestable but also wrote a test of a fresh key tagged AC1; a criterion the model calls untestable now stays untested even when a test names it, so it still goes to a person. The helper is kept out of the workspace: our Tester does not yet return a `generated_tests` patch, so Team 4 commits none of our tests; when it does, the helper must be in that patch. |
 | Outcome | PR into main. |
 
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 135 / Dec 10, 2026 |
+| Tool / model | Claude Code (Claude Opus 5.5) |
+| Task / story | Issue #65: return the generated tests as a `generated_tests` patch (ADR-0007) |
+| Development stage | Integration |
+| Prompt (verbatim or summarized) | "lets fix this bug" (issue #65: the Tester never wrote the `generated_tests` artifact, so Team 4 committed none of our tests). |
+| What the AI produced | After a pass, the pipeline writes `generated_tests.patch`: a git-format diff that only adds the generated files, plus the request helper from #64 when a test imports it and the repository has no file of that name. The patch is checked with `check_new_test_patch` (one named exception for `tests/tester_http.py`); if the check fails, the result is `failed` / `test_generation_failed`. ADR-0007 update. 31 tests. |
+| What I verified | `git apply` recreates every file byte for byte (no final newline, CRLF, form feed, Unicode). Team 4's path end to end: commit the correct NP-101 change, apply our patch, run their check command `python -m unittest discover -s tests`: it passes, and the helper is committed with the tests. Team 4's patch-path regex reads our paths. No patch without a pass, without reports, or when the helper already exists. 19 hand mutations: 18 killed at first; the survivor was a case that cannot happen (the helper is a single module, so `import tester_http.x` fails anyway), so the check now matches the module name exactly. Full suite in WSL with isolation required and the Target_Repo clone set: 1395 passed, 2 skipped (S0.7, S3.1), 2 xfailed. Ruff clean. |
+| What I changed and why | The git tests pin `core.autocrlf=false`: on this Windows machine git rewrote line endings on `git apply`, which would have tested the machine instead of the patch. A helper method in a test was renamed from `_captured` to `captured`, because generated-test rules refuse private names. |
+| Outcome | PR into main, on top of #64. |
+

@@ -59,8 +59,12 @@ def effective_write_roots(allowed_paths: list[str], test_roots=TEST_ROOTS) -> li
     return roots
 
 
-def check_write(repo: str | Path, rel_path: str, write_roots: list[str]) -> Path:
-    """Return the absolute path for a new test file, or raise ScopeViolation."""
+def check_write(repo: str | Path, rel_path: str, write_roots: list[str], *,
+                extra_names: frozenset[str] = frozenset()) -> Path:
+    """Return the absolute path for a new test file, or raise ScopeViolation.
+
+    ``extra_names``: file names allowed besides test modules. Only the Tester's own files use it
+    (its request helper, tests/tester_http.py), never anything the model wrote."""
     if not isinstance(rel_path, str) or not rel_path.strip():
         raise ScopeViolation("empty path")
     if "\\" in rel_path:
@@ -72,7 +76,7 @@ def check_write(repo: str | Path, rel_path: str, write_roots: list[str]) -> Path
         raise ScopeViolation(f"{rel_path!r}: '..', '.' and empty segments are not allowed")
     if not any((root.endswith("/") and _under(rel_path, root)) or rel_path == root for root in write_roots):
         raise ScopeViolation(f"{rel_path!r} is outside the write scope {write_roots}")
-    if not _TEST_MODULE.fullmatch(parts[-1]):
+    if not _TEST_MODULE.fullmatch(parts[-1]) and parts[-1] not in extra_names:
         raise ScopeViolation(f"{rel_path!r}: the Tester only writes test modules (test_*.py or *_test.py)")
     root = Path(repo).resolve()
     current = root
@@ -89,7 +93,8 @@ def check_write(repo: str | Path, rel_path: str, write_roots: list[str]) -> Path
 _DIFF_HEADER = re.compile(r"^diff --git a/(?P<a>\S+) b/(?P<b>\S+)$", re.MULTILINE)
 
 
-def check_new_test_patch(repo: str | Path, patch: str, write_roots: list[str]) -> list[str]:
+def check_new_test_patch(repo: str | Path, patch: str, write_roots: list[str], *,
+                         extra_names: frozenset[str] = frozenset()) -> list[str]:
     """Check a generated_tests patch adds only new test modules in scope; return their paths.
 
     Every file in it must be new ("new file mode" and "--- /dev/null"), not already present,
@@ -104,7 +109,7 @@ def check_new_test_patch(repo: str | Path, patch: str, write_roots: list[str]) -
         path = header.group("b")
         if header.group("a") != path or "\nnew file mode " not in block or "\n--- /dev/null" not in block:
             raise ScopeViolation(f"{path!r}: the patch may only add new files, not change existing ones")
-        target = check_write(repo, path, write_roots)
+        target = check_write(repo, path, write_roots, extra_names=extra_names)
         if target.exists():
             raise ScopeViolation(f"{path!r} already exists: existing tests are never replaced")
         added.append(path)

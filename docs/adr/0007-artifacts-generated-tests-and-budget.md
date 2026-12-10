@@ -47,3 +47,10 @@ Team 4 owns the shared schemas and the orchestrator, so each fix below is a requ
 - Team 4 is asked for three changes: `artifacts_dir` in `make_config()`, applying and committing `generated_tests` after a `succeeded` Tester result, and a per-agent budget. Each has a fallback above, so the Tester can be built before they answer.
 - Splitting checks into required and best-effort means mutation testing can be absent from a `succeeded` result. Reviewers see "mutation testing: not run" in the summary rather than a missing line.
 - The token figures here are not measured. Once the pipeline runs, we measure tokens and seconds per task on NP-101 to NP-103 (Sprint 2, with ADR-0003's provider comparison) and revisit the request.
+
+## Update 2026-12-10: the generated_tests patch is now written (issue #65)
+- Until this date the pipeline never wrote the `generated_tests` artifact, so Team 4's manager, which looks for it after a `succeeded` result, committed none of our tests. Found while checking how Team 4 handles our tests for #64.
+- The Tester now writes `<artifacts_dir>/<run_id>/<task_id>/generated_tests.patch` after a **pass** only, when reports are on. It is a git-format diff that only adds new files, checked with `check_new_test_patch` before it is returned. If that check fails, the result is `failed` / `test_generation_failed`, never `succeeded` without the tests.
+- When a generated test imports the Tester's request helper (`tests/tester_http.py`, #64), the helper goes in the same patch, so the committed tests can import it. It is the one file allowed that is not named `test_*.py` or `*_test.py`. It is left out when the repository already has a file of that name, for example one committed for an earlier task.
+- Checked by applying the patch with `git apply` on a copy of the workspace with the Builder's change committed, and running Team 4's check command (`python -m unittest discover -s tests`).
+

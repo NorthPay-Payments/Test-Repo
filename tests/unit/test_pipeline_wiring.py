@@ -57,7 +57,8 @@ def test_passing_tests_with_covered_changes_succeed(env, fake_test_run):
     assert result.errors == [] and result.outputs.defects == []
     assert result.outputs.tests_run == len(PASSING)
     assert [f.path for f in given] == [GENERATED]  # the generated tests went to the sandbox
-    assert [a.type for a in result.artifacts] == ["test_report", "defect_list", "coverage_report"]
+    # ADR-0007 / issue #65: after a pass, the generated tests go to Team 4 as a patch.
+    assert [a.type for a in result.artifacts] == ["test_report", "defect_list", "coverage_report", "generated_tests"]
     assert _report(env, result, "coverage_report")["changed_lines_percent"] == 100.0
     checks = _checks(env, result)
     assert {name: c["status"] for name, c in checks.items()} == {

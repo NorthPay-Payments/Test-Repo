@@ -1,4 +1,4 @@
-from .artifacts import reproduction_command, write_reports
+from .artifacts import new_files_patch, reproduction_command, write_generated_tests, write_reports
 from .report import (
     CheckRecord,
     DefectList,
@@ -23,8 +23,10 @@ __all__ = [
     "decide_verdict",
     "error_code_for_verdict",
     "is_blocking",
+    "new_files_patch",
     "reproduction_command",
     "status_for_verdict",
     "to_contract_defect",
+    "write_generated_tests",
     "write_reports",
 ]
