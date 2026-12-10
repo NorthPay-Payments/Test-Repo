@@ -1738,3 +1738,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | The minimum, by running our exact `gitleaks git` command with official releases (checksums checked): 8.16.0 and 8.18.4 have no `git` command, 8.19.0 fails on it, 8.19.1 and later work. The real scan with 8.16.0, 8.19.0, 8.19.1 and 8.24.2 gives too_old, too_old, passed, passed. Full suite in WSL with Gitleaks 8.24.2 required, isolation required and the Target_Repo clone set: 1264 passed, 2 skipped (S0.7, S3.1), 2 xfailed. 14 hand mutations of the new lines, all killed. Ruff clean. |
 | What I changed and why | Treated a too-old Gitleaks like a missing one (`needs_clarification`) rather than `failed`: the Tester did not fail, the environment is not ready. Also noted that Team 4 tested commit `9bafcd0`, before #54. |
 | Outcome | PR into main. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 130 / Dec 10, 2026 |
+| Tool / model | Claude Code (Claude Opus 5.5) |
+| Task / story | Integration: a plain `pip install` must be able to run the tests |
+| Development stage | Integration |
+| Prompt (verbatim or summarized) | "yes" to running Team 4's setup ourselves before Kiefer's rerun (fresh venv, `pip install` from GitHub `main`, Gitleaks 8.24.2, Gemini, NP-101 through `adapter.run` on a copy of Target_Repo), then "yes" to a PR for what it found. |
+| What the AI produced | Added `pytest` and `pytest-cov` to the runtime dependencies (they were only in the `dev` extra) and `tests/unit/test_packaging.py`, which checks that every tool the Tester runs is a runtime dependency. |
+| What I verified | Before the fix, the fresh install (Python 3.14.4, like Team 4's) ran 0 tests: "No module named pytest", JUnit report missing, `needs_clarification`. After it, a plain install from the branch has pytest 9.2.0 and pytest-cov 7.1.0, and the same run executes 19 tests with coverage measured. The new test fails without the fix and passes with it. Ruff clean. |
+| What I changed and why | Nothing in CI or on our machines caught this, because both always install `.[dev]`. The same run found a second problem, kept for its own PR: on the real Target_Repo the generated tests refund payments they never created (404), so a correct change is reported `failed`. |
+| Outcome | PR into main. |

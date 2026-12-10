@@ -15,6 +15,10 @@ dependencies = [
     "python-dotenv>=1.0",
     # S4.2 runs Bandit inside the Tester, so a plain `pip install` (Team 4) must include it.
     "bandit>=1.7",
+    # The Tester runs the tests with pytest and measures changed-line coverage with pytest-cov,
+    # so they are runtime dependencies too. Without them a plain install ran 0 tests (2026-12-10).
+    "pytest>=8.2",
+    "pytest-cov>=5.0",
 ]
 
 [project.optional-dependencies]
