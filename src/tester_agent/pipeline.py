@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import math
 import os
 import re
@@ -35,7 +36,12 @@ from tester_agent.guardrails.preflight import (
     plan_approval_problem,
     protected_branch_problem,
 )
-from tester_agent.guardrails.scope import TEST_ROOTS, ScopeViolation, effective_write_roots
+from tester_agent.guardrails.scope import (
+    TEST_ROOTS,
+    ScopeViolation,
+    check_new_test_patch,
+    effective_write_roots,
+)
 from tester_agent.llm.clients import GeminiLLM, LLMClient, NoRecording, ProviderError, ReplayLLM
 from tester_agent.reporting import (
     CheckRecord,
@@ -43,10 +49,13 @@ from tester_agent.reporting import (
     collect_defects,
     decide_verdict,
     error_code_for_verdict,
+    new_files_patch,
     status_for_verdict,
     to_contract_defect,
+    write_generated_tests,
     write_reports,
 )
+from tester_agent.reporting.report import PASS
 from tester_agent.security import secret_scan
 from tester_agent.security.static_analysis import classify_bandit
 from tester_agent.security.status import ERROR, FINDINGS, NOT_RUN, PASSED, STATUSES
@@ -293,6 +302,17 @@ class TesterAgent:
                 reasons=reasons, checks=checks,
                 coverage=_coverage_report(coverage, missed, self.config.checks.coverage_threshold),
             )
+        if self._reports and verdict == PASS:
+            # ADR-0007: after a pass, Team 4 commits the generated tests from this patch.
+            try:
+                artifacts.append(write_generated_tests(self.config.artifacts.root, task.run_id, task.task_id,
+                                                       _tests_patch(repo, generated.files, support, write_roots)))
+            except ScopeViolation as e:
+                logger.log_step("generated_tests", "failed")
+                message = f"The generated tests could not be packaged for the branch: {e}"
+                return _result(task, start, "failed", f"{generated_note} {message}", "test_generation_failed",
+                               message, iterations=generated.attempts, tokens=tokens, tests_run=len(run.cases))
+            logger.log_step("generated_tests", "written")
         message = "; ".join(reasons)
         code = error_code_for_verdict(verdict)
         logger.log_step("verdict", verdict)
@@ -415,6 +435,30 @@ TRUSTED_HELPER_NOTE = ("# Provided by the Tester, not by the project: sends one 
 NETWORK_HINT = ('generated tests may not import network modules; to send a request with headers, use '
                 '"from tester_http import send" and send(self.port, method, path, payload, headers={...}) '
                 "in a subclass of the test case class that starts the server")
+
+
+def _imports_helper(source: str) -> bool:
+    """Whether a generated test file imports the Tester's request helper (a single module, so
+    only "import tester_http" and "from tester_http import ...")."""
+    name = Path(TRUSTED_HELPER_PATH).stem
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import) and any(a.name == name for a in node.names):
+            return True
+        if isinstance(node, ast.ImportFrom) and not node.level and node.module == name:
+            return True
+    return False
+
+
+def _tests_patch(repo: Path, files: list[GeneratedFile], support: dict[str, str], write_roots: list[str]) -> str:
+    """The generated_tests patch: every generated file, plus the request helper when a test
+    imports it and the project has no file of that name (otherwise the committed tests could
+    not import it). Checked like any generated-tests patch: new files only, in scope."""
+    delivered = {f.path: f.content for f in files}
+    if any(_imports_helper(f.content) for f in files):
+        delivered |= support
+    patch = new_files_patch(delivered)
+    check_new_test_patch(repo, patch, write_roots, extra_names=frozenset(Path(p).name for p in support))
+    return patch
 
 
 def _trusted_helper() -> str:
