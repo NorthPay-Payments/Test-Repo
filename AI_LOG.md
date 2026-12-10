@@ -1341,3 +1341,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | The new cases fail on the previous code (11 failures). 11 hand-applied mutants on the new checks, including `not (value < 0 or value > 1)` (which lets NaN through): 11 killed. Full suite passes; Ruff clean. |
 | What I changed and why | Chose fractions over percent-with-range-check: with percent, a threshold of 0.8 is a valid 0.8 % and can only be caught by banning thresholds below 1; with fractions every unit mix-up raises. This settles decision 3 of #36 the other way; Nick (S2.3 owner) and Gueris (thresholds, per the RACI) to confirm. |
 | Outcome | Pushed to PR #36. |
+
+---
+
+| Field | NP-101 target repository gate |
+|---|---|
+| Entry # / date | Provisional 101 / Dec 9, 2026 |
+| Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Slice | T2.4.4 optional local Target_Repo fixture |
+| Development stage | Test-driven fixture preparation |
+| Prompt (verbatim or summarized) | Specify and implement the local path gate, with a clear skip when unset and an error for invalid configuration. Verify using only synthetic paths. |
+| What the AI produced | Added the pytest fixture that reads NORTHPAY_REPO_PATH, resolves an existing directory and rejects invalid configured paths. Tests cover unset, valid directory, blank, missing and file values. |
+| What I verified | Red: both initial tests failed with fixture target_repo not found. Green: pytest with -W error reported 5 passed in 1.74 seconds and no skips or xfails. Repository-wide Ruff passed. CI-scoped Bandit on src exited 0 with the existing B603 nosec advisory at demo.py:42. |
+| What I changed and why | Added only the path gate and synthetic tests. No access to the real Target_Repo, parity execution or verdict integration was needed. |
+| Outcome | Path gate verified. Parity tests still depend on execution and verdict integration. |

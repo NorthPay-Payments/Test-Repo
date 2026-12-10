@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 from dataclasses import dataclass
@@ -102,6 +103,25 @@ def make_env(tmp_path: Path):
         return _make_env(tmp_path / "env", variant, rdir)
 
     return factory
+
+
+@pytest.fixture
+def target_repo() -> Path:
+    configured = os.environ.get("NORTHPAY_REPO_PATH")
+    if configured is None:
+        pytest.skip("NORTHPAY_REPO_PATH is not set. Set it to the path of a local Target_Repo clone.")
+
+    invalid_path = "NORTHPAY_REPO_PATH must point to an existing local directory."
+    if not configured.strip():
+        pytest.fail(invalid_path, pytrace=False)
+    try:
+        directory = Path(configured).expanduser().resolve(strict=True)
+        is_directory = directory.is_dir()
+    except (OSError, RuntimeError, ValueError):
+        pytest.fail(invalid_path, pytrace=False)
+    if not is_directory:
+        pytest.fail(invalid_path, pytrace=False)
+    return directory
 
 
 @pytest.fixture
