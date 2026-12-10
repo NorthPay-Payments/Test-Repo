@@ -24,7 +24,17 @@ from tester_agent.guardrails.preflight import (
 )
 from tester_agent.guardrails.scope import TEST_ROOTS, effective_write_roots
 from tester_agent.llm.clients import NoRecording, ReplayLLM
+from tester_agent.reporting import (
+    CheckRecord,
+    decide_verdict,
+    error_code_for_verdict,
+    status_for_verdict,
+)
 from tester_agent.step_logger import StepLogger
+
+_UNVERIFIED_COUNTS = (
+    "Zero tests ran (executed: 0, passed: 0, failed: 0, flaky: 0). Verification was not performed."
+)
 
 
 class TesterAgent:
@@ -105,7 +115,8 @@ class TesterAgent:
             logger.log_step("generation", "not_run")
             return _result(
                 task, start, "needs_clarification",
-                "No tests could be generated for this task yet (no recorded model reply), so nothing was verified.",
+                f"No tests could be generated for this task yet (no recorded model reply). {_UNVERIFIED_COUNTS} "
+                "Pytest, Bandit and Gitleaks did not run. Changed-line coverage was not measured.",
                 "inconclusive", "Verification checks are not implemented yet.",
             )
         repo = self.config.repository.path
@@ -135,13 +146,31 @@ class TesterAgent:
         logger.log_step("generation", "passed")
         tests = sum(len(criteria_by_test(f.content)) for f in generated.files)
 
-        # Running the tests and the verdict are S2.2 and S2.3: until then nothing was verified.
+        # Generation is not verification. Keep required checks explicit until the
+        # runner, verified change scope and finding-to-defect integration can supply evidence.
+        checks = [
+            CheckRecord("pytest", "not_run", required=True, detail="S2.2 runner unavailable"),
+            CheckRecord("static_analysis", "not_run", required=True, detail="verified changed lines unavailable"),
+            CheckRecord("secret_scan", "not_run", required=True, detail="finding integration unavailable"),
+        ]
+        verdict, reasons = decide_verdict(
+            checks,
+            defects=[],
+            coverage=None,
+            coverage_threshold=self.config.checks.coverage_threshold,
+            flaky_count=0,
+            untested_criteria=[],
+        )
+        message = "; ".join(reasons)
+        code = error_code_for_verdict(verdict)
         logger.log_step("checks", "not_run")
         return _result(
-            task, start, "needs_clarification",
+            task, start, status_for_verdict(verdict),
             f"Generated {tests} test(s) in {len(generated.files)} file(s) covering "
-            f"{', '.join(c.id for c in criteria)} (prompt {PROMPT_VERSION}); running them is not implemented yet.",
-            "inconclusive", "Verification checks are not implemented yet.", iterations=generated.attempts,
+            f"{', '.join(c.id for c in criteria)} (prompt {PROMPT_VERSION}); "
+            f"running them is not implemented yet. {_UNVERIFIED_COUNTS} {message}.",
+            errors=[{"code": code, "message": message}] if code else [],
+            iterations=generated.attempts,
         )
 
 
