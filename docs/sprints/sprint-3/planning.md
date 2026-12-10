@@ -1,6 +1,6 @@
 # Sprint 3 planning: Integrate (draft)
 
-Draft prepared 2026-12-10 by Ryan Fagan for the team to change at Sprint 3 planning. The Scrum Master, the owners and the answers to the S0.7 and S3.1 questions were agreed by the team on 2026-12-10. The commitment and #59 are still to decide at planning.
+Draft prepared 2026-12-10 by Ryan Fagan for the team to change at Sprint 3 planning. The Scrum Master, the owners and the answers to the S0.7 and S3.1 questions were agreed by the team on 2026-12-10. #59 was decided the same day (option 2). The commitment is still to decide at planning.
 
 **Sprint goal (project plan §4, brief §7.3):** connect the Tester to Team 4's orchestrator and run NP-101 end to end with both approval gates and an audit trail. The milestone demo in Week 12 is this sprint's review.
 
@@ -38,7 +38,7 @@ The project plan (§5) commits the average of the last two sprints from Sprint 3
   - Holding them keeps S4.3 from being cut to make room.
 - **Or take a follow-up from #53:**
   - **#58 Test-code errors reported as product defects.** When the model's own test crashes (for example `AttributeError` from misusing a helper), the Tester reports a high `functional` defect against the product. On the correct change, that is a false `failed`. About 2–3 points, so it barely fits. If it shows up in the demo rehearsal, pull it in first.
-- **Either way, decide #59 at planning (no points).** Under ADR-0004 a surviving mutant is a low `test_quality` defect that does not fail the verdict, so weak tests can still give `succeeded`. Making a survivor inconclusive (like coverage under 80 %) would block that, but it changes ADR-0004 and S3.1's criteria. Decide before building S3.1.
+- **#59 decided 2026-12-10: option 2.** A surviving mutant on a changed line makes the run `needs_clarification` / `inconclusive`, like changed-line coverage under 80 %, and the report lists each survivor so a reviewer can judge an equivalent mutant. This blocks a false pass like the one in #54, where the seeded `>=` bug gave `succeeded`. S3.1 updates ADR-0004 and its acceptance criteria to match, still 8 points. Sending survivors back to the model for a test that kills them is a later story for Sprint 4.
 
 Not sized yet, to break down at planning:
 
@@ -111,7 +111,7 @@ Read from the backlog, the contract and the tests already written (R11), so plan
 3. **The `summary` artifact.** The end-to-end test expects it, and the contract lists it, but nothing writes it yet. Decide whether S3.1 adds it or it moves to another story.
    - **Agreed 2026-12-10:** S3.1 adds it.
 4. **"Every mutant killed" on NP-101.** That depends on the recording. There are now two: the team-written one and the Gemini 3.5 one (#54), which tests the exact-balance boundary and catches the seeded bug. Either may leave survivors, and a survivor would be a low `test_quality` defect (see #59 above). Decide which recording the end-to-end test uses.
-   - **Agreed 2026-12-10:** decide #59 first, then run the mutants against both recordings early in S3.1. If the Gemini 3.5 recording kills every mutant, the test uses it. If survivors remain, the test checks what #59 decides.
+   - **Agreed 2026-12-10:** under #59's option 2, a survivor on the correct change makes it inconclusive, so the end-to-end test needs a recording with no survivors on the correct change. Run the mutants against both recordings early in S3.1. Use the Gemini 3.5 recording if it kills every mutant; otherwise use the team-written one, and treat the survivor as a demo risk to fix before Week 12.
 5. **Where mutants run.** Like the generated tests, mutants need the network-isolated sandbox, so mutation testing only runs on Linux (CI and WSL2). Elsewhere it reports `not_run`.
    - **Agreed 2026-12-10:** accepted. CI, WSL2 and Team 4's Ubuntu run it; anywhere else reports `not_run`, never pass.
 
