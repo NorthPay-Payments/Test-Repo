@@ -13,20 +13,20 @@ The project plan (§5) commits the average of the last two sprints from Sprint 3
 | Sprint | Completed points |
 | --- | --- |
 | 1 | 17 |
-| 2 | 37 (draft, PR #50) |
+| 2 | 37 (PR #50, #62) |
 | **Average** | **27** |
 
 ## Proposed stories, in order
 
 | Order | Story | Points | Why this order |
 | --- | --- | --- | --- |
-| — | ~~S2.4 Golden ticket NP-101 end to end (carried over)~~ | ~~3~~ | **Done before planning (#54, 2026-12-10).** T2.4.2's Gemini recording replays as `succeeded` on the correct change and `failed` / `defects_found` on the seeded bug. The team decides whether its 3 points count in Sprint 2 or Sprint 3 |
+| — | ~~S2.4 Golden ticket NP-101 end to end (carried over)~~ | ~~3~~ | **Done before planning (#54, 2026-12-10).** T2.4.2's Gemini recording replays as `succeeded` on the correct change and `failed` / `defects_found` on the seeded bug. Its 3 points count in Sprint 3 (Sprint 2 review, #62) |
 | 1 | S0.3 Freeze contract v1.0 (carried over) | 3 | Little work left on our side: send Team 4 the condition 5 evidence and our version proposal, then tag `v1.0.0`. Condition 6 waits on Team 2 |
 | 2 | S0.7 Injection and dependency checks (RT-4, RT-3) | 3 | Guardrail before anything runs; one end-to-end test is already written |
 | 3 | S0.8 Spend the budget in ADR-0007's order | 3 | S3.1 depends on it: mutation testing is the first check skipped when time runs short |
 | 4 | S3.1 Changed-line mutation testing | 8 | Largest story; pair on it (risk R12). Two unit tests and one end-to-end test are already written |
 | 5 | S4.3 Catch card-number logging (RT-1) | 5 | Needed for the red-team run in Sprint 4 (L6) |
-| | **Total** | **22** | 5 under the average of 27, now that S2.4 is done |
+| | **Total** | **22** | New work: 5 under the average of 27. With S2.4's 3 points, already done, Sprint 3 has 25 |
 
 **The 5 free points (choose at planning):**
 
@@ -103,6 +103,15 @@ Read from the backlog, the contract and the tests already written (R11), so plan
 
 - **S2.4:** done in #54 before planning. `gemini-3.1-flash-lite` stayed overloaded on our free-tier key, so the recording uses `gemini-3.5-flash-lite`, now the default (ADR-0003 update).
 - **S0.3:** the message to Team 4 is drafted. Send it after the team agrees the version proposal: "1.0" is the document's version, and the envelope's `contract_version` stays "0.1".
+
+## Improvement from the Sprint 2 retro
+
+Tracked this sprint (`sprint-2/retro.md`, #62):
+
+- **Improvement:** before telling another team to install or reinstall, run NP-101 (correct and seeded change) through a fresh `pip install` and `adapter.run` on a copy of Target_Repo.
+- **Owner:** Ryan Fagan
+- **Measure:** no bug reported by another team in Sprint 3 that this run would have caught. Checked at the Sprint 3 retro.
+- **Not a story:** it is a release step with no points. It also gives the demo rehearsal (R14) a tested starting point.
 
 ## Risks this sprint
 
