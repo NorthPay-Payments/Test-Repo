@@ -79,7 +79,7 @@ def _make_env(
         llm=LLMConfig(
             provider="mock",
             responses_dir=responses or ROOT / "evaluation" / "recordings",
-            prompt_template=ROOT / "src" / "tester_agent" / "prompts" / "test_generation.v1.md",
+            prompt_template=ROOT / "src" / "tester_agent" / "prompts" / "test_generation.v2.md",
         ),
         artifacts=ArtifactsConfig(root=tmp_path / "artifacts"),
     )

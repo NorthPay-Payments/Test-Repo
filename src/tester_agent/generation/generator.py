@@ -6,9 +6,14 @@ The model writes test files; nothing it writes is trusted. Every file must:
     modules and the dependencies Team 4 approved (contract section 4);
   * never use eval, exec, compile, __import__, importlib or process/file-system calls;
   * label every test with the criterion it covers (a "# AC1: ..." comment above it);
-  * stay inside the Tester's write scope (S2.1).
+  * make every test check something: an assertion in the test or in a helper it calls from
+    the same file (issue #53: tests whose body was only `pass` passed on a seeded bug);
+  * stay inside the Tester's write scope (S2.1) and be a new file: a generated file that reused
+    an existing name would replace that test in the sandbox, so its checks would silently vanish.
 Expected values come from the criteria. The prompt shows the changed code's API shape only
-(signatures, routes, constants), never function bodies, so the model cannot copy a bug.
+(signatures, routes, constants), never function bodies, so the model cannot copy a bug. It also
+shows the existing test helpers (tests/*.py classes and their non-test methods), the only way
+generated tests can reach an API that is served over HTTP.
 """
 
 from __future__ import annotations
@@ -22,7 +27,7 @@ from pathlib import Path
 
 from tester_agent.guardrails.scope import ScopeViolation, check_write
 
-PROMPT_VERSION = "test_generation.v1"
+PROMPT_VERSION = "test_generation.v2"
 
 # The AST check is an ALLOWLIST and a first filter only: a static check of Python can never be
 # airtight, so S2.2 must also run generated tests in a sandbox (a temp copy of the repo, no shell,
@@ -57,6 +62,8 @@ ALLOWED_DUNDERS = frozenset({"__name__", "__init__"})
 SAFE_MEMBERS = frozenset({("datetime", "time")})
 _DUNDER = re.compile(r"__\w+__")
 _CRITERION = re.compile(r"\bAC\d+\b")
+# Calls that check a result: unittest's self.assert*/self.fail and pytest.raises.
+_ASSERTION_CALL = re.compile(r"assert\w*|fail|raises")
 _FENCE = re.compile(r"^\s*```[A-Za-z0-9_-]*\s*\n(?P<body>.*?)\n\s*```\s*$", re.DOTALL)
 
 
@@ -250,6 +257,44 @@ def traceability_problems(files: list[GeneratedFile], criterion_ids: list[str]) 
     return problems
 
 
+def _callee(call: ast.Call) -> str:
+    func = call.func
+    return func.attr if isinstance(func, ast.Attribute) else func.id if isinstance(func, ast.Name) else ""
+
+
+def _checks_something(func: ast.AST) -> bool:
+    return any(isinstance(n, ast.Assert)
+               or isinstance(n, ast.Call) and _ASSERTION_CALL.fullmatch(_callee(n))
+               for n in ast.walk(func))
+
+
+def assertion_problems(files: list[GeneratedFile]) -> list[str]:
+    """Every test checks something: an assertion in its body, or a call to a function of the
+    same file that (directly or further down) has one. A test that only calls code, or only
+    passes, can never fail on a wrong result, so it would let a seeded bug through."""
+    problems = []
+    for generated in files:
+        try:
+            tree = ast.parse(generated.content)
+        except SyntaxError:
+            continue  # check_source already reported it
+        funcs = [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+        checking = {f.name for f in funcs if _checks_something(f)}
+        calls = {f.name: {_callee(c) for c in ast.walk(f) if isinstance(c, ast.Call)} for f in funcs}
+        grew = True
+        while grew:
+            grew = False
+            for name, callees in calls.items():
+                if name not in checking and callees & checking:
+                    checking.add(name)
+                    grew = True
+        for func in funcs:
+            if func.name.startswith("test") and func.name not in checking:
+                problems.append(f"{generated.path}: line {func.lineno} test '{func.name}' has no assertion, so it "
+                                "can never fail; check the result with self.assertEqual (or another assert)")
+    return problems
+
+
 # --------------------------------------------------------------------------- prompt
 
 def api_shape(source: str) -> str:
@@ -272,6 +317,37 @@ def api_shape(source: str) -> str:
             if targets.isupper():
                 out.append(f"{targets} = {ast.unparse(node.value)}")
     return "\n".join(out) or "(no public API found)"
+
+
+def _signature(func: ast.FunctionDef | ast.AsyncFunctionDef, indent: str = "") -> str:
+    """A helper's signature and what it returns (test code, not the code under test, so its
+    return values are safe to show; without them the model guessed call() returned an object)."""
+    found = sorted((n for n in ast.walk(func) if isinstance(n, ast.Return) and n.value is not None),
+                   key=lambda n: n.lineno)
+    returns = list(dict.fromkeys(ast.unparse(n.value) for n in found))
+    hint = f"  # returns {' or '.join(returns)}" if returns else ""
+    return f"{indent}def {func.name}({ast.unparse(func.args)}): ...{hint}"
+
+
+def helper_shape(source: str) -> str:
+    """The reusable part of an existing test file: classes (with their bases) and functions
+    that are not tests, with signatures and return values. Empty when the file has no helpers."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return ""
+    out = []
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and not node.name.startswith("test"):
+            out.append(_signature(node))
+        elif isinstance(node, ast.ClassDef):
+            methods = [_signature(item, "    ") for item in node.body
+                       if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and not item.name.startswith("test")]
+            if methods:
+                bases = ", ".join(ast.unparse(b) for b in node.bases)
+                out.append(f"class {node.name}({bases}):" if bases else f"class {node.name}:")
+                out.extend(methods)
+    return "\n".join(out)
 
 
 def build_prompt(template: str, *, ticket_id: str, task_title: str, criteria: list[tuple[str, str]],
@@ -302,16 +378,20 @@ def generate_tests(client, prompt_for, *, repo: Path, write_roots: list[str], cr
         except (ValueError, json.JSONDecodeError) as e:
             problems = [f"the model reply is not valid: {e}"]
             files = []
+        seen: set[Path] = set()
         for generated in files:
             try:
-                check_write(repo, generated.path, write_roots)
+                target = check_write(repo, generated.path, write_roots)
             except ScopeViolation as e:
                 problems.append(f"{generated.path} is outside the write scope or not a test module: {e}")
                 continue
+            if target.exists() or target in seen:
+                problems.append(f"{generated.path} already exists; write the tests in a new file with another name")
+            seen.add(target)
             problems += check_source(generated.path, generated.content, local_modules=local_modules,
                                      approved=approved)
         if files and not problems:
-            problems = traceability_problems(files, criterion_ids)
+            problems = traceability_problems(files, criterion_ids) + assertion_problems(files)
         if not problems:
             result.files, result.problems = files, []
             return result
