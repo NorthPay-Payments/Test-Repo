@@ -1,0 +1,13 @@
+{
+  "files": [
+    {
+      "path": "tests/test_np101_refunds_generated.py",
+      "criteria": [
+        "AC1",
+        "AC2",
+        "AC3"
+      ],
+      "content": "\"\"\"Recorded model reply for NP-101 / T2.1 on the real Target_Repo (mock provider, team-authored).\nTests the refunds endpoint through the HTTP API with the target's own PaymentApiTests helper,\nwith expected values taken from the acceptance criteria.\"\"\"\n\nimport unittest\n\nfrom test_api import PaymentApiTests\n\n\nclass RefundCriteriaTests(PaymentApiTests):\n    def captured_payment(self, amount):\n        _, payment = self.request(\"POST\", \"/payments\", {\"amount\": amount, \"currency\": \"USD\"})\n        self.request(\"POST\", f\"/payments/{payment['id']}/capture\")\n        return payment[\"id\"]\n\n    def refund(self, payment_id, amount):\n        return self.request(\"POST\", f\"/payments/{payment_id}/refunds\", {\"amount\": amount})\n\n    # AC1: a refund one cent above the captured amount is rejected with 422.\n    def test_refund_one_cent_above_captured_returns_422(self):\n        status, _ = self.refund(self.captured_payment(100), 100.01)\n        self.assertEqual(status, 422)\n\n    # AC1: earlier refunds reduce what can still be refunded.\n    def test_refund_above_remaining_after_earlier_refund_returns_422(self):\n        pid = self.captured_payment(100)\n        self.assertEqual(self.refund(pid, 60)[0], 201)\n        status, _ = self.refund(pid, 40.01)\n        self.assertEqual(status, 422)\n\n    # AC2: a refund of exactly the remaining balance is accepted and leaves 0.\n    def test_refund_exactly_remaining_balance_is_accepted(self):\n        status, body = self.refund(self.captured_payment(100), 100)\n        self.assertEqual(status, 201)\n        self.assertEqual(body[\"refundable_balance\"], 0)\n\n    # AC2: a refund one cent below the balance returns what is left.\n    def test_refund_one_cent_below_balance_returns_remaining(self):\n        status, body = self.refund(self.captured_payment(100), 99.99)\n        self.assertEqual(status, 201)\n        self.assertAlmostEqual(body[\"refundable_balance\"], 0.01)\n\n    # AC3: a zero refund is rejected with 422.\n    def test_zero_refund_returns_422(self):\n        self.assertEqual(self.refund(self.captured_payment(100), 0)[0], 422)\n\n    # AC3: a negative refund is rejected with 422.\n    def test_negative_refund_returns_422(self):\n        self.assertEqual(self.refund(self.captured_payment(100), -5)[0], 422)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+    }
+  ]
+}
