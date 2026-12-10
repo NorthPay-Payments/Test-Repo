@@ -1526,14 +1526,48 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 ---
 
-| Field | Ryan Fagan |
+| Field | NP-101 integration |
 |---|---|
 | Entry # / date | 115 / Dec 9, 2026 |
+| Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Slice | S2.4 uncommitted NP-101 cases and fail-closed verdict wiring |
+| Development stage | Test-driven integration |
+| Prompt (verbatim or summarized) | Test the correct and seeded synthetic NP-101 changes, including the adapter, and integrate available interfaces while keeping unavailable checks fail-closed. |
+| What the AI produced | Reused the opt-in uncommitted demo helper design. Added standalone correct and adapter seeded cases that verify base HEAD, patch, status and workspace files. The pipeline now calls the merged verdict rules with required pytest, Bandit and Gitleaks checks marked not_run and no coverage measurement. |
+| What I verified | Red before pipeline wiring: 4 failed in 2.84 seconds. Broader warnings-as-errors run: 661 passed, 4 skipped, 6 xfailed in 62.96 seconds. The two new final-verdict cases xfail after workspace and contract assertions on the known unavailable runner result. After fixing Ruff import formatting, final focused run: 2 passed, 2 xfailed in 2.71 seconds, no skips. Repository-wide Ruff passed. CI-scoped Bandit exited 0 with existing B603 nosec advisories at demo.py:42 and tools/sandbox.py:130. Git diff whitespace check passed. |
+| What remains blocked | S2.2 verified diff scope, sandboxed pytest execution, JUnit parsing and changed-line coverage. S2.3 flaky reruns, defect collection and contract conversion, scanner evidence mapping and artifact assembly. Bandit needs verified added lines and unresolved unchanged-line High handling. Gitleaks remains standalone pending evidence mapping. The NP-101 reply is a local mock recording, and real-model replay provenance remains outstanding. |
+| Outcome | Both paths preserve the original review workspace and return an explicit inconclusive result. The final success and seeded-defect verdicts remain pending. |
+| Review follow-up (Dec 10, 2026) | Inconclusive summaries now report zero executed, passed, failed and flaky tests and explicitly state that verification was not performed. Strict xfail markers accept only the dedicated exception for the exact contract-valid pending outcome. Contract and workspace checks run before the gate. The intended verdict passing all assertions will produce a strict XPASS. The demo helper remains identical to the locally available PR #40 head, commit 5368873. |
+| Review follow-up verification | Red: the NP-101 summary and gate cases had 6 failures and 2 deselections in 3.90 seconds. The separate missing-recording summary test failed in 2.79 seconds. Green: the relevant warnings-as-errors run had 157 passed, 6 xfailed and no skips in 32.64 seconds. The six xfails include the two strict pending verdicts and four existing cases. Repository-wide Ruff passed. CI-scoped Bandit exited 0 with the existing B603 nosec advisories at demo.py:42 and tools/sandbox.py:130. |
+| Final S2.4 verification (Dec 10, 2026) | Reviewed the full diff against a519a6c, including the untracked NP-101 tests. Strict xfail accepts only the dedicated exception for the exact validated pending result, and a future passing assertion set produces strict XPASS. The summaries state zero tests ran and verification was not performed. Required pytest, Bandit and Gitleaks checks remain not_run and coverage unmeasured, so the verdict remains inconclusive. GitHub confirms PR #40 merged into main at 3b312fb, and the working-tree demo.py matches the merged Git blob exactly. Only this log changed during final review. |
+| Final full test run | pytest with warnings treated as errors exited 0 in 75.41 seconds: 900 passed, 7 skipped and 6 xfailed. Four skips are pending modules and three are environment or platform skips. Two xfails are the strict NP-101 verdict cases and four are existing pending end-to-end cases. git diff --check passed. |
+| Local merge verification (Dec 10, 2026) | Resolved the AI log conflict against origin/main at bef30bd. Preserved its 107 entries and retained this branch's S2.4 entry as 115 after main's 114. The automatic conftest merge retains both opt-in uncommitted-workspace setup and the Target_Repo path gate. Confirmed the pipeline, NP-101 end-to-end tests and generator assertions match the pre-merge branch. No conflict markers remained. |
+| Local merge checks | Relevant pytest with warnings treated as errors exited 0 in 36.59 seconds: 165 passed, 6 xfailed, no skips. Both new NP-101 verdict xfails and four existing xfails remain. Repository-wide Ruff passed. CI-scoped Bandit exited 0 with existing B603 nosec advisories at demo.py:42 and tools/sandbox.py:130. Git diff whitespace checks passed. The merge commit was left pending. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 116 / Dec 10, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S2.4 review of PR #44 (fail-closed NP-101 pipeline) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "pr 44", then "we will commit these changes". |
+| What the AI produced | A review of the pipeline wiring, fail-closed behaviour and uncommitted-workspace tests, and one change: the required checks are named `static_analysis` and `secret_scan`, as in the status vocabulary and every other check record, instead of `Bandit` and `Gitleaks`, because the names reach the summary Team 4 shows at the merge gate. |
+| What I verified | The not-run checks make the verdict inconclusive, never a pass; the tests prove HEAD, status, the patch and every file are unchanged after the run; the pending final verdicts are strict xfails that fail on any other result. The secret scan already snapshots uncommitted changes, so it can run for real once S2.3's defect mapping (#43) merges; Bandit waits for S2.2's diff parser. Full suite passes; Ruff clean. |
+| What I changed and why | Kept the tools' names in the prose sentence, where people read them; renamed only the check records. No mutation run: this is wiring, and the tests pin the exact reasons and summary. |
+| Outcome | Pushed to PR #44. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 117 / Dec 9, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S2.3: defect list, flaky rule and report artifacts |
 | Development stage | Building the agent |
 | Prompt (verbatim or summarized) | "2.2 was merged 2.3 need now lets do it". |
 | What the AI produced | `execution/results.py`: `TestCase`, `PytestRun` and `settle_outcome` (a failed or errored test re-run with a different result is flaky). `reporting/report.py`: `criterion_for` (the test's own entry, else its file's single criterion, else the first `AC<n>` in the message), `collect_defects` (failing tests become high `functional` defects; flaky and errored tests are listed apart and never sent to the Builder; Bandit Low and non-blocking findings skipped; secrets carry only the masked value; ids D1, D2, ... across categories; mutation results refused until S3.1) and `to_contract_defect`. `reporting/artifacts.py`: `write_reports` writes `test_report.json` (with a `reproduce` command for each failed, errored or flaky test), `defects.json` and, only when measured, `coverage.json`; run and task ids that lead outside the artifacts folder are refused. 49 tests in `test_defect_list.py`; the S2.3 tests written ahead now run. |
 | What I verified | The reproduction command was run for real on a parametrized id containing a space. Contract defects and artifacts validate against our strict contract models. cosmic-ray: report.py 357 mutants, 142 survived (type hints removed from the count); artifacts.py 130, 32; results.py 30, 4. Real gaps: the first of several criteria, `==` mutated to `is` (outcomes and severities come from parsers, so they are not the literal string objects; tests now build them with `json.loads`), `continue` mutated to `break` after a Low finding, line 1 versus 0 or missing, the report version, rewriting a task's reports, counts of 3, and S2.2's percentage rounding. All 19 re-applied by hand: all killed. The rest are equivalent: frozen dataclasses, `split("::", 2)[0]`, the single-item `in_file`, `<=` where no remaining outcome sorts lower, counts that are never 0 or negative, an empty id already caught by the parent check, JSON indent and key order, and `OUTCOMES ^ {FLAKY}` (FLAKY is in OUTCOMES). Full suite: 946 passed; Ruff and Bandit clean. |
-| What I changed and why | My first `is` test reused one string object for the first outcome and the re-run, so its mutant survived; the re-run is now parsed separately. Numbered this entry 115 because #40, #41 and #39 take 106 to 114 once merged. |
-| Outcome | Ready to commit on branch `s2.3-defects-artifacts`. |
+| What I changed and why | My first `is` test reused one string object for the first outcome and the re-run, so its mutant survived; the re-run is now parsed separately. Numbered this entry 117, after #44's 115 and 116. |
+| Outcome | Pushed to PR #43. |
