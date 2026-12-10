@@ -1346,7 +1346,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 102 (provisional; open PRs #38–#41 hold 95–101) / Dec 10, 2026 |
+| Entry # / date | 102 / Dec 10, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S0.3: refresh the pinned copy of Team 4's `contract.py` (ADR 0001 check of 2026-12-08) |
 | Development stage | Integrating with other teams |
@@ -1557,3 +1557,31 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | The not-run checks make the verdict inconclusive, never a pass; the tests prove HEAD, status, the patch and every file are unchanged after the run; the pending final verdicts are strict xfails that fail on any other result. The secret scan already snapshots uncommitted changes, so it can run for real once S2.3's defect mapping (#43) merges; Bandit waits for S2.2's diff parser. Full suite passes; Ruff clean. |
 | What I changed and why | Kept the tools' names in the prose sentence, where people read them; renamed only the check records. No mutation run: this is wiring, and the tests pin the exact reasons and summary. |
 | Outcome | Pushed to PR #44. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 117 / Dec 9, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S2.3: defect list, flaky rule and report artifacts |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "2.2 was merged 2.3 need now lets do it". |
+| What the AI produced | `execution/results.py`: `TestCase`, `PytestRun` and `settle_outcome` (a failed or errored test re-run with a different result is flaky). `reporting/report.py`: `criterion_for` (the test's own entry, else its file's single criterion, else the first `AC<n>` in the message), `collect_defects` (failing tests become high `functional` defects; flaky and errored tests are listed apart and never sent to the Builder; Bandit Low and non-blocking findings skipped; secrets carry only the masked value; ids D1, D2, ... across categories; mutation results refused until S3.1) and `to_contract_defect`. `reporting/artifacts.py`: `write_reports` writes `test_report.json` (with a `reproduce` command for each failed, errored or flaky test), `defects.json` and, only when measured, `coverage.json`; run and task ids that lead outside the artifacts folder are refused. 49 tests in `test_defect_list.py`; the S2.3 tests written ahead now run. |
+| What I verified | The reproduction command was run for real on a parametrized id containing a space. Contract defects and artifacts validate against our strict contract models. cosmic-ray: report.py 357 mutants, 142 survived (type hints removed from the count); artifacts.py 130, 32; results.py 30, 4. Real gaps: the first of several criteria, `==` mutated to `is` (outcomes and severities come from parsers, so they are not the literal string objects; tests now build them with `json.loads`), `continue` mutated to `break` after a Low finding, line 1 versus 0 or missing, the report version, rewriting a task's reports, counts of 3, and S2.2's percentage rounding. All 19 re-applied by hand: all killed. The rest are equivalent: frozen dataclasses, `split("::", 2)[0]`, the single-item `in_file`, `<=` where no remaining outcome sorts lower, counts that are never 0 or negative, an empty id already caught by the parent check, JSON indent and key order, and `OUTCOMES ^ {FLAKY}` (FLAKY is in OUTCOMES). Full suite: 946 passed; Ruff and Bandit clean. |
+| What I changed and why | My first `is` test reused one string object for the first outcome and the re-run, so its mutant survived; the re-run is now parsed separately. Numbered this entry 117, after #44's 115 and 116. |
+| Outcome | Pushed to PR #43. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 118 / Dec 10, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S2.3: re-run loop for flaky tests and the result summary |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "i ment implment whatever left is needed for s2.3". |
+| What the AI produced | `execution/results.rerun_failures`: re-runs each failed or errored test up to `flaky_reruns` times through a "run these tests once" function that S2.2's runner (T2.2.2) will provide, stops re-running a test once it is flaky, and settles each outcome with `settle_outcome`; a test missing from a re-run's results gains no re-run, so missing evidence never turns a failure into flaky. `reporting/report.build_summary`: the `outputs.summary` text the contract asks for, with outcome counts, flaky and errored tests listed apart from defects (five names, then a count), changed-line coverage or "not measured", defects by category, and every check with its status. 22 new tests, with a fake runner. |
+| What I verified | cosmic-ray: results.py 57 mutants, 6 survived, all equivalent (type hints; `break` vs `continue` once nothing is left to re-run; `is not FLAKY` and `< FLAKY` where a test still being re-run can only be failed or error). report.py 508 mutants, 145 survived; in the new code 4 were real (the five-name limit at exactly five, the remaining count with 12 names where `-`, `%` and `^` differ, and "0 tests" for an empty run), now tested and re-applied by hand: all killed; the rest are type hints or `outcome` comparisons against constants from the same module. Full suite passes; Ruff and Bandit clean. |
+| What I changed and why | Took a re-run function instead of calling pytest, so S2.3 does not wait on S2.2's runner and the rule is tested without a sandbox. My first five-name test expected the wrong list; the code was right, so the test was fixed before re-applying mutants. |
+| Outcome | Pushed to PR #43. S2.2's runner must call `rerun_failures`, and S2.4's wiring must use `build_summary`. |
