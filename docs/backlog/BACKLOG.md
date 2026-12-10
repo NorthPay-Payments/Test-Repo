@@ -414,7 +414,7 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 - WHEN the baseline suite is green, THE SYSTEM SHALL generate mutants on changed lines only, each flipping one comparison, arithmetic or boolean operator, or shifting one numeric constant by its smallest unit (for example 500 → 501), and keeping indentation.
 - THE SYSTEM SHALL NOT mutate operators or numbers inside strings.
 - WHILE the baseline suite is failing, THE SYSTEM SHALL skip mutation testing and report it as `not_run`.
-- IF a mutant survives, THEN THE SYSTEM SHALL report a low-severity `test_quality` defect that does not fail the verdict.
+- IF a mutant on a changed line survives, THEN THE SYSTEM SHALL return `needs_clarification` with verdict `inconclusive`, and SHALL list each survivor with its line and operator swap (ADR-0004, #59).
 - WHEN a mutant run exceeds the per-mutant timeout, THE SYSTEM SHALL stop it and count it as timed out.
 - WHEN `max_mutants` is reached, THE SYSTEM SHALL report the run as partial and SHALL NOT extrapolate a score.
 - THE SYSTEM SHALL run mutation testing after all required checks, and SHALL restore the original file after every mutant, even on error.

@@ -1837,3 +1837,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I changed and why | The git tests pin `core.autocrlf=false`: on this Windows machine git rewrote line endings on `git apply`, which would have tested the machine instead of the patch. A helper method in a test was renamed from `_captured` to `captured`, because generated-test rules refuse private names. |
 | Outcome | PR into main, on top of #64. |
 
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 136 / Dec 10, 2026 |
+| Tool / model | Claude Code (Claude Opus 5.5) |
+| Task / story | Issue #59: record what a surviving mutant does to the verdict (ADR-0004, S3.1) |
+| Development stage | Design |
+| Prompt (verbatim or summarized) | "close 59" (the team chose option 2 at Sprint 3 planning; the issue stayed open until ADR-0004 recorded it). |
+| What the AI produced | An "Update 2026-12-10" section in ADR-0004: a survivor on a changed line makes the run `needs_clarification` / `inconclusive`, with why, the option not chosen, the cost (equivalent mutants) and the later S3.2 story. The ADR's consequence line and S3.1's acceptance criterion now say the same. |
+| What I verified | The wording matches the decision comment on #59 and the Sprint 3 plan. No code changes: S3.1 is not built yet, so no test changes. |
+| What I changed and why | Kept ADR-0004's status Proposed, because the mutator itself is still to be built and benchmarked (L3). |
+| Outcome | PR into main; closes #59. |
+
