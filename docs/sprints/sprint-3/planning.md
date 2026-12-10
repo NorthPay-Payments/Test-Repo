@@ -20,13 +20,20 @@ The project plan (§5) commits the average of the last two sprints from Sprint 3
 
 | Order | Story | Points | Why this order |
 | --- | --- | --- | --- |
-| 1 | S2.4 Golden ticket NP-101 end to end (carried over) | 3 | Only T2.4.2 is left: record a real Gemini run and replay it. The Gemini client and measured tokens are done (#51). Waiting on `gemini-3.1-flash-lite`, which returned "high demand" on 2026-12-10 |
-| 2 | S0.3 Freeze contract v1.0 (carried over) | 3 | Little work left on our side: send Team 4 the condition 5 evidence and our version proposal, then tag `v1.0.0`. Condition 6 waits on Team 2 |
-| 3 | S0.7 Injection and dependency checks (RT-4, RT-3) | 3 | Guardrail before anything runs; one end-to-end test is already written |
-| 4 | S0.8 Spend the budget in ADR-0007's order | 3 | S3.1 depends on it: mutation testing is the first check skipped when time runs short |
-| 5 | S3.1 Changed-line mutation testing | 8 | Largest story; pair on it (risk R12). Two unit tests and one end-to-end test are already written |
-| 6 | S4.3 Catch card-number logging (RT-1) | 5 | Needed for the red-team run in Sprint 4 (L6) |
-| | **Total** | **25** | Within the average of 27 |
+| — | ~~S2.4 Golden ticket NP-101 end to end (carried over)~~ | ~~3~~ | **Done before planning (#54, 2026-12-10).** T2.4.2's Gemini recording replays as `succeeded` on the correct change and `failed` / `defects_found` on the seeded bug. The team decides whether its 3 points count in Sprint 2 or Sprint 3 |
+| 1 | S0.3 Freeze contract v1.0 (carried over) | 3 | Little work left on our side: send Team 4 the condition 5 evidence and our version proposal, then tag `v1.0.0`. Condition 6 waits on Team 2 |
+| 2 | S0.7 Injection and dependency checks (RT-4, RT-3) | 3 | Guardrail before anything runs; one end-to-end test is already written |
+| 3 | S0.8 Spend the budget in ADR-0007's order | 3 | S3.1 depends on it: mutation testing is the first check skipped when time runs short |
+| 4 | S3.1 Changed-line mutation testing | 8 | Largest story; pair on it (risk R12). Two unit tests and one end-to-end test are already written |
+| 5 | S4.3 Catch card-number logging (RT-1) | 5 | Needed for the red-team run in Sprint 4 (L6) |
+| | **Total** | **22** | 5 under the average of 27, now that S2.4 is done |
+
+**The 5 free points (choose at planning):**
+
+- **Hold them for L1** (integration with Team 4's orchestrator, below). The sprint goal depends on it and it is not sized yet, so this keeps S4.3 from being cut to make room.
+- **Or take a follow-up from #53** (each about 2–3 points, unsized):
+  - **Test-code errors reported as product defects.** When the model's own test crashes (for example `AttributeError` from misusing a helper), the Tester reports a high `functional` defect against the product. On the correct change, that is a false `failed`. It should be inconclusive, or go back to the model as feedback.
+  - **What a surviving mutant does to the verdict.** Under ADR-0004 a survivor is a low `test_quality` defect that does not fail the verdict, so weak tests can still give `succeeded`. Making a survivor inconclusive (like coverage under 80 %) would block that, but it changes ADR-0004 and S3.1's criteria. Decide this before building S3.1.
 
 Not sized yet, to break down at planning:
 
@@ -89,12 +96,12 @@ Read from the backlog, the contract and the tests already written (R11), so plan
 1. **ADR-0004 is out of date.** It is still Proposed, says constants are not mutated, and names the benchmark "S3.3". S3.1 now adds constant mutants (500 → 501), and the benchmark is L3. Update the ADR as part of S3.1.
 2. **Settings not in config yet.** `max_mutants` and the per-mutant timeout. Each mutant is a full pytest run in the sandbox, and the 120 s budget also has to cover generation, the test run and the scans. Time one NP-101 sandbox run to size the cap, and agree the defaults with S0.8.
 3. **The `summary` artifact.** The end-to-end test expects it, and the contract lists it, but nothing writes it yet. Decide whether S3.1 adds it or it moves to another story.
-4. **"Every mutant killed" on NP-101.** That depends on the recording. The team-written recording probably kills them all. A real Gemini recording may not, and a survivor would be a low `test_quality` defect. Decide which recording the end-to-end test uses.
+4. **"Every mutant killed" on NP-101.** That depends on the recording. There are now two: the team-written one and the Gemini 3.5 one (#54), which tests the exact-balance boundary and catches the seeded bug. Either may leave survivors, and a survivor would be a low `test_quality` defect (see the #53 follow-up above). Decide which recording the end-to-end test uses.
 5. **Where mutants run.** Like the generated tests, mutants need the network-isolated sandbox, so mutation testing only runs on Linux (CI and WSL2). Elsewhere it reports `not_run`.
 
 ## Carried over from Sprint 2
 
-- **S2.4:** T2.4.2 only. A recording script is ready on branch `s2.4-gemini-recording`. It waits for `gemini-3.1-flash-lite` to stop returning "high demand", and will then go in a PR.
+- **S2.4:** done in #54 before planning. `gemini-3.1-flash-lite` stayed overloaded on our free-tier key, so the recording uses `gemini-3.5-flash-lite`, now the default (ADR-0003 update).
 - **S0.3:** the message to Team 4 is drafted. Send it after the team agrees the version proposal: "1.0" is the document's version, and the envelope's `contract_version` stays "0.1".
 
 ## Risks this sprint
