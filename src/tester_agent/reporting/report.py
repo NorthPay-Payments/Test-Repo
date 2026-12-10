@@ -15,7 +15,8 @@ the shared status that Team 4 routes on (contract section 5). The rules, first m
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable, Sequence
+import re
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 PASS, FAIL, INCONCLUSIVE = "pass", "fail", "inconclusive"
@@ -132,6 +133,105 @@ def status_for_verdict(verdict: str) -> str:
 def error_code_for_verdict(verdict: str) -> str | None:
     """The first error code Team 4 routes on: ``defects_found`` retries the Builder."""
     return _FIRST_ERROR_CODE[_known(verdict)]
+
+
+# --------------------------------------------------------------------------- defect list (T2.3.2)
+
+_CRITERION = re.compile(r"\bAC\d+\b")
+_PARAMS = re.compile(r"\[.*\]$")  # a parametrized test id, e.g. test_exact[0.00]
+_EVIDENCE_LIMIT = 500  # characters of a failure message kept in a defect
+
+
+@dataclass(frozen=True)
+class DefectList:
+    """What one run found. ``defects`` feed the verdict and go back to the Builder; ``flaky``
+    and ``errored`` tests are not defects, and each makes the verdict inconclusive."""
+
+    defects: list[Finding]
+    flaky: list[str]
+    errored: list[str]
+
+
+def criterion_for(nodeid: str, mapping: Mapping[str, Sequence[str]], message: str) -> str | None:
+    """The criterion a test covers: its own entry in ``mapping`` (a parametrized id uses its
+    base test), else its file's entry when that names exactly one criterion, else the first
+    ``AC<n>`` in the failure message. ``mapping`` holds test ids and file paths, from S1.2's
+    ``# AC1`` comments and each generated file's ``criteria``."""
+    base = _PARAMS.sub("", nodeid)
+    if mapping.get(base):
+        return mapping[base][0]
+    in_file = mapping.get(base.split("::", 1)[0]) or []
+    if len(in_file) == 1:
+        return in_file[0]
+    found = _CRITERION.search(message or "")
+    return found.group(0) if found else None
+
+
+def collect_defects(run, mapping: Mapping[str, Sequence[str]], static: Mapping | None,
+                    secrets: Mapping | None, mutation: Mapping | None) -> DefectList:
+    """Turn one run's results into findings, in a fixed order: failing tests, then Bandit,
+    then secrets. ``run`` is S2.2's ``PytestRun`` (None when the tests did not run);
+    ``static`` and ``secrets`` are the S4.2 and S4.1 results.
+
+    - A test that failed on every run is a high ``functional`` defect, traced to its criterion.
+    - A flaky test, or one that errored (setup or collection broke, which may be the Tester's
+      fault), is listed apart and never sent to the Builder as a defect.
+    - Bandit: Low is never a defect. When S4.2 classified the findings against added lines,
+      only those marked ``blocking`` are, so code the change did not touch is not blamed on it.
+    - Every secret finding is a defect, carrying only the masked value.
+    """
+    if mutation is not None:
+        # S3.1 defines the mutation result; until then refuse rather than ignore it silently.
+        raise ValueError("mutation results are not supported until S3.1")
+    findings: list[Finding] = []
+    flaky: list[str] = []
+    errored: list[str] = []
+
+    def add(severity: str, category: str, title: str, criterion: str | None, location: str | None,
+            evidence: str) -> None:
+        findings.append(Finding(f"D{len(findings) + 1}", severity, category, title, criterion, location,
+                                (evidence or "")[:_EVIDENCE_LIMIT]))
+
+    for case in (run.cases if run is not None else []):
+        if case.outcome == "flaky":
+            flaky.append(case.nodeid)
+        elif case.outcome == "error":
+            errored.append(case.nodeid)
+        elif case.outcome == "failed":
+            add("high", "functional", f"Test fails: {case.nodeid}",
+                criterion_for(case.nodeid, mapping, case.message), _location(case.file, case.line), case.message)
+    for item in (static or {}).get("findings", []):
+        if item["severity"] == "low" or not item.get("blocking", True):
+            continue
+        add(item["severity"], "security", f"Bandit {item['rule']}: {item.get('message') or item['rule']}",
+            None, _location(item.get("file"), item.get("line")),
+            f"{item['severity']} severity, {item.get('confidence', 'unknown')} confidence")
+    for item in (secrets or {}).get("findings", []):
+        add(item["severity"], "secret", f"Secret in the change: {item['rule']}", None,
+            _location(item.get("file"), item.get("line")), f"masked: {item.get('masked', '[redacted]')}")
+    return DefectList(findings, flaky, errored)
+
+
+def to_contract_defect(finding: Finding) -> dict:
+    """The contract defect, which is also the Builder's ``repair_context`` shape (Team 4 passes it
+    on unchanged): ``id``, ``severity``, ``description`` and, when known, ``file`` and ``line``.
+    The description starts with the category and criterion, e.g. ``[functional][AC2]``."""
+    tags = f"[{finding.category}]" + (f"[{finding.criterion}]" if finding.criterion else "")
+    defect = {"id": finding.id, "severity": finding.severity,
+              "description": f"{tags} {finding.title}. Evidence: {finding.evidence}".strip()}
+    if finding.location:
+        file, _, line = finding.location.rpartition(":")
+        if file and line.isdigit() and int(line) >= 1:
+            defect["file"], defect["line"] = file, int(line)
+        else:
+            defect["file"] = finding.location
+    return defect
+
+
+def _location(file: str | None, line: int | None) -> str | None:
+    if not file:
+        return None
+    return f"{file}:{line}" if isinstance(line, int) and line >= 1 else file
 
 
 def _known(verdict: str) -> str:

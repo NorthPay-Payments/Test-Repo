@@ -1346,7 +1346,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 102 (provisional; open PRs #38–#41 hold 95–101) / Dec 10, 2026 |
+| Entry # / date | 102 / Dec 10, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S0.3: refresh the pinned copy of Team 4's `contract.py` (ADR 0001 check of 2026-12-08) |
 | Development stage | Integrating with other teams |
@@ -1523,3 +1523,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Compared the current sequence against local main `40cd9d1`, adapter, pipeline, generation and logging paths and the revised DFDs and architecture. Compared the three intended Mermaid blocks before and after and ran `git diff --check`. The user manually previewed the Level 0 and Level 1 DFDs and the capability and technology architecture views. The user also reported successfully previewing all four Tester sequence diagrams and confirmed that the revised Part A sequence rendered successfully in a follow-up manual preview. These previews covered the diagram views. Review of the final integrated ADD remains pending. Codex did not render the updated sequence or rerun runtime tests. |
 | What I changed and why | Preserved the intended continuation conditions and kept pre-model result mapping, Gitleaks workspace integration and unchanged-line High Bandit reporting open. |
 | Outcome | Current implementation sequence updated locally. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 115 / Dec 9, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S2.3: defect list, flaky rule and report artifacts |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "2.2 was merged 2.3 need now lets do it". |
+| What the AI produced | `execution/results.py`: `TestCase`, `PytestRun` and `settle_outcome` (a failed or errored test re-run with a different result is flaky). `reporting/report.py`: `criterion_for` (the test's own entry, else its file's single criterion, else the first `AC<n>` in the message), `collect_defects` (failing tests become high `functional` defects; flaky and errored tests are listed apart and never sent to the Builder; Bandit Low and non-blocking findings skipped; secrets carry only the masked value; ids D1, D2, ... across categories; mutation results refused until S3.1) and `to_contract_defect`. `reporting/artifacts.py`: `write_reports` writes `test_report.json` (with a `reproduce` command for each failed, errored or flaky test), `defects.json` and, only when measured, `coverage.json`; run and task ids that lead outside the artifacts folder are refused. 49 tests in `test_defect_list.py`; the S2.3 tests written ahead now run. |
+| What I verified | The reproduction command was run for real on a parametrized id containing a space. Contract defects and artifacts validate against our strict contract models. cosmic-ray: report.py 357 mutants, 142 survived (type hints removed from the count); artifacts.py 130, 32; results.py 30, 4. Real gaps: the first of several criteria, `==` mutated to `is` (outcomes and severities come from parsers, so they are not the literal string objects; tests now build them with `json.loads`), `continue` mutated to `break` after a Low finding, line 1 versus 0 or missing, the report version, rewriting a task's reports, counts of 3, and S2.2's percentage rounding. All 19 re-applied by hand: all killed. The rest are equivalent: frozen dataclasses, `split("::", 2)[0]`, the single-item `in_file`, `<=` where no remaining outcome sorts lower, counts that are never 0 or negative, an empty id already caught by the parent check, JSON indent and key order, and `OUTCOMES ^ {FLAKY}` (FLAKY is in OUTCOMES). Full suite: 946 passed; Ruff and Bandit clean. |
+| What I changed and why | My first `is` test reused one string object for the first outcome and the re-run, so its mutant survived; the re-run is now parsed separately. Numbered this entry 115 because #40, #41 and #39 take 106 to 114 once merged. |
+| Outcome | Ready to commit on branch `s2.3-defects-artifacts`. |

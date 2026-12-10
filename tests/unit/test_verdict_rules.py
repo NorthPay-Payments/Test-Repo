@@ -298,3 +298,7 @@ def test_the_config_threshold_is_used_as_it_is():
 def test_the_reason_shows_coverage_as_a_percentage():
     reasons = decide_verdict(GREEN, [], 0.7999, 0.8, 0, [])[1]
     assert reasons == ["changed-line coverage 79.99 % is below 80 %"]
+
+
+def test_the_percentage_is_rounded_to_two_decimals():
+    assert decide_verdict(GREEN, [], 0.79994, 0.8, 0, [])[1] == ["changed-line coverage 79.99 % is below 80 %"]
