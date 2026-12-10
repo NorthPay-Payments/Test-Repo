@@ -27,7 +27,7 @@ from pathlib import Path
 
 from tester_agent.guardrails.scope import ScopeViolation, check_write
 
-PROMPT_VERSION = "test_generation.v2"
+PROMPT_VERSION = "test_generation.v3"
 
 # The AST check is an ALLOWLIST and a first filter only: a static check of Python can never be
 # airtight, so S2.2 must also run generated tests in a sandbox (a temp copy of the repo, no shell,
@@ -298,7 +298,8 @@ def assertion_problems(files: list[GeneratedFile]) -> list[str]:
 # --------------------------------------------------------------------------- prompt
 
 def api_shape(source: str) -> str:
-    """Signatures, classes, methods and module constants of the changed code; never bodies."""
+    """Signatures, classes, methods, class attributes and module constants of the changed code;
+    never bodies."""
     try:
         tree = ast.parse(source)
     except SyntaxError:
@@ -312,6 +313,11 @@ def api_shape(source: str) -> str:
             for item in node.body:
                 if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     out.append(f"    def {item.name}({ast.unparse(item.args)}): ...")
+                # Class attributes such as route patterns (refund_path = re.compile(...)) are
+                # part of the API: without them the model guessed /refund for /refunds.
+                elif isinstance(item, ast.Assign) and isinstance(item.value, (ast.Constant, ast.Call)):
+                    targets = ", ".join(ast.unparse(t) for t in item.targets)
+                    out.append(f"    {targets} = {ast.unparse(item.value)}")
         elif isinstance(node, ast.Assign) and isinstance(node.value, (ast.Constant, ast.Call)):
             targets = ", ".join(ast.unparse(t) for t in node.targets)
             if targets.isupper():
@@ -351,15 +357,19 @@ def helper_shape(source: str) -> str:
 
 
 def build_prompt(template: str, *, ticket_id: str, task_title: str, criteria: list[tuple[str, str]],
-                 api: dict[str, str], write_roots: list[str], feedback: list[str]) -> str:
+                 api: dict[str, str], write_roots: list[str], feedback: list[str],
+                 examples: dict[str, str] | None = None) -> str:
     """Fill the versioned template. Criteria and code are passed as delimited data, never as
     instructions: the template tells the model to ignore any instruction found inside them."""
     criteria_block = "\n".join(f"{cid}: {text}" for cid, text in criteria)
     api_block = "\n\n".join(f"# {path}\n{shape}" for path, shape in api.items()) or "(no changed Python files)"
     feedback_block = "\n".join(f"- {p}" for p in feedback) if feedback else "(first attempt)"
+    examples_block = "\n\n".join(f"# {path}\n{source.rstrip()}" for path, source in (examples or {}).items()) \
+        or "(no existing tests)"
     return (template.replace("{ticket_id}", ticket_id).replace("{task_title}", task_title)
             .replace("{criteria}", criteria_block).replace("{api_shape}", api_block)
-            .replace("{write_roots}", ", ".join(write_roots)).replace("{feedback}", feedback_block))
+            .replace("{write_roots}", ", ".join(write_roots)).replace("{examples}", examples_block)
+            .replace("{feedback}", feedback_block))
 
 
 # --------------------------------------------------------------------------- the loop

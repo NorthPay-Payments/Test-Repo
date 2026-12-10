@@ -48,7 +48,7 @@ northpay-tester-agent/
 │   ├── samples/output/            Sample results, one per status
 │   └── upstream/                  Builder contract (what the Tester consumes)
 ├── src/tester_agent/
-│   ├── prompts/test_generation.v*.md  Versioned prompts for test generation (v2 in use; shipped in the package)
+│   ├── prompts/test_generation.v*.md  Versioned prompts for test generation (v3 in use; shipped in the package)
 │   ├── pipeline.py                End-to-end flow: input → tests → checks → report
 │   ├── cli.py                     Command-line entry point
 │   ├── config.py                  Loads trusted configuration

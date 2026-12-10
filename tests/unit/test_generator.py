@@ -258,7 +258,9 @@ def test_the_model_sees_the_projects_api_but_not_its_code(correct_env, monkeypat
     assert result.errors[0].code == "sandbox_unavailable" and len(prompts) == 1
     prompt = prompts[0]
     assert "def create_server(" in prompt and "class Handler:" in prompt and "def refund(self, payment_id): ..." in prompt
-    assert "amount > remaining" not in prompt and "refundable_balance" not in prompt  # bodies withheld
+    assert "amount > remaining" not in prompt  # product code bodies are withheld everywhere
+    outline = prompt[prompt.index("<api_shape>"):prompt.index("</api_shape>")]
+    assert "refundable_balance" not in outline  # the outline has signatures only
     assert 0 <= result.metrics.seconds < 60
 
 
