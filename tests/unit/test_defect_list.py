@@ -8,9 +8,12 @@ import sys
 import pytest
 
 from tester_agent.contract.models import Artifact, Defect
-from tester_agent.execution import PytestRun, TestCase, settle_outcome
+from tester_agent.execution import PytestRun, TestCase, rerun_failures, settle_outcome
 from tester_agent.reporting import (
+    CheckRecord,
+    DefectList,
     Finding,
+    build_summary,
     collect_defects,
     criterion_for,
     reproduction_command,
@@ -274,3 +277,144 @@ def test_report_version_counts_and_rewrite(tmp_path):
     report = json.loads((tmp_path / "run-1/t-1/test_report.json").read_text())
     assert (report["report_version"], report["counts"]) == (1, {"failed": 3})
     assert json.loads((tmp_path / "run-1/t-1/defects.json").read_text())["report_version"] == 1
+
+
+# --------------------------------------------------------------------------- re-runs (flaky rule)
+
+class _Reruns:
+    """A fake runner: each call re-runs the given tests once with the next scripted outcomes."""
+
+    def __init__(self, *rounds):
+        self.rounds, self.calls = list(rounds), []
+
+    def __call__(self, nodeids):
+        self.calls.append(list(nodeids))
+        outcomes = self.rounds.pop(0)
+        return [_case(n, outcomes[n]) for n in nodeids if n in outcomes]
+
+
+def test_a_failure_rerun_with_the_same_result_stays_a_failure():
+    reruns = _Reruns({"t::a": "failed"}, {"t::a": "failed"})
+    (case,) = rerun_failures(_run(_case("t::a")), reruns, 2).cases
+    assert (case.outcome, case.reruns, reruns.calls) == ("failed", ["failed", "failed"], [["t::a"], ["t::a"]])
+
+
+def test_a_failure_that_passes_on_a_rerun_is_flaky_and_not_rerun_again():
+    reruns = _Reruns({"t::a": "passed", "t::b": "failed"}, {"t::b": "failed"})
+    a, b = rerun_failures(_run(_case("t::a"), _case("t::b")), reruns, 2).cases
+    assert (a.outcome, a.reruns) == ("flaky", ["passed"])
+    assert (b.outcome, b.reruns) == ("failed", ["failed", "failed"])
+    assert reruns.calls == [["t::a", "t::b"], ["t::b"]]
+
+
+def test_only_failed_and_errored_tests_are_rerun():
+    reruns = _Reruns({"t::e": "passed"})
+    run = _run(_case("t::ok", "passed"), _case("t::s", "skipped"), _case("t::e", "error"))
+    ok, skipped, errored = rerun_failures(run, reruns, 1).cases
+    assert reruns.calls == [["t::e"]]
+    assert (ok.outcome, skipped.outcome, errored.outcome, errored.reruns) == ("passed", "skipped", "flaky", ["passed"])
+
+
+def test_no_reruns_configured_or_nothing_failed_runs_nothing():
+    reruns = _Reruns()
+    assert rerun_failures(_run(_case()), reruns, 0).cases == [_case()]
+    assert rerun_failures(_run(_case(outcome="passed")), reruns, 2).cases == [_case(outcome="passed")]
+    assert reruns.calls == []
+
+
+def test_a_test_missing_from_a_rerun_gains_no_rerun():
+    """A re-run that timed out or broke collection is no evidence: the failure stands."""
+    reruns = _Reruns({}, {"t::a": "failed"})
+    (case,) = rerun_failures(_run(_case("t::a")), reruns, 2).cases
+    assert (case.outcome, case.reruns, len(reruns.calls)) == ("failed", ["failed"], 2)
+
+
+def test_rerun_results_for_other_tests_are_ignored():
+    reruns = lambda nodeids: [_case("t::other", "passed"), _case("t::a", "failed"), _case("t::a", "passed")]
+    (case,) = rerun_failures(_run(_case("t::a")), reruns, 1).cases
+    assert (case.outcome, case.reruns) == ("failed", ["failed"])  # the first report of t::a counts
+
+
+@pytest.mark.parametrize("times", [-1, 1.0, True, "2", None])
+def test_rerun_count_must_be_a_whole_number(times):
+    with pytest.raises(ValueError, match="times"):
+        rerun_failures(_run(_case()), _Reruns(), times)
+
+
+def test_a_run_is_not_rerun_twice():
+    with pytest.raises(ValueError, match="already re-run"):
+        rerun_failures(_run(_case(reruns=["failed"])), _Reruns(), 1)
+
+
+def test_settled_reruns_flow_into_the_defect_list():
+    run = rerun_failures(_run(_case("t::a"), _case("t::b")), _Reruns({"t::a": "passed", "t::b": "failed"}), 1)
+    found = collect_defects(run, {}, None, None, None)
+    assert found.flaky == ["t::a"] and [d.title for d in found.defects] == ["Test fails: t::b"]
+
+
+# --------------------------------------------------------------------------- summary
+
+GREEN_CHECKS = [CheckRecord("pytest", "passed", True), CheckRecord("secret_scan", "passed", True)]
+
+
+def test_summary_lists_flaky_and_errored_tests_apart_from_defects():
+    run = _run(_case("t::bad"), _case("t::f", "flaky", reruns=["passed"]), _case("t::e", "error"),
+               _case("t::ok", "passed"), _case("t::ok2", "passed"), _case("t::s", "skipped"))
+    found = collect_defects(run, {}, None, None, None)
+    summary = build_summary("fail", ["1 blocking defect: D1 (high)"], run=run, found=found, coverage=0.75,
+                            checks=[*GREEN_CHECKS, CheckRecord("mutation", "not_run", False)])
+    assert summary == (
+        "Verdict fail: 1 blocking defect: D1 (high). "
+        "6 tests run: 2 passed, 1 failed, 1 errored, 1 skipped, 1 flaky. "
+        "Flaky, not defects (re-runs ended differently): t::f. "
+        "Errored, not defects (setup or collection broke): t::e. "
+        "Changed-line coverage 75 %. Defects: 1 functional. "
+        "Checks: pytest passed, secret_scan passed, mutation not run."
+    )
+
+
+def test_summary_when_nothing_ran_or_was_measured():
+    summary = build_summary("inconclusive", ["no required check was recorded"], run=None,
+                            found=collect_defects(None, {}, None, None, None), coverage=None, checks=[])
+    assert summary == ("Verdict inconclusive: no required check was recorded. Tests did not run. "
+                       "Changed-line coverage not measured. Defects: none. Checks: none recorded.")
+
+
+def test_summary_counts_one_test_and_treats_nan_coverage_as_not_measured():
+    run = _run(_case(outcome="passed"))
+    summary = build_summary("pass", ["every required check ran and passed"], run=run,
+                            found=collect_defects(run, {}, None, None, None), coverage=float("nan"), checks=GREEN_CHECKS)
+    assert "1 test run: 1 passed, 0 failed, 0 errored, 0 skipped, 0 flaky." in summary
+    assert "Changed-line coverage not measured." in summary
+
+
+def test_summary_shortens_long_lists_and_counts_defects_by_category():
+    flaky = [f"t::f{i}" for i in range(7)]
+    secrets = {"findings": [{"rule": "k", "severity": "critical", "file": "a.py", "line": 1}] * 2}
+    found = collect_defects(_run(_case()), {}, None, secrets, None)
+    found = DefectList(found.defects, flaky, [])
+    summary = build_summary("fail", ["x"], run=None, found=found, coverage=1.0, checks=GREEN_CHECKS)
+    assert "t::f0, t::f1, t::f2, t::f3, t::f4 and 2 more." in summary
+    assert "Defects: 1 functional, 2 secret." in summary
+    assert "Changed-line coverage 100 %." in summary
+
+
+def test_summary_is_never_blank_and_refuses_an_unknown_verdict():
+    found = collect_defects(None, {}, None, None, None)
+    assert build_summary("pass", [], run=None, found=found, coverage=1.0, checks=[]).startswith(
+        "Verdict pass: no reason recorded.")
+    with pytest.raises(ValueError, match="unknown verdict"):
+        build_summary("passed", [], run=None, found=found, coverage=1.0, checks=[])
+
+
+@pytest.mark.parametrize(("count", "tail"), [(5, "t::f3, t::f4."), (6, "t::f3, t::f4 and 1 more."), (12, "t::f3, t::f4 and 7 more.")])
+def test_summary_lists_up_to_five_names_then_counts_the_rest(count, tail):
+    found = DefectList([], [f"t::f{i}" for i in range(count)], [])
+    summary = build_summary("inconclusive", ["x"], run=None, found=found, coverage=1.0, checks=GREEN_CHECKS)
+    assert f"(re-runs ended differently): t::f0, t::f1, t::f2, {tail}" in summary
+
+
+def test_summary_of_a_run_with_no_tests_says_so():
+    summary = build_summary("inconclusive", ["x"], run=_run(), found=DefectList([], [], []), coverage=None,
+                            checks=GREEN_CHECKS)
+    assert "0 tests run: 0 passed, 0 failed, 0 errored, 0 skipped, 0 flaky." in summary

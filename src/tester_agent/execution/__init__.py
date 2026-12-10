@@ -9,6 +9,7 @@ from .results import (
     SKIPPED,
     PytestRun,
     TestCase,
+    rerun_failures,
     settle_outcome,
 )
 
@@ -21,5 +22,6 @@ __all__ = [
     "SKIPPED",
     "PytestRun",
     "TestCase",
+    "rerun_failures",
     "settle_outcome",
 ]

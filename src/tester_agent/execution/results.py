@@ -7,8 +7,8 @@ the same shape.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from dataclasses import dataclass, field
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass, field, replace
 
 from tester_agent.tools import CommandResult
 
@@ -60,3 +60,34 @@ def settle_outcome(first: str, reruns: Sequence[str]) -> str:
             raise ValueError(f"only a failing test is re-run, but {first!r} has re-runs")
         return first
     return FLAKY if any(outcome != first for outcome in reruns) else first
+
+
+def rerun_failures(run: PytestRun, rerun: Callable[[list[str]], Iterable[TestCase]], times: int) -> PytestRun:
+    """Re-run each failed or errored test up to ``times`` times (config ``checks.flaky_reruns``)
+    and settle its outcome: ``flaky`` once a re-run ends differently, unchanged if every re-run
+    ends the same way (S2.3 acceptance criteria).
+
+    ``rerun`` runs the given node ids once, in the sandbox, and returns what pytest reported;
+    S2.2's runner provides it. A test stops being re-run as soon as it is flaky. A test missing
+    from a re-run's results (the run timed out, or collection broke) gains no re-run for that
+    round: missing evidence never turns a failure into a flaky test."""
+    if isinstance(times, bool) or not isinstance(times, int) or times < 0:
+        raise ValueError(f"times must be a whole number of re-runs, 0 or more, got {times!r}")
+    first = {case.nodeid: case.outcome for case in run.cases if case.outcome in _RERUN}
+    if any(case.reruns for case in run.cases):
+        raise ValueError("this run was already re-run")
+    history: dict[str, list[str]] = {nodeid: [] for nodeid in first}
+    pending = list(first)
+    for _ in range(times):
+        if not pending:
+            break
+        seen: dict[str, str] = {}
+        for case in rerun(list(pending)):
+            seen.setdefault(case.nodeid, case.outcome)
+        for nodeid in pending:
+            if nodeid in seen:
+                history[nodeid].append(seen[nodeid])
+        pending = [nodeid for nodeid in pending if settle_outcome(first[nodeid], history[nodeid]) != FLAKY]
+    cases = [replace(case, outcome=settle_outcome(case.outcome, history[case.nodeid]), reruns=history[case.nodeid])
+             if case.nodeid in history else case for case in run.cases]
+    return replace(run, cases=cases)

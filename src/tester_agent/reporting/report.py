@@ -228,6 +228,48 @@ def to_contract_defect(finding: Finding) -> dict:
     return defect
 
 
+_LISTED = 5  # test names shown per list in the summary; the test report has them all
+_OUTCOME_ORDER = ("passed", "failed", "error", "skipped", "flaky")
+
+
+def build_summary(verdict: str, reasons: Sequence[str], *, run, found: DefectList,
+                  coverage: float | None, checks: Iterable[CheckRecord]) -> str:
+    """The result's ``outputs.summary``, which Team 4 shows at the merge gate. TESTER_CONTRACT.md:
+    never blank; it states the tests run and their outcomes, flaky and errored tests (listed
+    apart from defects, S2.3), changed-line coverage, defects by category, and every check
+    with its status, so a check that did not run is named."""
+    parts = [f"Verdict {_known(verdict)}: {'; '.join(reasons) or 'no reason recorded'}."]
+    cases = run.cases if run is not None else []
+    if run is None:
+        parts.append("Tests did not run.")
+    else:
+        counts = {outcome: 0 for outcome in _OUTCOME_ORDER}
+        for case in cases:
+            counts[case.outcome] += 1
+        parts.append(f"{_count(len(cases), 'test')} run: "
+                     + ", ".join(f"{n} {'errored' if outcome == 'error' else outcome}"
+                                 for outcome, n in counts.items()) + ".")
+    if found.flaky:
+        parts.append(f"Flaky, not defects (re-runs ended differently): {_names(found.flaky)}.")
+    if found.errored:
+        parts.append(f"Errored, not defects (setup or collection broke): {_names(found.errored)}.")
+    measured = coverage is not None and not math.isnan(coverage)
+    parts.append(f"Changed-line coverage {_percent(coverage) if measured else 'not measured'}.")
+    by_category: dict[str, int] = {}
+    for finding in found.defects:
+        by_category[finding.category] = by_category.get(finding.category, 0) + 1
+    parts.append("Defects: " + (", ".join(f"{n} {category}" for category, n in by_category.items())
+                                if by_category else "none") + ".")
+    listed = [f"{check.name} {check.status.replace('_', ' ')}" for check in checks]
+    parts.append("Checks: " + (", ".join(listed) if listed else "none recorded") + ".")
+    return " ".join(parts)
+
+
+def _names(nodeids: Sequence[str]) -> str:
+    shown = ", ".join(nodeids[:_LISTED])
+    return shown if len(nodeids) <= _LISTED else f"{shown} and {len(nodeids) - _LISTED} more"
+
+
 def _location(file: str | None, line: int | None) -> str | None:
     if not file:
         return None
