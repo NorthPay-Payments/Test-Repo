@@ -1,0 +1,76 @@
+"""Report artifacts (story S2.3, task T2.3.3; contract section 4, ADR-0007).
+
+The Tester writes its detail under ``<artifacts_dir>/<run_id>/<task_id>/`` and returns each
+file as a contract artifact whose ``uri`` is relative to ``artifacts_dir``:
+
+* ``test_report.json`` (``test_report``): every test, the verdict and its reasons, and a
+  command that reproduces each failing or flaky test;
+* ``defects.json`` (``defect_list``): the contract defects, which are also what the Builder
+  receives, and the flaky and errored tests kept apart from them;
+* ``coverage.json`` (``coverage_report``): changed-line coverage, when it was measured.
+
+A succeeded result must carry ``test_report`` and ``defect_list`` (contract section 4).
+"""
+
+from __future__ import annotations
+
+import json
+import shlex
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+
+from .report import DefectList, to_contract_defect
+
+REPORT_VERSION = 1
+
+
+def reproduction_command(nodeid: str) -> str:
+    """The command that runs one test again from the repository root."""
+    return f"python -m pytest {shlex.quote(nodeid)}"
+
+
+def write_reports(artifacts_dir: str | Path, run_id: str, task_id: str, *, run, found: DefectList,
+                  verdict: str, reasons: Sequence[str], coverage: Mapping | None = None) -> list[dict]:
+    """Write the report files and return them as contract artifacts, ``test_report`` first.
+
+    ``run`` is S2.2's ``PytestRun`` (None when the tests did not run). ``coverage``, when given,
+    is written as ``coverage.json``; leave it out when nothing was measured, so no file claims a
+    number that does not exist."""
+    root = Path(artifacts_dir).resolve()
+    folder = (root / run_id / task_id).resolve()
+    # The ids come from the envelope: they must not lead outside artifacts_dir.
+    if folder.parent.parent != root or not run_id or not task_id:
+        raise ValueError(f"run_id and task_id must be single folder names, got {run_id!r} and {task_id!r}")
+    folder.mkdir(parents=True, exist_ok=True)
+
+    cases = run.cases if run is not None else []
+    tests = []
+    for case in cases:
+        entry = {"nodeid": case.nodeid, "outcome": case.outcome, "file": case.file, "line": case.line,
+                 "reruns": list(case.reruns)}
+        if case.outcome in {"failed", "error", "flaky"}:
+            entry["message"] = case.message
+            entry["reproduce"] = reproduction_command(case.nodeid)
+        tests.append(entry)
+    counts: dict[str, int] = {}
+    for case in cases:
+        counts[case.outcome] = counts.get(case.outcome, 0) + 1
+
+    files = {
+        "test_report": ("test_report.json", {
+            "report_version": REPORT_VERSION, "verdict": verdict, "reasons": list(reasons),
+            "tests_run": len(cases), "counts": dict(sorted(counts.items())), "tests": tests,
+        }),
+        "defect_list": ("defects.json", {
+            "report_version": REPORT_VERSION, "defects": [to_contract_defect(f) for f in found.defects],
+            "flaky": list(found.flaky), "errored": list(found.errored),
+        }),
+    }
+    if coverage is not None:
+        files["coverage_report"] = ("coverage.json", {"report_version": REPORT_VERSION, **coverage})
+
+    artifacts = []
+    for kind, (name, body) in files.items():
+        (folder / name).write_text(json.dumps(body, indent=2, sort_keys=False) + "\n", encoding="utf-8")
+        artifacts.append({"type": kind, "uri": f"{run_id}/{task_id}/{name}"})
+    return artifacts
