@@ -106,7 +106,7 @@ class LLMConfig(_Section):
     provider: Literal["mock", "replay", "gemini", "ollama"]
     responses_dir: SettingPath
     prompt_template: SettingPath
-    gemini_model: str = "gemini-3.1-flash-lite"
+    gemini_model: str = "gemini-3.5-flash-lite"
     ollama_model: str = "qwen2.5:7b"
     ollama_host: str = "http://localhost:11434"
 

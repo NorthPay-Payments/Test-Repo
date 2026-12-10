@@ -27,6 +27,7 @@ from tester_agent.generation.generator import (
     build_prompt,
     criteria_by_test,
     generate_tests,
+    helper_shape,
 )
 from tester_agent.guardrails.preflight import (
     commit_problem,
@@ -161,6 +162,9 @@ class TesterAgent:
         write_roots = effective_write_roots(task.constraints.allowed_paths, TEST_ROOTS)
         template = _prompt_template(self.config.llm.prompt_template)
         api = {path: api_shape(source) for path, source in _source_files(repo).items()}
+        # Issue #53: the API is served over HTTP and generated tests may not open connections,
+        # so they reach it only through the existing helpers; show those (signatures only).
+        api |= {path: shape for path, source in _test_helper_files(repo).items() if (shape := helper_shape(source))}
 
         # Git history does not cover every source input, such as ignored files. Screen
         # the exact paths and rendered API text that will be used to build the prompt.
@@ -334,6 +338,17 @@ def _source_files(repo: Path, limit: int = 20) -> dict[str, str]:
     for path in sorted(Path(repo).glob("*.py"))[:limit]:
         try:
             files[path.name] = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+    return files
+
+
+def _test_helper_files(repo: Path, limit: int = 20) -> dict[str, str]:
+    """The existing tests/*.py files, whose helper classes generated tests may import."""
+    files = {}
+    for path in sorted((Path(repo) / "tests").glob("*.py"))[:limit]:
+        try:
+            files[f"tests/{path.name}"] = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             continue
     return files

@@ -207,7 +207,7 @@ Likelihood and impact are **H**igh, **M**edium or **L**ow. Review the register a
 | Branches and PRs | `main` is protected and changes only through a reviewed PR; one branch per story, named by story ID (for example `s0.4-trusted-config`) or `docs/<topic>` |
 | CI | GitHub Actions on every push and PR: Ruff, pytest with coverage, Bandit, gitleaks CLI |
 | Board | GitHub Issues and Projects in Test-Repo, showing epic, story and task with status and owner. Epics E1 to E4 are issues #1 to #4; E0, E5, E6 and the stories still need to be added |
-| Model access | Gemini (`gemini-3.1-flash-lite`) for real runs; Ollama (`qwen2.5:7b`) as the offline fallback; `mock` in CI and `replay` recordings for evaluations (ADR-0003) |
+| Model access | Gemini (`gemini-3.5-flash-lite`; 3.1 until 2026-12-10) for real runs; Ollama (`qwen2.5:7b`) as the offline fallback; `mock` in CI and `replay` recordings for evaluations (ADR-0003) |
 | Sandbox | The Tester works only in the workspace Team 4 prepares. Standalone runs use the demo sandbox (`python -m tester_agent.demo`) or a local clone of Target_Repo via `NORTHPAY_REPO_PATH` |
 | Configuration and secrets | Trusted settings in `config/tester.config.yaml`, never taken from the envelope. `GEMINI_API_KEY` lives in `.env` (git-ignored) or the environment |
 

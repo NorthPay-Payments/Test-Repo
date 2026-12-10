@@ -48,7 +48,7 @@ northpay-tester-agent/
 │   ├── samples/output/            Sample results, one per status
 │   └── upstream/                  Builder contract (what the Tester consumes)
 ├── src/tester_agent/
-│   ├── prompts/test_generation.v1.md  Versioned prompt for test generation (shipped in the package)
+│   ├── prompts/test_generation.v*.md  Versioned prompts for test generation (v2 in use; shipped in the package)
 │   ├── pipeline.py                End-to-end flow: input → tests → checks → report
 │   ├── cli.py                     Command-line entry point
 │   ├── config.py                  Loads trusted configuration
@@ -100,7 +100,7 @@ $env:TESTER_LLM = "mock"; pytest
 ruff check src tests
 ```
 
-The `mock` and `replay` model clients read recorded replies from `evaluation/recordings/`, so tests and CI never reach the network. `TESTER_LLM=gemini` calls Gemini (ADR-0003; model from `TESTER_GEMINI_MODEL`, default `gemini-3.1-flash-lite`) with the key from the `GEMINI_API_KEY` environment variable (see `.env.example`), never from a committed file. Get a free key at Google AI Studio, and send only synthetic data such as the golden tickets: free-tier prompts may be used by Google. Rate-limit and overload replies are retried twice; a missing key or an unreachable model gives `failed` / `provider_unavailable`. `metrics.tokens` is the total Gemini reported for every attempt (0 for `mock` and `replay`); the 20,000-token budget is not enforced yet (S0.8). Ollama is not built yet and also gives `provider_unavailable`.
+The `mock` and `replay` model clients read recorded replies from `evaluation/recordings/`, so tests and CI never reach the network. `TESTER_LLM=gemini` calls Gemini (ADR-0003; model from `TESTER_GEMINI_MODEL`, default `gemini-3.5-flash-lite`; 3.1 was overloaded on the free tier, see ADR-0003) with the key from the `GEMINI_API_KEY` environment variable (see `.env.example`), never from a committed file. Get a free key at Google AI Studio, and send only synthetic data such as the golden tickets: free-tier prompts may be used by Google. Rate-limit and overload replies are retried twice; a missing key or an unreachable model gives `failed` / `provider_unavailable`. `metrics.tokens` is the total Gemini reported for every attempt (0 for `mock` and `replay`); the 20,000-token budget is not enforced yet (S0.8). Ollama is not built yet and also gives `provider_unavailable`.
 
 Installed with pip (as Team 4 does), the Tester uses the default settings shipped inside the package (`src/tester_agent/tester.config.yaml`); a source checkout uses `config/tester.config.yaml`. Set `TESTER_CONFIG` to the path of your own file to override both.
 
