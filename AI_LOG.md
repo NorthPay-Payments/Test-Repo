@@ -1626,3 +1626,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | Summary follow-up verification | Red: 9 failed and 11 deselected in 5.76 seconds. Green: the relevant suite with warnings as errors and real Gitleaks required returned 500 passed, 6 xfailed and no skips in 64.02 seconds. Repository-wide Ruff passed. CI-scoped Bandit exited 0 with existing B603 nosec advisories at demo.py:42 and tools/sandbox.py:130. Git diff whitespace check passed. Entry numbering remains provisional. |
 | S4.1 local merge verification (Dec 10, 2026) | Resolved the AI log against origin/main at 5d14543. Preserved all 111 main entries, including 117 and 118, and appended the local S4.1 entry as 119. The merged S2.3 files match the incoming revision and expose collect_defects, to_contract_defect, build_summary, write_reports and rerun_failures. The S4.1 gate, prompt-source screen and tests match the pre-merge branch. No conflict markers remained. |
 | S4.1 local merge checks | Relevant pytest with warnings treated as errors and real Gitleaks required exited 0 in 66.27 seconds: 633 passed, 1 skipped and 6 xfailed. The skip is pending S2.2 execution parsing. The two strict NP-101 verdict xfails and four existing xfails remain. Repository-wide Ruff passed. CI-scoped Bandit exited 0 with existing B603 nosec advisories at demo.py:42 and tools/sandbox.py:130. Git diff whitespace checks passed. The merge commit remains pending. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 121 / Dec 10, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S4.1 review of PR #45 (fail-closed secret history gate) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "check pr 45", then "yes" to fixing the conflict and running the mutation check. |
+| What the AI produced | A review of the gate ordering (after approval and repository guardrails, before any workspace text reaches the prompt), scanner safety (`git status` now runs in the isolated clone with a private index, so the workspace's index and its repository-local filters are never touched) and contract behaviour (missing base or scanner is `needs_clarification`, an error is `failed`, a finding is `blocked_by_guardrail` without forwarding its evidence). Merged main and renumbered this PR's entry from 119 to 120. |
+| What I verified | `scan_git_history` returns exactly `{"status": "passed", "findings": []}` on success, so the gate's equality check is safe. cosmic-ray on the 76 mutants in lines this PR added to `pipeline.py` (of 274 in the file), with real gitleaks 8.24.2: 44 killed, 32 survived, all equivalent: 22 type hints; `is` against the status constants the scanner itself returns; the screening findings check, redundant because `scan_lines` reports passed only with no findings, and `<` versus `!=` where every other status sorts before "passed"; and the line numbering of screening input, whose findings are never read. Full suite passes after the merge; Ruff clean. |
+| What I changed and why | No code change was needed. Noted for S2.4: since #43 and #46, a finding in the snapshot of an uncommitted patch can become a masked critical defect for the Builder rather than a guardrail stop. Team 4's machine needs gitleaks installed, or every run stays `needs_clarification`. |
+| Outcome | Pushed to PR #45. |
