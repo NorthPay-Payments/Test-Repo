@@ -1425,3 +1425,31 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | 4 mutants re-applied by hand: all killed (the default-value mutant by existing demo tests). Full suite passes; Ruff clean. |
 | What I changed and why | Recorded as a separate entry so the Codex entry above stays as written. |
 | Outcome | Pushed to PR #40. |
+
+---
+
+| Field | NP-101 target repository gate |
+|---|---|
+| Entry # / date | 108 / Dec 9, 2026 |
+| Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Slice | T2.4.4 optional local Target_Repo fixture |
+| Development stage | Test-driven fixture preparation |
+| Prompt (verbatim or summarized) | Specify and implement the local path gate, with a clear skip when unset and an error for invalid configuration. Verify using only synthetic paths. |
+| What the AI produced | Added the pytest fixture that reads NORTHPAY_REPO_PATH, resolves an existing directory and rejects invalid configured paths. Tests cover unset, valid directory, blank, missing and file values. |
+| What I verified | Red: both initial tests failed with fixture target_repo not found. Green: pytest with -W error reported 5 passed in 1.74 seconds and no skips or xfails. Repository-wide Ruff passed. CI-scoped Bandit on src exited 0 with the existing B603 nosec advisory at demo.py:42. |
+| What I changed and why | Added only the path gate and synthetic tests. No access to the real Target_Repo, parity execution or verdict integration was needed. |
+| Outcome | Path gate verified. Parity tests still depend on execution and verdict integration. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 109 / Dec 9, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S2.4 mutation check on the Target_Repo fixture gate (PR #41) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "do 39 40 and 41 need mutation tests?", then "yes" to adding the missing tests. |
+| What the AI produced | Mutants applied by hand to the `target_repo` fixture. One gap: the `.strip()` that rejects a value of only spaces was untested, and it matters on Windows, where `Path("   ")` resolves to the current folder. Added a `spaces` case to the invalid-path test. |
+| What I verified | 7 mutants re-applied by hand: 6 killed. The survivor, `resolve(strict=False)`, is equivalent: a missing folder then fails the directory check with the same message. Full suite passes; Ruff clean. |
+| What I changed and why | Recorded as a separate entry so the Codex entry above stays as written. |
+| Outcome | Pushed to PR #41. |
