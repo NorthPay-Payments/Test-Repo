@@ -27,6 +27,7 @@ from tester_agent.generation.generator import (
     parse_response,
     traceability_problems,
 )
+from tester_agent.guardrails.dependency_policy import local_test_imports
 from tester_agent.pipeline import NETWORK_HINT, TRUSTED_HELPER_PATH, TesterAgent, _trusted_helper
 from tester_agent.tools.sandbox import Sandbox, SandboxUnavailable
 from tests.conftest import ROOT
@@ -445,8 +446,9 @@ def test_a_generated_test_reaches_the_api_through_the_helper_in_the_sandbox(tmp_
     assert outcomes["tests/test_headers_generated.py::T::test_create_with_header"] == "passed", outcomes
     assert not (ws / TRUSTED_HELPER_PATH).exists()
     assert not any(n.startswith("tests/tester_http.py") for n in outcomes)  # never collected as tests
+    paths = {path.relative_to(ws).as_posix() for path in ws.rglob("*.py")}
     assert check_source("tests/test_headers_generated.py", GENERATED_WITH_HEADERS,
-                        local_modules=pipeline._local_modules(ws) | {"tester_http"}) == []
+                        local_modules=local_test_imports(paths) | {"tester_http"}) == []
 
 
 def test_the_pipelines_sandbox_run_copies_the_helper_in(tmp_path):

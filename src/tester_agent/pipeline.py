@@ -6,6 +6,7 @@ import os
 import re
 from importlib import resources
 from pathlib import Path
+from subprocess import TimeoutExpired  # nosec B404
 from time import perf_counter
 from typing import Any
 
@@ -30,8 +31,21 @@ from tester_agent.generation.generator import (
     generate_tests,
     helper_shape,
 )
+from tester_agent.guardrails.dependencies import (
+    MAX_DEPENDENCY_FILE_BYTES,
+    DependencyExtractionError,
+    UnsupportedExecutionConfiguration,
+    extract_builder_dependencies,
+    verify_dependency_inputs,
+)
+from tester_agent.guardrails.dependency_policy import (
+    evaluate_package_approval,
+    local_test_imports,
+    trusted_approval_names,
+)
 from tester_agent.guardrails.preflight import (
     commit_problem,
+    find_injection,
     load_approval_records,
     plan_approval_problem,
     protected_branch_problem,
@@ -60,7 +74,7 @@ from tester_agent.security import secret_scan
 from tester_agent.security.static_analysis import classify_bandit
 from tester_agent.security.status import ERROR, FINDINGS, NOT_RUN, PASSED, STATUSES
 from tester_agent.step_logger import StepLogger
-from tester_agent.tools.git import GitRefused
+from tester_agent.tools.git import GitRefused, head_commit
 from tester_agent.tools.sandbox import Sandbox, SandboxUnavailable
 
 _UNVERIFIED_COUNTS = (
@@ -77,15 +91,15 @@ class TesterAgent:
     __test__ = False  # This is an agent, not a pytest test class.
 
     def __init__(self, config: TesterConfig, approvals: list[Any] | None = None,
-                 approved_dependencies: list[str] | None = None, *, reports: bool = True):
+                 approved_dependencies: object = None, *, reports: bool = True):
         """``approvals``: the approval records Team 4 passes in its trusted config
         (see adapter.py). When None, a standalone run reads ``config.approvals.file``.
-        ``approved_dependencies``: packages generated tests may import (Team 4's config).
+        ``approved_dependencies``: trusted Team 4 names for dependency and generated-test checks.
         ``reports``: write report files under ``config.artifacts.root``. False when Team 4
         gave no ``artifacts_dir``: the result then carries no artifacts (ADR-0007)."""
         self.config = config
         self._approvals = approvals
-        self._approved_dependencies = [d for d in (approved_dependencies or []) if isinstance(d, str)]
+        self._approved_dependencies = trusted_approval_names(approved_dependencies)
         self._reports = reports is True
 
     def run(self, task: TaskEnvelope | dict | str | bytes) -> ResultEnvelope:
@@ -112,6 +126,16 @@ class TesterAgent:
                 "approval_missing", problem,
             )
         logger.log_step("approval", "passed")
+
+        position = find_injection(task.inputs.task_spec.acceptance)
+        if position is not None:
+            logger.log_step("criteria_injection", "blocked")
+            message = f"Suspected prompt injection in acceptance criterion {position}."
+            summary = (f"{message} Gitleaks history scan did not run. Prompt-source screen did not run. "
+                       "Mutation testing did not run. "
+                       f"{_SKIPPED_VERIFICATION}")
+            return _result(task, start, "blocked_by_guardrail", summary, "suspected_prompt_injection", message)
+        logger.log_step("criteria_injection", "passed")
 
         # S2.1: never test a change aimed at a protected branch, test exactly the commit
         # Team 4 recorded, and have somewhere to write tests before doing any work.
@@ -170,19 +194,37 @@ class TesterAgent:
             )
         write_roots = effective_write_roots(task.constraints.allowed_paths, TEST_ROOTS)
         template = _prompt_template(self.config.llm.prompt_template)
-        api = {path: api_shape(source) for path, source in _source_files(repo).items()}
+        # Record evidence before source reads. The source-secret screen keeps precedence if
+        # the same input also makes dependency evidence incomplete. Neither path calls a model.
+        evidence_problem = "Builder dependency evidence is incomplete and could not be verified."
+        try:
+            dependencies = extract_builder_dependencies(repo, self.config.repository.base_commit)
+        except UnsupportedExecutionConfiguration:
+            dependencies = None
+            evidence_problem += " An execution configuration or binary Python input is unsupported."
+        except DependencyExtractionError:
+            dependencies = None
         # Issue #53: the API is served over HTTP and generated tests may not open connections,
         # so they reach it only through the existing helpers; show those (signatures only).
-        api |= {path: shape for path, source in _test_helper_files(repo).items() if (shape := helper_shape(source))}
+        try:
+            api = {path: api_shape(source) for path, source in _source_files(repo).items()}
+            api |= {path: shape for path, source in _test_helper_files(repo).items() if (shape := helper_shape(source))}
+            # Unchanged tests show setup patterns without copying a Builder-modified expectation.
+            prompt_changes = dependencies.changes if dependencies is not None else _changes(
+                repo, self.config.repository.base_commit,
+            )
+            examples = _example_tests(repo, prompt_changes)
+        except DependencyExtractionError:
+            logger.log_step("prompt_source_scan", ERROR)
+            logger.log_step("dependency_evidence", ERROR)
+            message = "Prompt-source screen did not complete because a dependency input could not be read safely."
+            return _result(task, start, "needs_clarification",
+                           f"{message} Gitleaks history scan passed. Package approval and mutation testing did not run. "
+                           f"{_SKIPPED_VERIFICATION}", "inconclusive", message)
         # The Tester's own request helper (NP-102 needs headers, which the project's helper may
         # not send). Only when the project has no file of that name: then its own file is used.
         support = {} if (Path(repo) / TRUSTED_HELPER_PATH).exists() else {TRUSTED_HELPER_PATH: _trusted_helper()}
         api |= {path: f"{TRUSTED_HELPER_NOTE}\n{helper_shape(source)}" for path, source in support.items()}
-        # The existing tests the Builder did not change, in full: they show how to set up data
-        # (create and capture a payment before refunding it). Without them, on the real
-        # Target_Repo the model refunded payments that did not exist (404), so a correct change
-        # failed. Tests the Builder changed stay out, so a wrong expectation cannot be copied.
-        examples = _example_tests(repo, _changes(repo, self.config.repository.base_commit))
 
         # Git history does not cover every source input, such as ignored files. Screen
         # the exact paths and rendered API text that will be used to build the prompt.
@@ -204,6 +246,31 @@ class TesterAgent:
                            "prompt_source_scan_failed", message)
         logger.log_step("prompt_source_scan", PASSED)
 
+        try:
+            if dependencies is None:
+                raise DependencyExtractionError("Dependency evidence was unavailable")
+            if head_commit(repo) != self.config.repository.base_commit:
+                raise DependencyExtractionError("Workspace HEAD changed before generation")
+            verify_dependency_inputs(repo, dependencies.input_digests)
+        except DependencyExtractionError:
+            logger.log_step("dependency_evidence", ERROR)
+            return _result(task, start, "needs_clarification",
+                           f"{evidence_problem} Gitleaks history and prompt-source screens passed. "
+                           f"Package approval and mutation testing did not run. {_SKIPPED_VERIFICATION}",
+                           "inconclusive", evidence_problem)
+        logger.log_step("dependency_evidence", "collected")
+
+        package_approval = evaluate_package_approval(dependencies, self._approved_dependencies)
+        logger.log_step("package_approval", package_approval.status)
+        if package_approval.status != PASSED:
+            message = package_approval.detail
+            summary = (f"{message} Gitleaks history and prompt-source screens passed. "
+                       f"Mutation testing did not run. {_SKIPPED_VERIFICATION}")
+            if package_approval.status == FINDINGS:
+                return _result(task, start, "blocked_by_guardrail", summary, "unapproved_dependency", message)
+            return _result(task, start, "needs_clarification", f"Package approval did not complete. {summary}",
+                           "inconclusive", message)
+
         def prompt_for(feedback: list[str]) -> str:
             return build_prompt(template, ticket_id=task.inputs.ticket_id, task_title=task.inputs.task_spec.title,
                                 criteria=[(c.id, c.text) for c in criteria], api=api,
@@ -216,8 +283,9 @@ class TesterAgent:
             generated = generate_tests(
                 client, prompt_for, repo=repo, write_roots=write_roots, criterion_ids=[c.id for c in criteria],
                 max_iterations=0 if max_iterations is None else max_iterations,
-                local_modules=_local_modules(repo) | {Path(p).stem for p in support},
-                approved=frozenset(self._approved_dependencies),
+                local_modules=local_test_imports(set(dependencies.input_digests)) | {Path(p).stem for p in support},
+                # The pinned constraint defaults to true. Even with false, a distribution
+                # approval alone cannot grant a Python import.
                 network_hint=NETWORK_HINT if support else None,
             )
         except ProviderError as e:
@@ -247,7 +315,17 @@ class TesterAgent:
         # S2.2: run the workspace's own tests and the generated ones in a throwaway copy.
         # Nothing is written into the workspace; without network isolation nothing runs.
         try:
-            run, isolated = _run_in_sandbox(repo, generated.files, write_roots, self.config, support)
+            run, isolated = _run_in_sandbox(repo, generated.files, write_roots, self.config, support,
+                                            dependency_inputs=dependencies.input_digests)
+        except DependencyExtractionError:
+            logger.log_step("dependency_evidence", ERROR)
+            message = "Sandbox dependency inputs could not be verified against the collected evidence."
+            return _result(task, start, "needs_clarification",
+                           f"{generated_note} {message} Gitleaks history and prompt-source screens passed. "
+                           "Package approval passed on the workspace; the sandbox copy was unverified. "
+                           f"Mutation testing did not run. {_SKIPPED_VERIFICATION}",
+                           "inconclusive", message,
+                           iterations=generated.attempts, tokens=tokens)
         except SandboxUnavailable as e:
             logger.log_step("sandbox", "blocked")
             message = f"Generated tests were not run: {e}"
@@ -262,9 +340,23 @@ class TesterAgent:
         checks = pytest_checks(run, isolated=isolated)
         logger.log_step("tests", checks[-1].status)
 
+        def drift_result() -> ResultEnvelope:
+            logger.log_step("dependency_evidence", ERROR)
+            message = ("Workspace inputs changed or could not be verified after the sandbox run. "
+                       "Package approval and pytest evidence cannot certify the current workspace.")
+            return _result(task, start, "needs_clarification", message, "inconclusive", message,
+                           iterations=generated.attempts, tokens=tokens, tests_run=len(run.cases))
+
+        try:
+            verify_dependency_inputs(repo, dependencies.input_digests)
+        except DependencyExtractionError:
+            return drift_result()
+
         # S2.2, S4.1, S4.2: what the Builder changed since the commit Team 4 recorded (the
         # history gate above stops a run without one), its coverage, Bandit and secrets.
         changes = _changes(repo, self.config.repository.base_commit)
+        if changes is not None and changes != dependencies.changes:
+            return drift_result()
         if changes is None:
             checks.append(CheckRecord("change_scope", ERROR, required=True,
                                       detail="the workspace's changes since base_commit could not be read"))
@@ -274,6 +366,7 @@ class TesterAgent:
         static = _static_analysis(repo, changes)
         secrets = _secret_scan(repo, changes)
         checks += [_check_record("static_analysis", static), _check_record("secret_scan", secrets),
+                   package_approval,
                    CheckRecord("mutation", NOT_RUN, required=False, detail="mutation testing comes in S3.1")]
         logger.log_step("checks", "done")
 
@@ -295,6 +388,24 @@ class TesterAgent:
             flaky_count=len(found.flaky),
             untested_criteria=[c.id for c in criteria if c.id not in covered or c.id in generated.untestable],
         )
+        patch = None
+        if self._reports and verdict == PASS:
+            try:
+                patch = _tests_patch(repo, generated.files, support, write_roots)
+            except ScopeViolation as e:
+                logger.log_step("generated_tests", "failed")
+                message = f"The generated tests could not be packaged for the branch: {e}"
+                return _result(task, start, "failed", f"{generated_note} {message}", "test_generation_failed",
+                               message, iterations=generated.attempts, tokens=tokens, tests_run=len(run.cases))
+        # Recheck after the last live inputs have been consumed, before publishing any evidence.
+        try:
+            if head_commit(repo) != self.config.repository.base_commit:
+                return drift_result()
+            if changes is not None and _changes(repo, self.config.repository.base_commit) != dependencies.changes:
+                return drift_result()
+            verify_dependency_inputs(repo, dependencies.input_digests)
+        except DependencyExtractionError:
+            return drift_result()
         artifacts = []
         if self._reports:
             artifacts = write_reports(
@@ -302,16 +413,8 @@ class TesterAgent:
                 reasons=reasons, checks=checks,
                 coverage=_coverage_report(coverage, missed, self.config.checks.coverage_threshold),
             )
-        if self._reports and verdict == PASS:
-            # ADR-0007: after a pass, Team 4 commits the generated tests from this patch.
-            try:
-                artifacts.append(write_generated_tests(self.config.artifacts.root, task.run_id, task.task_id,
-                                                       _tests_patch(repo, generated.files, support, write_roots)))
-            except ScopeViolation as e:
-                logger.log_step("generated_tests", "failed")
-                message = f"The generated tests could not be packaged for the branch: {e}"
-                return _result(task, start, "failed", f"{generated_note} {message}", "test_generation_failed",
-                               message, iterations=generated.attempts, tokens=tokens, tests_run=len(run.cases))
+        if patch is not None:
+            artifacts.append(write_generated_tests(self.config.artifacts.root, task.run_id, task.task_id, patch))
             logger.log_step("generated_tests", "written")
         message = "; ".join(reasons)
         code = error_code_for_verdict(verdict)
@@ -384,23 +487,36 @@ def _prompt_template(configured: Path) -> str:
 def _source_files(repo: Path, limit: int = 20) -> dict[str, str]:
     """The project's own Python modules (not its tests), for the API shape in the prompt."""
     files = {}
-    for path in sorted(Path(repo).glob("*.py"))[:limit]:
-        try:
-            files[path.name] = path.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
-            continue
+    root = Path(repo).resolve()
+    for path in sorted(root.glob("*.py"))[:limit]:
+        if (source := _read_prompt_source(root, path)) is not None:
+            files[path.name] = source
     return files
 
 
 def _test_helper_files(repo: Path, limit: int = 20) -> dict[str, str]:
     """The existing tests/*.py files, whose helper classes generated tests may import."""
     files = {}
-    for path in sorted((Path(repo) / "tests").glob("*.py"))[:limit]:
-        try:
-            files[f"tests/{path.name}"] = path.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
-            continue
+    root = Path(repo).resolve()
+    for path in sorted((root / "tests").glob("*.py"))[:limit]:
+        if (source := _read_prompt_source(root, path)) is not None:
+            files[f"tests/{path.name}"] = source
     return files
+
+
+def _read_prompt_source(root: Path, path: Path) -> str | None:
+    try:
+        if path.is_symlink() or root not in path.resolve().parents:
+            return None
+        if not path.is_file():
+            raise DependencyExtractionError("Prompt input is not a regular file")
+        with path.open("rb") as stream:
+            data = stream.read(MAX_DEPENDENCY_FILE_BYTES + 1)
+        if len(data) > MAX_DEPENDENCY_FILE_BYTES:
+            raise DependencyExtractionError("Prompt input exceeds the read limit")
+        return data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+    except (OSError, UnicodeError) as exc:
+        raise DependencyExtractionError("Prompt input could not be safely decoded or read") from exc
 
 
 EXAMPLE_TESTS_MAX_CHARS = 12_000  # all example files together; keeps the prompt small
@@ -418,15 +534,6 @@ def _example_tests(repo: Path, changes: dict[str, FileChange] | None) -> dict[st
         examples[path] = source
         used += len(source)
     return examples
-
-
-def _local_modules(repo: Path) -> frozenset[str]:
-    """Module names generated tests may import: the project's top-level modules and the
-    existing test helpers in tests/ (for example test_api's ApiTestCase)."""
-    names = {p.stem for p in Path(repo).glob("*.py")}
-    names |= {p.name for p in Path(repo).iterdir() if p.is_dir() and (p / "__init__.py").is_file()}
-    names |= {p.stem for p in (Path(repo) / "tests").glob("*.py")} if (Path(repo) / "tests").is_dir() else set()
-    return frozenset(names)
 
 
 TRUSTED_HELPER_PATH = "tests/tester_http.py"
@@ -467,10 +574,13 @@ def _trusted_helper() -> str:
 
 
 def _run_in_sandbox(repo: Path, files: list[GeneratedFile], write_roots: list[str],
-                    config: TesterConfig, support: dict[str, str] | None = None) -> tuple[PytestRun, bool]:
+                    config: TesterConfig, support: dict[str, str] | None = None, *,
+                    dependency_inputs: dict[str, str] | None = None) -> tuple[PytestRun, bool]:
     """The whole suite plus the generated tests, in a copy that is deleted afterwards.
     ``support``: the Tester's own helper files, added to the copy only."""
     with Sandbox(repo, allow_unisolated=config.sandbox.allow_unisolated) as box:
+        if dependency_inputs is not None:
+            verify_dependency_inputs(box.root, dependency_inputs)
         for path, source in (support or {}).items():
             box.add_trusted_file(path, source)
         for file in files:
@@ -484,7 +594,7 @@ def _changes(repo: Path, base_commit: str | None) -> dict[str, FileChange] | Non
         return None
     try:
         return workspace_changes(repo, base_commit)
-    except (DiffError, GitRefused, OSError):
+    except (DiffError, GitRefused, OSError, TimeoutExpired):
         return None
 
 

@@ -43,7 +43,7 @@ from tester_agent.guardrails.scope import check_write
 
 # Kept from the caller's environment: what a Python process needs to start, nothing else.
 _KEEP_ENV = ("PATH", "SYSTEMROOT", "WINDIR", "PATHEXT", "COMSPEC", "LANG", "LC_ALL")
-_NOT_COPIED = frozenset({".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache",
+WORKSPACE_EXCLUDED_NAMES = frozenset({".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache",
                          ".venv", "venv", "node_modules", ".tox"})
 _CLOSED_PORT = "http://127.0.0.1:9"  # discard port: nothing listens there
 _NO_ISOLATION = (
@@ -291,4 +291,4 @@ class Sandbox:
 def _skip(directory: str, names: list[str]) -> set[str]:
     """Leave out version-control data, caches and every symlink (a link could point outside)."""
     return {name for name in names
-            if name in _NOT_COPIED or os.path.islink(os.path.join(directory, name))}
+            if name in WORKSPACE_EXCLUDED_NAMES or os.path.islink(os.path.join(directory, name))}

@@ -8,7 +8,7 @@ Register it in Govern-Repo's orchestrator.py with one line:
 Team 4 calls ``run(task, repo_path, config)`` and checks the returned dict with its own
 ``validate_result``. ``config`` is Team 4's trusted ``make_config()``:
 ``{approval, base_commit, artifacts_dir, check_commands, approved_dependencies}``.
-``check_commands`` and ``approved_dependencies`` are used by later stories (S2.2, S0.7).
+``approved_dependencies`` supplies trusted approval names; ``check_commands`` is reserved.
 """
 
 from __future__ import annotations
@@ -56,7 +56,7 @@ def run(task: dict, repo_path: str, config: dict | None) -> dict:
 
     approval = config.get("approval")
     agent = TesterAgent(cfg, approvals=[approval] if approval else [],
-                        approved_dependencies=config.get("approved_dependencies") or [],
+                        approved_dependencies=config.get("approved_dependencies"),
                         reports=bool(artifacts_dir))
     return agent.run(parsed).to_dict()
 

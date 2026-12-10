@@ -22,7 +22,7 @@ _SAFE = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", f"core.hooks
 _COMMIT = re.compile(r"[0-9a-f]{40}")
 # The only subcommands the Tester may run (S2.2, T2.2.3): reading, never writing. There is
 # no commit, merge, push, checkout, reset, apply or config: Team 4 commits, a human merges.
-READ_ONLY = frozenset({"rev-parse", "diff", "show", "log", "ls-files", "cat-file", "status"})
+READ_ONLY = frozenset({"rev-parse", "diff", "show", "log", "ls-files", "ls-tree", "cat-file", "status"})
 _SHOWS_DIFFS = frozenset({"diff", "show", "log"})
 _REFRESHES_INDEX = frozenset({"diff", "status"})
 # Options that write a file (--output) or run a program the repository names (--ext-diff,
@@ -36,7 +36,8 @@ class GitRefused(Exception):
     """A git subcommand the Tester may not run."""
 
 
-def run_git(repo: str | Path, *args: str, timeout: float = 60) -> subprocess.CompletedProcess[str]:
+def run_git(repo: str | Path, *args: str, timeout: float = 60,
+            encoding: str | None = None) -> subprocess.CompletedProcess[str]:
     """Run a read-only git subcommand in ``repo``, with hooks, fsmonitor and user config off.
 
     The subcommand must be the first argument (no ``-c`` or ``-C`` of the caller's own), so it
@@ -62,7 +63,8 @@ def run_git(repo: str | Path, *args: str, timeout: float = 60) -> subprocess.Com
         # A fixed argument list with a read-only subcommand, never a shell string.
         return subprocess.run(  # nosec B603
             [git, *_SAFE, *no_filters, args[0], *extra, *args[1:]], cwd=repo, capture_output=True,
-            text=True, errors="replace", check=False, timeout=timeout, env=env, stdin=subprocess.DEVNULL,
+            text=True, encoding=encoding, errors="strict" if encoding else "replace", check=False,
+            timeout=timeout, env=env, stdin=subprocess.DEVNULL,
         )
 
 

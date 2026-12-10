@@ -247,8 +247,10 @@ def test_test_helper_files_reads_tests_folder(tmp_path):
     (tmp_path / "tests").mkdir()
     (tmp_path / "tests" / "test_api.py").write_text("x = 1\n", encoding="utf-8")
     (tmp_path / "tests" / "notes.txt").write_text("not python", encoding="utf-8")
-    (tmp_path / "tests" / "bad.py").write_bytes(b"\xff\xfe\x00")
     assert _test_helper_files(tmp_path) == {"tests/test_api.py": "x = 1\n"}
+    (tmp_path / "tests" / "bad.py").write_bytes(b"\xff\xfe\x00")
+    with pytest.raises(pipeline.DependencyExtractionError, match="could not be safely decoded or read"):
+        _test_helper_files(tmp_path)
 
 
 def test_prompt_v2_asks_for_helpers_and_assertions():

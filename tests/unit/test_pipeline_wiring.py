@@ -63,7 +63,7 @@ def test_passing_tests_with_covered_changes_succeed(env, fake_test_run):
     checks = _checks(env, result)
     assert {name: c["status"] for name, c in checks.items()} == {
         "sandbox_isolation": "passed", "pytest": "passed", "static_analysis": "passed",
-        "secret_scan": "passed", "mutation": "not_run",
+        "secret_scan": "passed", "package_approval": "passed", "mutation": "not_run",
     }
     assert checks["mutation"]["required"] is False
     assert result.outputs.summary.startswith("Generated 6 test(s) in 1 file(s) covering AC1, AC2, AC3")
