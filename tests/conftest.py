@@ -62,12 +62,20 @@ def git(repo: Path, *args: str) -> str:
     return subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
 
 
-def _make_env(tmp_path: Path, variant: str, responses: Path | None = None) -> DemoEnv:
+def _make_env(
+    tmp_path: Path, variant: str, responses: Path | None = None, *, commit_builder_change: bool = True
+) -> DemoEnv:
     from tester_agent.demo import build_demo_sandbox
 
-    task = build_demo_sandbox(tmp_path, variant)
+    task = build_demo_sandbox(tmp_path, variant, commit_builder_change=commit_builder_change)
+    base_commit = None
+    if not commit_builder_change:
+        base_commit = (tmp_path / "base_commit.txt").read_text(encoding="utf-8").strip()
     cfg = TesterConfig(
-        repository=RepositoryConfig(path=tmp_path / "northpay-sandbox-api"),
+        repository=RepositoryConfig(
+            path=tmp_path / "northpay-sandbox-api",
+            base_commit=base_commit,
+        ),
         approvals=ApprovalsConfig(file=tmp_path / "approvals.json"),
         llm=LLMConfig(
             provider="mock",
@@ -91,7 +99,12 @@ def correct_env(tmp_path: Path) -> DemoEnv:
 
 @pytest.fixture
 def make_env(tmp_path: Path):
-    def factory(variant: str = "seeded", responses: dict[str, object] | None = None) -> DemoEnv:
+    def factory(
+        variant: str = "seeded",
+        responses: dict[str, object] | None = None,
+        *,
+        commit_builder_change: bool = True,
+    ) -> DemoEnv:
         rdir = None
         if responses is not None:
             rdir = tmp_path / "responses"
@@ -99,7 +112,7 @@ def make_env(tmp_path: Path):
             for key, body in responses.items():
                 text = body if isinstance(body, str) else json.dumps(body)
                 (rdir / f"{key}.json").write_text(text, encoding="utf-8")
-        return _make_env(tmp_path / "env", variant, rdir)
+        return _make_env(tmp_path / "env", variant, rdir, commit_builder_change=commit_builder_change)
 
     return factory
 

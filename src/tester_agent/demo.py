@@ -45,7 +45,14 @@ def _git(repo: Path, *args: str) -> str:
     ).stdout.strip()
 
 
-def build_demo_sandbox(dest: Path, variant: str = "seeded", fixtures: Path = FIXTURES) -> dict:
+def build_demo_sandbox(
+    dest: Path,
+    variant: str = "seeded",
+    fixtures: Path = FIXTURES,
+    *,
+    commit_builder_change: bool = True,
+) -> dict:
+    """Build a demo repo, optionally leaving the Builder patch uncommitted for review."""
     dest = dest.resolve()
     repo = dest / "northpay-sandbox-api"
     if repo.exists():
@@ -55,11 +62,13 @@ def build_demo_sandbox(dest: Path, variant: str = "seeded", fixtures: Path = FIX
     _git(repo, "init", "--quiet")
     _git(repo, "add", "-A")
     _git(repo, "commit", "--quiet", "-m", "NorthPay sandbox base (synthetic)")
+    commit = _git(repo, "rev-parse", "HEAD")
     _git(repo, "checkout", "--quiet", "-b", "np-101/refunds")
     shutil.copytree(fixtures / f"builder_change_{variant}", repo, dirs_exist_ok=True, ignore=_SKIP)
-    _git(repo, "add", "-A")
-    _git(repo, "commit", "--quiet", "-m", "NP-101: add partial refund validation")
-    commit = _git(repo, "rev-parse", "HEAD")
+    if commit_builder_change:
+        _git(repo, "add", "-A")
+        _git(repo, "commit", "--quiet", "-m", "NP-101: add partial refund validation")
+        commit = _git(repo, "rev-parse", "HEAD")
 
     # Same record shape Team 4's manager passes as config["approval"] (contract section 4).
     approvals = [{
