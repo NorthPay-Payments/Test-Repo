@@ -28,12 +28,15 @@ The project plan (§5) commits the average of the last two sprints from Sprint 3
 | 5 | S4.3 Catch card-number logging (RT-1) | 5 | Needed for the red-team run in Sprint 4 (L6) |
 | | **Total** | **22** | New work: 5 under the average of 27. With S2.4's 3 points, already done, Sprint 3 has 25 |
 
-**The 5 free points (choose at planning):**
+**The 2 spare points (27 − 25, choose at planning):**
 
-- **Hold them for L1** (integration with Team 4's orchestrator, below). The sprint goal depends on it and it is not sized yet, so this keeps S4.3 from being cut to make room.
-- **Or take a follow-up from #53** (each about 2–3 points, unsized):
-  - **Test-code errors reported as product defects.** When the model's own test crashes (for example `AttributeError` from misusing a helper), the Tester reports a high `functional` defect against the product. On the correct change, that is a false `failed`. It should be inconclusive, or go back to the model as feedback.
-  - **What a surviving mutant does to the verdict.** Under ADR-0004 a survivor is a low `test_quality` defect that does not fail the verdict, so weak tests can still give `succeeded`. Making a survivor inconclusive (like coverage under 80 %) would block that, but it changes ADR-0004 and S3.1's criteria. Decide this before building S3.1.
+- **Proposed: hold them for L1** (integration with Team 4's orchestrator, below).
+  - The sprint goal and the Week 12 milestone demo depend on L1, and it is the only item not sized yet.
+  - Integration is where problems have come up. The real Builder run on NP-101 hit Team 4's Builder token budget, plan paths that do not exist in Target_Repo, and two Team 2 bugs. It never reached our Tester.
+  - Holding them keeps S4.3 from being cut to make room.
+- **Or take a follow-up from #53:**
+  - **#58 Test-code errors reported as product defects.** When the model's own test crashes (for example `AttributeError` from misusing a helper), the Tester reports a high `functional` defect against the product. On the correct change, that is a false `failed`. About 2–3 points, so it barely fits. If it shows up in the demo rehearsal, pull it in first.
+- **Either way, decide #59 at planning (no points).** Under ADR-0004 a surviving mutant is a low `test_quality` defect that does not fail the verdict, so weak tests can still give `succeeded`. Making a survivor inconclusive (like coverage under 80 %) would block that, but it changes ADR-0004 and S3.1's criteria. Decide before building S3.1.
 
 Not sized yet, to break down at planning:
 
@@ -96,7 +99,7 @@ Read from the backlog, the contract and the tests already written (R11), so plan
 1. **ADR-0004 is out of date.** It is still Proposed, says constants are not mutated, and names the benchmark "S3.3". S3.1 now adds constant mutants (500 → 501), and the benchmark is L3. Update the ADR as part of S3.1.
 2. **Settings not in config yet.** `max_mutants` and the per-mutant timeout. Each mutant is a full pytest run in the sandbox, and the 120 s budget also has to cover generation, the test run and the scans. Time one NP-101 sandbox run to size the cap, and agree the defaults with S0.8.
 3. **The `summary` artifact.** The end-to-end test expects it, and the contract lists it, but nothing writes it yet. Decide whether S3.1 adds it or it moves to another story.
-4. **"Every mutant killed" on NP-101.** That depends on the recording. There are now two: the team-written one and the Gemini 3.5 one (#54), which tests the exact-balance boundary and catches the seeded bug. Either may leave survivors, and a survivor would be a low `test_quality` defect (see the #53 follow-up above). Decide which recording the end-to-end test uses.
+4. **"Every mutant killed" on NP-101.** That depends on the recording. There are now two: the team-written one and the Gemini 3.5 one (#54), which tests the exact-balance boundary and catches the seeded bug. Either may leave survivors, and a survivor would be a low `test_quality` defect (see #59 above). Decide which recording the end-to-end test uses.
 5. **Where mutants run.** Like the generated tests, mutants need the network-isolated sandbox, so mutation testing only runs on Linux (CI and WSL2). Elsewhere it reports `not_run`.
 
 ## Carried over from Sprint 2
