@@ -168,8 +168,6 @@ PENDING_MODULES = {  # test file -> story that builds what it imports
     "tests/unit/test_criteria.py": "S1.1",
     "tests/unit/test_injection.py": "S0.7",
     "tests/unit/test_mutation.py": "S3.1",
-    "tests/unit/test_execution_parsing.py": "S2.2",
-    "tests/unit/test_verdict_and_defects.py": "S2.3",
     "tests/unit/test_secret_scan.py": "S4.1",
 }
 
