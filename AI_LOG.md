@@ -1668,3 +1668,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Each of the 14 non-type-hint survivors applied by hand against the current tests: 9 killed (6 by the two tests added to #47 before it merged, 3 by this PR's tests). Equivalent: 143 type hints (never evaluated under `from __future__ import annotations`); `checks[1]` and `checks[+1]` (the list has exactly two records there, so both are `checks[-1]`); the secret-scan `and` to `or` (a change with no added lines gives an empty mapping either way); `*` to `/` in `_result` (every caller passes those arguments positionally); the `artifacts_required` default (only the final return can be succeeded, and it passes the flag). Full suite 1131 passed, 15 skipped, 2 xfailed; Ruff clean. |
 | What I changed and why | Tests only; no code change. |
 | Outcome | PR into `s4.1-history-integration`. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 124 / Dec 10, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S2.4 T2.4.4: NP-101 on the real Target_Repo (local only) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "yes" to T2.4.4 (Target_Repo check) and to the plan: our own NP-101 code inserted by a script, a mock recording for the real tests, tests skipped without a clone; then "yes" to committing and opening the PR. |
+| What the AI produced | Found that the fixtures' NP-101 change cannot be applied to the real target (different handler and test helper). Wrote the NP-101 refund change (correct and seeded, one operator apart) as Team 3's own lines inserted at three anchors in the target's `app.py`, so Test-Repo holds none of the target's code; a team-authored mock recording whose tests subclass the target's `PaymentApiTests`; the T2.4.4 tests (clone copied to a temp folder, change applied uncommitted, clone checked unchanged); README instructions. |
+| What I verified | With a local clone and a test-only shim standing in for Linux isolation: correct change `succeeded` (18 tests, changed-line coverage 96.3 %), seeded change `failed` / `defects_found` with one high `[functional][AC2]` defect; the clone's status unchanged. Without a clone the two tests skip; the 5 anchor tests run everywhere. Full suite 1136 passed, 17 skipped, 2 xfailed; Ruff clean. A real run under WSL2 Ubuntu is pending. |
+| What I changed and why | A missing or doubled anchor raises `AnchorMissing`, so a changed target fails loudly instead of testing something else. |
+| Outcome | PR into main. |

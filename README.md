@@ -108,6 +108,8 @@ Both default files set `repository.base_commit: null`. A standalone run with an 
 
 Generated tests run only in a network-isolated sandbox: a throwaway copy of the workspace, run under `unshare` on Linux with user namespaces allowed (Ubuntu 24.04+: `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`). Elsewhere (Windows, macOS) the Tester stops with `blocked_by_guardrail` / `sandbox_unavailable`. For local development only, set `sandbox.allow_unisolated: true`: the tests then run without isolation and the result is at best `needs_clarification`, never `succeeded`. The NP-101 end-to-end tests skip on such machines and run in CI.
 
+To check the same NP-101 verdicts on the real target (T2.4.4), clone the private `NorthPay-Payments/Target_Repo`, point `NORTHPAY_REPO_PATH` at the clone and run `pytest -m target_repo` on Linux (WSL2 Ubuntu works). The test copies the clone into a temporary folder and applies the NP-101 change there; the clone itself is never changed. CI cannot read the private repo, so there these tests skip.
+
 ## Ground rules
 
 - Use synthetic data only. Never commit secrets, keys, or real card numbers.
