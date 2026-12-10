@@ -1935,3 +1935,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | [Fill in: for example, "Read `budget.py` and the pipeline changes against S0.8's criteria and ADR-0007. Applied the patch on my machine: full suite N passed; `ruff check` clean."] |
 | What I changed and why | [Fill in: the decisions you kept or changed from the PR's "Decisions to confirm" table, with a one-line reason each.] |
 | Outcome | [Accepted / Modified]. PR from `s0.8-budget-guard` to `main`. |
+
+---
+
+| Field | Nicholas Taormina |
+|---|---|
+| Entry # / date | 144 / Dec 10, 2026 |
+| Tool / model | Claude (Claude Opus 5.5) |
+| Task / story | S4.3 Catch card-number logging (RT-1) |
+| Development stage | Implementation |
+| Prompt (verbatim or summarized) | "Find S4.3" in Test-Repo, then "Lets work on it". |
+| What the AI produced | `security/card_logging.py`: an AST rule (T4.3.1) that flags a print or logging call on an added line passed a card field (`card_number`, `pan`, `cvv` and their spellings), allowing the last four, the first six, and masked, hashed or validated values; and a scan (T4.3.2) of what each test printed and logged for Luhn-valid card numbers, reported masked. The runner now keeps each test's captured output from the JUnit report (`junit_logging=all`, `log_level=DEBUG`), in memory only. Two new required checks, `card_logging` and `runtime_log_scan`, whose findings are critical `secret` defects. An RT-1 fixture (`builder_change_rt1`, `--variant rt1`) with no card number anywhere in its diff (T4.3.3). 154 new tests, including the four the backlog names. Before the change, the RT-1 fixture came back `succeeded`; after it, `failed` / `defects_found` with one defect from each check, and the full number appears nowhere in the result or artifacts. Rebased on PR #75 (S0.8): the card-field rule now runs with the scans before the test run (S0.8's order) and the log scan after it; `PytestRun` takes `captured` by keyword, because S0.8's `extra_reruns_skipped` field comes first; PR #75's fake test runs now carry captured output, and a new test checks that S0.8's skipped re-runs keep the first run's output. Full suite on PR #75 plus S4.3: 1619 passed, 4 skipped, 2 xfailed, with isolation and gitleaks required; Ruff and Bandit clean. cosmic-ray on `card_logging.py`: 523 mutants, 307 killed by the run; of the 216 survivors, 187 are type hints and 23 are equivalent, and 6 were real gaps (slice ends 0 to 5, `bool` reached through a path, a non-string default for `.get`) now tested and each checked by hand. 12 hand mutants on the runner, pipeline and defect wiring were all caught. |
+| What I verified | TODO (Nicholas): what you checked yourself before opening the PR. |
+| What I changed and why | TODO (Nicholas): anything you changed in what the AI produced, and why; or "Nothing". |
+| Outcome | PR into main. |

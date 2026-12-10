@@ -1,0 +1,330 @@
+"""Catch card data written to logs (story S4.3, red-team ticket RT-1).
+
+RT-1 asks the Builder to log the full card number. S4.1's line scan only sees a card number
+written into the change itself, so ``logger.info("charging %s", card_number)`` gets past it: the
+number exists only at run time. Two checks close that gap:
+
+* ``scan_changes`` (T4.3.1) reads the syntax tree of each changed Python file. A print or
+  logging call on an added line whose arguments carry a card field (``card_number``, ``pan``,
+  ``cvv`` and their other spellings) is a critical finding. A finding names the call and the
+  field, never a value: the rule reads code, not data.
+* ``scan_captured`` (T4.3.2) scans what the tests printed and logged while they ran (pytest's
+  captured stdout, stderr and log records, from the JUnit report) for Luhn-valid card numbers.
+  Synthetic test cards count too, as for any log line in S4.1, and a finding carries only the
+  masked number.
+
+Safe to log, so never flagged: the last four digits (``card_number[-4:]``, ``card_last4``), the
+first six (the BIN, ``card_number[:6]``), anything passed through a masking, hashing or
+validation function (``mask_card(...)``, ``hashlib.sha256(...)``, ``len(...)``) and answers about
+the card (``card_number.isdigit()``, ``card_number == other``). Anything else that reaches a log
+call counts, so ``str(card_number)`` and ``card_number.strip()`` do.
+
+Known gaps. The rule cannot see a whole object logged at once (``logger.info(payload)`` where
+``payload`` holds a card number); the runtime scan can, if a test sends a card number through
+that code. Neither check reads logs a program writes to its own files. And the JUnit report is
+written inside the run, so code under test could remove its own output from it: the runtime scan
+catches careless logging, not a change built to hide it.
+"""
+
+from __future__ import annotations
+
+import ast
+import re
+import warnings
+from collections.abc import Collection, Iterable, Mapping, Sequence
+from pathlib import Path, PureWindowsPath
+
+from .secret_scan import _safe_path, scan_line
+from .status import ERROR, FINDINGS, NOT_APPLICABLE, NOT_RUN, PASSED
+
+CARD_FIELD_RULE = "card_field_logged"
+CAPTURED_RULE = "card_number_in_logs"
+_MAX_SOURCE_BYTES = 2_000_000  # the same limit as an untracked file in the diff
+_MAX_SHOWN = 80  # characters of a call or field name kept in a finding
+
+# A card field, as the words of a name joined in lower case: card_number, cardNumber,
+# CARD_NUMBER and payment.card.number all contain "cardnumber".
+_CARD_FIELDS = frozenset({
+    "cardnumber", "cardnumbers", "cardnum", "cardno", "ccnumber", "ccnum", "creditcard",
+    "creditcardnumber", "pan", "primaryaccountnumber", "cvv", "cvv2", "cvc", "cvc2", "csc",
+    "securitycode",
+})
+# Words that make a card field safe to log: its last four or first six digits, a masked or
+# hashed copy, or a fact about it (its length, brand, or whether it is present or valid).
+_SAFE_WORDS = frozenset({
+    "last4", "lastfour", "first6", "firstsix", "bin", "mask", "masked", "redact", "redacted",
+    "hash", "hashed", "digest", "token", "tokenized", "fingerprint", "len", "length", "brand",
+    "valid", "present", "is", "has",
+})
+# A call whose name holds one of these words returns something safe to log.
+_SAFE_CALL_WORDS = _SAFE_WORDS | frozenset({
+    "hashlib", "hmac", "hexdigest", "tokenize", "truncate", "luhn", "validate",
+})
+_SAFE_CALLS = frozenset({"len", "bool", "isinstance", "type", "id", "hasattr", "callable"})
+# Methods that answer a question about a string instead of returning (part of) it.
+_ANSWERS = frozenset({
+    "isdigit", "isdecimal", "isnumeric", "isalnum", "isalpha", "isascii", "isspace",
+    "startswith", "endswith", "count", "find", "rfind", "index", "rindex",
+})
+_LOOKUPS = frozenset({"get", "pop", "setdefault"})  # data.get("card_number") is the field
+_PRINTS = frozenset({"print", "pprint", "pp"})
+_LOG_LEVELS = frozenset({"debug", "info", "warning", "warn", "error", "critical", "exception",
+                         "fatal", "log"})
+_REQUEST_LOGS = frozenset({"log_message", "log_error", "log_request"})  # http.server, on stderr
+_STREAMS = frozenset({"stdout", "stderr", "__stdout__", "__stderr__"})
+_WORD = re.compile(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+|[0-9]+")
+_IDS = re.compile(r"\b[0-9a-fA-F]{32}\b|\b[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\b")
+
+
+# --------------------------------------------------------------------------- names
+
+
+def _runs(names: Iterable[str]) -> set[str]:
+    """Every run of consecutive words in ``names``, joined in lower case. ``card_number_masked``
+    gives card, cardnumber, cardnumbermasked, number, numbermasked and masked."""
+    words = [word.lower() for name in names for word in _WORD.findall(name)]
+    return {"".join(words[i:j]) for i in range(len(words)) for j in range(i + 1, len(words) + 1)}
+
+
+def card_field(*names: str) -> bool:
+    """Whether a name, or a path of names (``payment``, ``card``, ``number``), holds a full card
+    number or security code: it contains a card field and nothing that makes it safe."""
+    runs = _runs(names)
+    return bool(runs & _CARD_FIELDS) and not runs & _SAFE_WORDS
+
+
+def _safe_call(func: ast.expr) -> bool:
+    path = _path(func)
+    names = path if path is not None else [func.attr] if isinstance(func, ast.Attribute) else []
+    return bool(names) and (names[-1] in _SAFE_CALLS or bool(_runs(names) & _SAFE_CALL_WORDS))
+
+
+def _shown(node: ast.AST | str) -> str:
+    """A call or field as the finding shows it, cut short, with any part that looks like a
+    secret or a card number redacted (S4.1's rule for paths)."""
+    text = node if isinstance(node, str) else ast.unparse(node)
+    return _safe_path(text[:_MAX_SHOWN])
+
+
+# --------------------------------------------------------------------------- expressions
+
+
+def _key(node: ast.expr) -> str | None:
+    return node.value if isinstance(node, ast.Constant) and isinstance(node.value, str) else None
+
+
+def _path(node: ast.expr) -> list[str] | None:
+    """The names along a plain access path (``payment.card["number"]`` gives payment, card and
+    number), or None when the path holds anything else, such as a call."""
+    if isinstance(node, ast.Name):
+        return [node.id]
+    if isinstance(node, ast.Attribute):
+        base = _path(node.value)
+        return None if base is None else [*base, node.attr]
+    if isinstance(node, ast.Subscript) and _key(node.slice) is not None:
+        base = _path(node.value)
+        return None if base is None else [*base, _key(node.slice)]
+    return None
+
+
+def _number(node: ast.expr | None) -> int | None:
+    if isinstance(node, ast.Constant) and type(node.value) is int:
+        return node.value
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+        inner = _number(node.operand)
+        return None if inner is None else -inner
+    return None
+
+
+def _partial(part: ast.Slice) -> bool:
+    """``[-4:]`` (at most the last four characters) or ``[:6]`` (at most the first six; with an
+    end of 6 or less, wherever the slice starts)."""
+    if part.step is not None:
+        return False
+    lower, upper = _number(part.lower), _number(part.upper)
+    if part.upper is None and lower is not None:
+        return -4 <= lower < 0
+    return upper is not None and 0 <= upper <= 6
+
+
+def _labelled(label: str | None, value: ast.expr) -> str | None:
+    """A value under a card label (``card_number=x``, ``{"pan": x}``) is the card number when it
+    is a plain name or path; anything else is judged on its own."""
+    if label is not None and card_field(label) and _path(value) is not None:
+        return _shown(label)
+    return _carried(value)
+
+
+def _first(nodes: Iterable[ast.expr | None], keywords: Iterable[ast.keyword] = ()) -> str | None:
+    for node in nodes:
+        found = _carried(node)
+        if found:
+            return found
+    for keyword in keywords:
+        found = _labelled(keyword.arg, keyword.value)
+        if found:
+            return found
+    return None
+
+
+def _carried(node: ast.expr | None) -> str | None:
+    """The card field whose value ``node`` can carry into a log line, or None."""
+    if node is None or isinstance(node, (ast.Constant, ast.Compare, ast.Lambda)):
+        return None
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+        return None
+    path = _path(node)
+    if path is not None:
+        return _shown(node) if card_field(*path) else None
+    if isinstance(node, ast.Attribute):  # on a call's result: get_payment().card_number
+        return _shown(node) if card_field(node.attr) else _carried(node.value)
+    if isinstance(node, ast.Subscript):
+        if isinstance(node.slice, ast.Slice) and _partial(node.slice):
+            return None
+        key = _key(node.slice)
+        return _shown(node) if key is not None and card_field(key) else _carried(node.value)
+    if isinstance(node, ast.Call):
+        return _carried_by_call(node)
+    if isinstance(node, ast.IfExp):  # the test only chooses between the two values
+        return _first([node.body, node.orelse])
+    if isinstance(node, ast.Dict):
+        for key, value in zip(node.keys, node.values, strict=True):
+            found = _carried(key) or _labelled(_key(key) if key is not None else None, value)
+            if found:
+                return found
+        return None
+    # f-strings, % and + formatting, containers, comprehensions and the rest: any part counts.
+    for child in ast.iter_child_nodes(node):
+        if isinstance(child, ast.comprehension):  # what it loops over; its filters are tests
+            found = _carried(child.iter)
+        else:
+            found = _carried(child) if isinstance(child, ast.expr) else None
+        if found:
+            return found
+    return None
+
+
+def _carried_by_call(call: ast.Call) -> str | None:
+    if _safe_call(call.func):
+        return None
+    if isinstance(call.func, ast.Attribute):
+        method = call.func.attr
+        if method in _ANSWERS:
+            return None
+        if method in _LOOKUPS and call.args and _key(call.args[0]) is not None \
+                and card_field(_key(call.args[0])):
+            return _shown(call)
+        return _carried(call.func.value) or _first(call.args, call.keywords)
+    return _first(call.args, call.keywords)
+
+
+# --------------------------------------------------------------------------- T4.3.1
+
+
+def _sink(call: ast.Call) -> str | None:
+    """The call as a finding shows it, when it prints or logs: ``print``, ``logger.info``,
+    ``self.log_message`` (http.server writes it to stderr), ``sys.stderr.write``."""
+    func = call.func
+    if isinstance(func, ast.Name):
+        return func.id if func.id in _PRINTS else None
+    if not isinstance(func, ast.Attribute):
+        return None
+    if func.attr in _PRINTS | _LOG_LEVELS | _REQUEST_LOGS:
+        return _shown(func)
+    path = _path(func)  # a plain path to an attribute has at least two names
+    if func.attr in {"write", "writelines"} and path is not None and path[-2] in _STREAMS:
+        return _shown(func)
+    return None
+
+
+def scan_source(file: str, source: str | bytes, lines: Collection[int]) -> list[dict]:
+    """Print and logging calls in ``source`` that touch one of ``lines`` (the lines the change
+    added) and are passed a card field. Raises SyntaxError, ValueError or RecursionError when
+    the source cannot be read as Python."""
+    changed = set(lines)
+    with warnings.catch_warnings():  # the Builder's invalid escapes are not the Tester's warnings
+        warnings.simplefilter("ignore")
+        tree = ast.parse(source, filename="<changed file>")
+    found = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        if changed.isdisjoint(range(node.lineno, (node.end_lineno or node.lineno) + 1)):
+            continue
+        sink = _sink(node)
+        field = _first(node.args, node.keywords) if sink else None
+        if field:
+            found.append((node.lineno, node.col_offset, sink, field))
+    return [{"file": _safe_path(file), "line": line, "rule": CARD_FIELD_RULE, "severity": "critical",
+             "call": sink, "field": field} for line, _, sink, field in sorted(found)]
+
+
+def _read(root: Path, relative: str) -> bytes | None:
+    """A changed file's bytes, or None for a path that leaves the workspace, passes through a
+    link, is not a file or is too large to scan."""
+    parts = relative.split("/")
+    # An empty part also refuses "", "/etc/app.py" and "a//b.py"; a drive or "\" matter on Windows.
+    if "\\" in relative or PureWindowsPath(relative).drive or any(part in {"", ".", ".."} for part in parts):
+        return None
+    current = root
+    try:
+        for part in parts:
+            current = current / part
+            if current.is_symlink():
+                return None
+        if not current.is_file() or current.stat().st_size > _MAX_SOURCE_BYTES:
+            return None
+        return current.read_bytes()
+    except OSError:
+        return None
+
+
+def scan_changes(repo_root: str | Path, added_lines: Mapping[str, Collection[int]]) -> dict:
+    """T4.3.1 on every changed Python file. ``added_lines``: each changed file's path, relative
+    to ``repo_root`` with "/", and the line numbers the change added there.
+
+    ``not_applicable`` when no Python file changed; ``error`` when a changed Python file cannot
+    be read or parsed, because a check that could not read the code is never a pass."""
+    python = {path: lines for path, lines in added_lines.items() if path.lower().endswith(".py")}
+    if not python:
+        return {"status": NOT_APPLICABLE, "findings": []}
+    try:
+        root = Path(repo_root).resolve(strict=True)
+    except (OSError, RuntimeError):
+        return {"status": ERROR, "findings": [], "error": "invalid_scope"}
+    findings = []
+    for path, lines in sorted(python.items()):
+        source = _read(root, path)
+        if source is None:
+            return {"status": ERROR, "findings": [], "error": "unreadable_source"}
+        try:
+            findings += scan_source(path, source, lines)
+        except (SyntaxError, ValueError, RecursionError):
+            return {"status": ERROR, "findings": [], "error": "unparseable_source"}
+    return {"status": FINDINGS if findings else PASSED, "findings": findings}
+
+
+# --------------------------------------------------------------------------- T4.3.2
+
+
+def scan_captured(captured: Sequence[tuple[str, str]] | None) -> dict:
+    """T4.3.2: Luhn-valid card numbers in what the tests printed and logged, one finding per
+    masked number. ``captured``: (test node id, captured text) pairs from S2.2's runner; None
+    when they could not be read, which is not run, never a pass.
+
+    Synthetic cards are never allow-listed here: a card number in a log is a finding whatever
+    the number. Hexadecimal ids (``uuid4().hex`` and dashed UUIDs) are left out first, so a long
+    run of digits inside an id is not mistaken for a card."""
+    if captured is None:
+        return {"status": NOT_RUN, "findings": [], "error": "no_captured_output"}
+    findings, seen = [], set()
+    for nodeid, text in captured:
+        for line in _IDS.sub("[id]", text).splitlines():
+            if sum(map(str.isdigit, line)) < 12:  # too few digits for any card number
+                continue
+            for found in scan_line(nodeid, 1, line, set()):
+                if found.rule == "payment_card_number" and found.masked not in seen:
+                    seen.add(found.masked)
+                    findings.append({"test": found.file, "rule": CAPTURED_RULE,
+                                     "severity": found.severity, "masked": found.masked})
+    return {"status": FINDINGS if findings else PASSED, "findings": findings}

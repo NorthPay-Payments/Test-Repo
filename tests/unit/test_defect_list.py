@@ -141,6 +141,27 @@ def test_secret_defects_carry_only_the_masked_value():
     assert "4111********1111" in d.evidence and "4111111111111111" not in to_contract_defect(d)["description"]
 
 
+def test_card_logging_defects_come_after_secrets_and_tell_the_builder_what_to_fix():
+    """S4.3: a log call passed a card field (located, no value), then a card number in the
+    tests' output (masked, located by the test that wrote it, not by a file)."""
+    secrets = {"findings": [{"rule": "aws_access_key", "severity": "critical", "file": "app.py", "line": 9,
+                             "masked": "AKIA************MPLE"}]}
+    fields = {"findings": [{"rule": "card_field_logged", "severity": "critical", "file": "app.py", "line": 70,
+                            "call": "logger.info", "field": "card_number"}]}
+    numbers = {"findings": [{"rule": "card_number_in_logs", "severity": "critical", "masked": "4111********1111",
+                             "test": "tests/test_api.py::PaymentTests::test_create"}]}
+    found = collect_defects(None, {}, None, secrets, None, card_logging=fields, captured_logs=numbers)
+    assert [(d.id, d.severity, d.category) for d in found.defects] == [
+        ("D1", "critical", "secret"), ("D2", "critical", "secret"), ("D3", "critical", "secret")]
+    field, number = (to_contract_defect(d) for d in found.defects[1:])
+    assert field == {"id": "D2", "severity": "critical", "file": "app.py", "line": 70, "description":
+                     "[secret] Card data logged: logger.info is passed card_number. "
+                     "Evidence: log at most the last four digits or a masked copy"}
+    assert number == {"id": "D3", "severity": "critical", "description":
+                      "[secret] Card number in the program's output while the tests ran. Evidence: masked: "
+                      "4111********1111, in the output of tests/test_api.py::PaymentTests::test_create"}
+
+
 def test_long_failure_messages_are_cut():
     (d,) = collect_defects(_run(_case(message="x" * 5000)), {}, None, None, None).defects
     assert len(d.evidence) == 500

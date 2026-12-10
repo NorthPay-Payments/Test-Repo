@@ -111,18 +111,21 @@ def sandbox_off(monkeypatch):
 def fake_test_run(monkeypatch):
     """Replace the sandboxed pytest run with a canned one, so the stages after it (coverage,
     scans, defects, verdict, reports) are tested the same on every platform. Call it with
-    ``(nodeid, outcome)`` pairs and the coverage data; it returns the files the run was given."""
+    ``(nodeid, outcome)`` pairs and the coverage data; it returns the files the run was given.
+    ``captured``: what the tests printed and logged, as (nodeid, text) pairs (S4.3); None when
+    it could not be read."""
     from tester_agent import pipeline
     from tester_agent.execution.results import PytestRun, TestCase
     from tester_agent.tools.sandbox import CommandResult
 
-    def install(cases, coverage=None, *, isolated=True, returncode=None):
+    def install(cases, coverage=None, *, isolated=True, returncode=None, captured=()):
         given = []
         made = [TestCase(nodeid, outcome, "AssertionError: boom" if outcome != "passed" else "",
                          nodeid.split("::")[0], 3) for nodeid, outcome in cases]
         failing = any(case.outcome != "passed" for case in made)
         code = (1 if failing else 0) if returncode is None else returncode
-        run = PytestRun(["pytest"], CommandResult(["pytest"], code, "", "", 0.1), made, coverage)
+        run = PytestRun(["pytest"], CommandResult(["pytest"], code, "", "", 0.1), made, coverage,
+                        captured=None if captured is None else list(captured))
 
         def fake(repo, files, write_roots, config, support=None, *, budget=None):
             given.extend(files)

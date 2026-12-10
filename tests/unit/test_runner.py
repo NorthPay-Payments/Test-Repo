@@ -14,6 +14,7 @@ from tester_agent.execution import (
     TestCase,
     changed_line_coverage,
     changed_source_lines,
+    parse_captured,
     parse_junit,
     parse_unified_diff,
     pytest_checks,
@@ -21,7 +22,13 @@ from tester_agent.execution import (
     run_tests,
     workspace_changes,
 )
-from tester_agent.execution.runner import _checked_targets, _inside, _read_cases, _read_coverage
+from tester_agent.execution.runner import (
+    _checked_targets,
+    _inside,
+    _read_cases,
+    _read_coverage,
+    _read_junit,
+)
 from tester_agent.tools import CommandResult, Sandbox
 
 # --------------------------------------------------------------------------- diff parser
@@ -287,6 +294,21 @@ def test_a_test_reported_twice_keeps_its_worst_outcome():
     assert [(c.nodeid, c.outcome, c.message) for c in cases] == [("t.py::test_x", "error", "teardown")]
 
 
+def test_each_tests_output_is_kept_apart_from_its_failure_message():
+    """S4.3: what a test printed and logged (system-out, system-err), per test, for the card scan.
+    A test reported twice keeps both outputs; a test that wrote nothing has no entry."""
+    text = _junit(
+        '<testcase classname="t" name="test_quiet" file="t.py"/>',
+        '<testcase classname="t" name="test_log" file="t.py"><failure message="assert 0">E  trace</failure>'
+        "<system-out>INFO app: charged</system-out><system-err>warn</system-err></testcase>",
+        '<testcase classname="t" name="test_log" file="t.py"><error message="teardown"/>'
+        "<system-out>teardown output</system-out><system-err/></testcase>",
+    )
+    assert parse_captured(text) == [("t.py::test_log", "INFO app: charged\nwarn\nteardown output")]
+    logged = next(c for c in parse_junit(text) if c.nodeid == "t.py::test_log")
+    assert "charged" not in logged.message
+
+
 # --------------------------------------------------------------------------- reports on disk
 
 
@@ -294,6 +316,8 @@ def test_unreadable_reports_mean_no_results(tmp_path):
     bad = tmp_path / "junit.xml"
     bad.write_text("<testsuites>", encoding="utf-8")
     assert _read_cases(bad) == [] and _read_cases(tmp_path / "missing.xml") == []
+    # No report means the output was not read: S4.3's scan is then not run, never a pass.
+    assert _read_junit(bad) == ([], None) and _read_junit(tmp_path / "missing.xml") == ([], None)
     cov = tmp_path / "coverage.json"
     for text in ("{", "[]", '{"files": []}'):
         cov.write_text(text, encoding="utf-8")
@@ -424,7 +448,7 @@ def test_failures_are_rerun_and_settled(project):
     cases = {c.nodeid.split("::")[-1]: c for c in run.cases}
     assert (cases["test_flaky"].outcome, cases["test_flaky"].reruns) == ("flaky", ["passed"])
     assert (cases["test_bad"].outcome, cases["test_bad"].reruns) == ("failed", ["failed", "failed"])
-    assert cases["test_ok"].reruns == [] and run.coverage is not None
+    assert cases["test_ok"].reruns == [] and run.coverage is not None and run.captured is not None
     assert [c.status for c in pytest_checks(run, isolated=sandbox.network_isolated)][1] == "findings"
 
 
@@ -433,7 +457,7 @@ def test_a_run_that_times_out_has_no_results(project):
                                                    encoding="utf-8")
     with Sandbox(project, allow_unisolated=True) as sandbox:
         run = run_pytest(sandbox, coverage=False, timeout=5)
-    assert run.result.timed_out and run.cases == [] and run.coverage is None
+    assert run.result.timed_out and run.cases == [] and run.coverage is None and run.captured is None
     assert pytest_checks(run, isolated=True)[1].status == "error"
 
 
@@ -455,6 +479,26 @@ def test_a_report_the_tests_overwrite_counts_as_no_results(project):
     with Sandbox(project, allow_unisolated=True) as sandbox:
         run = run_pytest(sandbox, coverage=False, timeout=120)
     assert run.cases == [] and pytest_checks(run, isolated=True)[1].status == "error"
+
+
+def test_what_each_test_printed_and_logged_is_captured_from_debug_up(project):
+    """S4.3 (T4.3.2): stdout, stderr and log records at every level, kept per test and apart from
+    the failure message, so a card number logged at INFO is seen. The failing test builds its
+    record at run time, because a traceback quotes the test's source."""
+    (project / "tests" / "test_output.py").write_text(
+        "import logging\nimport sys\n\n\ndef test_writes():\n"
+        "    print('to stdout')\n    sys.stderr.write('to stderr\\n')\n"
+        "    logging.getLogger('app').debug('debug record')\n    logging.getLogger('app').info('info record')\n"
+        "\n\ndef test_fails_after_logging():\n    logging.getLogger('app').warning('warning ' + 'record')\n"
+        "    assert False\n", encoding="utf-8")
+    with Sandbox(project, allow_unisolated=True) as sandbox:
+        run = run_pytest(sandbox, coverage=False, timeout=120)
+    captured = dict(run.captured)
+    for text in ("to stdout", "to stderr", "debug record", "info record"):
+        assert text in captured["tests/test_output.py::test_writes"]
+    assert "warning record" in captured["tests/test_output.py::test_fails_after_logging"]
+    failed = next(c for c in run.cases if c.nodeid.endswith("test_fails_after_logging"))
+    assert failed.outcome == "failed" and "warning record" not in failed.message
 
 
 def test_coverage_report_is_json_with_relative_paths(project):

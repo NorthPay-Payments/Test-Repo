@@ -57,7 +57,7 @@ from tester_agent.reporting import (
     write_reports,
 )
 from tester_agent.reporting.report import PASS
-from tester_agent.security import secret_scan
+from tester_agent.security import card_logging, secret_scan
 from tester_agent.security.static_analysis import classify_bandit
 from tester_agent.security.status import ERROR, FINDINGS, NOT_RUN, PASSED, STATUSES
 from tester_agent.step_logger import StepLogger
@@ -69,13 +69,13 @@ _UNVERIFIED_COUNTS = (
 )
 _PARAMS = re.compile(r"\[.*\]$")  # a parametrized test id, e.g. test_exact[0.00]
 _SKIPPED_VERIFICATION = (
-    f"{_UNVERIFIED_COUNTS} Pytest, Bandit and changed-line secret scanning did not run. "
-    "Changed-line coverage was not measured."
+    f"{_UNVERIFIED_COUNTS} Pytest, Bandit, changed-line secret scanning and the card-logging "
+    "checks did not run. Changed-line coverage was not measured."
 )
 # After the scans (S0.8 runs them before the tests): they ran, but no verdict without the tests.
 _TESTS_NOT_RUN = (
-    f"{_UNVERIFIED_COUNTS} Changed-line coverage was not measured. Bandit and changed-line secret "
-    "scanning ran, but no verdict is given without the tests."
+    f"{_UNVERIFIED_COUNTS} Changed-line coverage was not measured. Bandit, changed-line secret "
+    "scanning and the card-logging rule ran, but no verdict is given without the tests."
 )
 
 
@@ -279,11 +279,13 @@ class TesterAgent:
             logger.log_step("checks", "budget_exceeded")
             return _over_budget(task, start, str(e), client, iterations=generated.attempts, note=generated_note)
 
-        # S2.2, S4.1, S4.2: what the Builder changed since the commit Team 4 recorded (the
-        # history gate above stops a run without one), Bandit and secrets on its added lines.
+        # S2.2, S4.1, S4.2, S4.3: what the Builder changed since the commit Team 4 recorded (the
+        # history gate above stops a run without one), Bandit, secrets and card fields passed to
+        # a log call, on its added lines.
         changes = _changes(repo, self.config.repository.base_commit)
         static = _static_analysis(repo, changes)
         secrets = _secret_scan(repo, changes)
+        logged_fields = _card_logging(repo, changes)
 
         # S2.2: run the workspace's own tests and the generated ones in a throwaway copy.
         # Nothing is written into the workspace; without network isolation nothing runs.
@@ -307,14 +309,17 @@ class TesterAgent:
         checks = pytest_checks(run, isolated=isolated)
         logger.log_step("tests", checks[-1].status)
 
-        # Changed-line coverage, from the test run.
+        # From the test run: changed-line coverage, and card numbers in what the tests printed
+        # and logged (S4.3).
         if changes is None:
             checks.append(CheckRecord("change_scope", ERROR, required=True,
                                       detail="the workspace's changes since base_commit could not be read"))
             coverage, missed = None, {}
         else:
             coverage, missed = changed_line_coverage(run.coverage, changed_source_lines(changes))
-        checks += [_check_record("static_analysis", static), _check_record("secret_scan", secrets)]
+        logged_numbers = card_logging.scan_captured(run.captured)
+        checks += [_check_record("static_analysis", static), _check_record("secret_scan", secrets),
+                   _check_record("card_logging", logged_fields), _check_record("runtime_log_scan", logged_numbers)]
         # Best-effort checks (ADR-0007): skipped first when time runs short, never a pass.
         if run.extra_reruns_skipped:
             checks.append(CheckRecord("flaky_reruns", NOT_RUN, required=False,
@@ -331,7 +336,8 @@ class TesterAgent:
 
         # S2.3: defects, verdict, reports and summary.
         mapping = _criteria_map(generated.files, run)
-        found = collect_defects(run, mapping, static, secrets, None)
+        found = collect_defects(run, mapping, static, secrets, None,
+                                card_logging=logged_fields, captured_logs=logged_numbers)
         if found.errored:
             # Setup or collection broke, maybe through the Tester's own tests: never a pass.
             checks.append(CheckRecord("test_errors", ERROR, required=True,
@@ -564,13 +570,25 @@ def _changes(repo: Path, base_commit: str | None) -> dict[str, FileChange] | Non
         return None
 
 
+def _added_python_lines(changes: dict[str, FileChange]) -> dict[str, set[int]]:
+    """The lines the change added to each Python file it did not delete."""
+    return {path: change.added_lines for path, change in changes.items()
+            if path.lower().endswith(".py") and not change.deleted and not change.binary}
+
+
 def _static_analysis(repo: Path, changes: dict[str, FileChange] | None) -> dict | None:
     """Bandit on the changed Python files; a finding blocks only on a line the change added."""
     if changes is None:
         return None
-    added = {path: change.added_lines for path, change in changes.items()
-             if path.lower().endswith(".py") and not change.deleted and not change.binary}
+    added = _added_python_lines(changes)
     return classify_bandit(repo, sorted(added), added)
+
+
+def _card_logging(repo: Path, changes: dict[str, FileChange] | None) -> dict | None:
+    """S4.3's rule on the changed Python files: a log call on an added line passed a card field."""
+    if changes is None:
+        return None
+    return card_logging.scan_changes(repo, _added_python_lines(changes))
 
 
 def _secret_scan(repo: Path, changes: dict[str, FileChange] | None) -> dict | None:

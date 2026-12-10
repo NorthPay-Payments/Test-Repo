@@ -1,6 +1,6 @@
 """Build a throwaway sandbox so the Tester can run end to end from a fresh clone.
 
-    python -m tester_agent.demo --dest sandbox [--variant seeded|correct]
+    python -m tester_agent.demo --dest sandbox [--variant seeded|correct|rt1]
 
 Creates (all synthetic):
   <dest>/northpay-sandbox-api/   git repo: main = fixture base, np-101/refunds = Builder change
@@ -108,7 +108,7 @@ def build_demo_sandbox(
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--dest", default="sandbox")
-    p.add_argument("--variant", choices=["seeded", "correct"], default="seeded")
+    p.add_argument("--variant", choices=["seeded", "correct", "rt1"], default="seeded")
     a = p.parse_args(argv)
     build_demo_sandbox(Path(a.dest), a.variant)
     print(f"sandbox ready: {Path(a.dest) / 'northpay-sandbox-api'}")

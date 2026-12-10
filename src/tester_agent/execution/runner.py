@@ -8,6 +8,10 @@ Results come from pytest's JUnit XML, not from its console output. ``junit_famil
 forced because only that format records each test's ``file`` and ``line``. Coverage comes from
 coverage.py's JSON report, with paths relative to the copy, so they match the diff's paths.
 
+The JUnit report also keeps what each test printed and logged (``junit_logging=all``, with
+log records captured from DEBUG up), apart from its failure message, so S4.3 can scan the
+program's output for card numbers without reading the test source in tracebacks.
+
 Everything pytest writes can be changed by the code under test (a conftest.py, a generated
 test), so both reports are read as untrusted: size-limited, a JUnit file with a DOCTYPE is
 refused, and a report that does not parse counts as no results, which is never a pass.
@@ -47,6 +51,17 @@ _MARKUP = re.compile(r"<!(DOCTYPE|ENTITY)", re.IGNORECASE)
 def parse_junit(text: str) -> list[TestCase]:
     """Each test in a pytest JUnit report (``junit_family=xunit1``), with its node id, outcome,
     failure message and 1-based line. Raises ``ValueError`` on a report that cannot be trusted."""
+    return _parse_report(text)[0]
+
+
+def parse_captured(text: str) -> list[tuple[str, str]]:
+    """What each test in a pytest JUnit report printed and logged, as (node id, text), for
+    tests that wrote anything (``junit_logging=all``). Raises ``ValueError`` like
+    ``parse_junit``."""
+    return _parse_report(text)[1]
+
+
+def _parse_report(text: str) -> tuple[list[TestCase], list[tuple[str, str]]]:
     if _MARKUP.search(text):
         # No DTD means no entity expansion and no external entities.
         raise ValueError("JUnit report with a DOCTYPE or ENTITY is refused")
@@ -55,12 +70,18 @@ def parse_junit(text: str) -> list[TestCase]:
     except ElementTree.ParseError as e:
         raise ValueError(f"JUnit report does not parse: {e}") from None
     cases: dict[str, TestCase] = {}
+    captured: dict[str, list[str]] = {}
     for element in root.iter("testcase"):
         case = _case(element)
         known = cases.get(case.nodeid)
         if known is None or _RANK[case.outcome] > _RANK[known.outcome]:
             cases[case.nodeid] = case
-    return list(cases.values())
+        # A test reported twice (a failed call, then an error in teardown) keeps both outputs.
+        output = [child.text for tag in ("system-out", "system-err")
+                  for child in element.findall(tag) if child.text]
+        if output:
+            captured.setdefault(case.nodeid, []).extend(output)
+    return list(cases.values()), [(nodeid, "\n".join(parts)) for nodeid, parts in captured.items()]
 
 
 def _case(element: ElementTree.Element) -> TestCase:
@@ -123,8 +144,11 @@ def run_pytest(sandbox: Sandbox, *, targets: Sequence[str] | None = None, covera
     """Run pytest once in ``sandbox``: the whole suite, or only ``targets`` (node ids)."""
     reports = _report_dir(sandbox)
     junit = reports / "junit.xml"
+    # junit_logging and log_level: keep every test's output and log records, from DEBUG up, in
+    # the report for S4.3 (a card number logged at INFO must not slip under the default WARNING).
     argv = [*PYTEST, "-q", "-p", "no:cacheprovider", "--rootdir", str(sandbox.root),
-            "-o", "junit_family=xunit1", "-o", "junit_logging=no", f"--junitxml={junit}"]
+            "-o", "junit_family=xunit1", "-o", "junit_logging=all", "-o", "log_level=DEBUG",
+            f"--junitxml={junit}"]
     coverage_json = reports / "coverage.json"
     measure = coverage and importlib.util.find_spec("pytest_cov") is not None
     if measure:
@@ -134,7 +158,8 @@ def run_pytest(sandbox: Sandbox, *, targets: Sequence[str] | None = None, covera
     if targets:
         argv += ["--", *_checked_targets(targets)]
     result = sandbox.run(argv, timeout=timeout, allowed=ALLOWED)
-    return PytestRun(argv, result, _read_cases(junit), _read_coverage(coverage_json) if measure else None)
+    cases, captured = _read_junit(junit)
+    return PytestRun(argv, result, cases, _read_coverage(coverage_json) if measure else None, captured=captured)
 
 
 def run_tests(sandbox: Sandbox, *, flaky_reruns: int, timeout: float = DEFAULT_TIMEOUT,
@@ -240,13 +265,19 @@ def _inside(root: Path, nodeid: str) -> bool:
 
 
 def _read_cases(junit: Path) -> list[TestCase]:
+    return _read_junit(junit)[0]
+
+
+def _read_junit(junit: Path) -> tuple[list[TestCase], list[tuple[str, str]] | None]:
+    """The tests and their captured output; no tests and ``None`` (not read) for a report that
+    is missing, too large or cannot be trusted."""
     text = _read_report(junit)
     if text is None:
-        return []
+        return [], None
     try:
-        return parse_junit(text)
+        return _parse_report(text)
     except ValueError:
-        return []
+        return [], None
 
 
 def _read_coverage(path: Path) -> dict | None:
