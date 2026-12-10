@@ -1,3 +1,5 @@
+import pytest
+
 from tester_agent.execution import (
     changed_line_coverage,
     changed_source_lines,
@@ -47,7 +49,7 @@ def test_changed_source_lines_skip_tests_blank_and_comments():
 def test_changed_line_coverage():
     coverage = {"files": {"src/northpay/refunds.py": {"executed_lines": [1, 4], "missing_lines": [5]}}}
     pct, gaps = changed_line_coverage(coverage, {"src/northpay/refunds.py": {1, 4, 5}})
-    assert pct == 66.67
+    assert pct == pytest.approx(2 / 3)  # a fraction, like decide_verdict's coverage (#36)
     assert gaps == {"src/northpay/refunds.py": [5]}
 
 

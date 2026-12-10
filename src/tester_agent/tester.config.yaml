@@ -21,6 +21,11 @@ checks:
   mutation_testing: true   # best-effort; skipped first when the budget is short (ADR-0007)
   coverage_threshold: 0.8  # minimum changed-line coverage (0.0 to 1.0)
 
+sandbox:
+  # Without network isolation generated tests do not run (S2.2, fail closed). true is for
+  # local development only (Windows, macOS): such a run is inconclusive, never a pass.
+  allow_unisolated: false
+
 llm:
   provider: mock           # mock | replay | gemini | ollama (ADR-0003); tests and CI use mock
   responses_dir: ~/.northpay-tester/recordings

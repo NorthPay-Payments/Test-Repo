@@ -27,9 +27,14 @@ jobs:
           tar -xzf "$tgz" -C "$RUNNER_TEMP/bin" gitleaks
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - run: ruff check src tests
-      # REQUIRE_GITLEAKS makes the real-gitleaks tests fail instead of skip if the binary is missing.
+      # Ubuntu 24.04+ blocks unprivileged user namespaces through AppArmor, so `unshare --net`
+      # fails and the sandbox has no network isolation. Allow them for the test run (S2.2).
+      - name: Allow user namespaces (sandbox network isolation)
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # REQUIRE_GITLEAKS makes the real-gitleaks tests fail instead of skip if the binary is missing;
+      # TESTER_REQUIRE_ISOLATION does the same for the sandbox's network test.
       - run: pytest --cov=tester_agent --cov-report=term
-        env: { TESTER_LLM: mock, REQUIRE_GITLEAKS: "1" }
+        env: { TESTER_LLM: mock, REQUIRE_GITLEAKS: "1", TESTER_REQUIRE_ISOLATION: "1" }
       # Security checks run even when lint or tests fail, so a failing build
       # never hides a leaked secret or an unsafe call.
       - name: Static analysis (Bandit)

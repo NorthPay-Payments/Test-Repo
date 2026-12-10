@@ -93,6 +93,15 @@ class ChecksConfig(_Section):
     coverage_threshold: float = Field(default=0.8, ge=0.0, le=1.0, strict=True)
 
 
+class SandboxConfig(_Section):
+    """Where generated tests run (S2.2). Never taken from the envelope."""
+
+    # Off by default: without network isolation the sandbox refuses to run (fail closed). True
+    # is for local development only; the runner then records sandbox_isolation as not run, so
+    # the verdict is inconclusive, never a pass. Strict: YAML "yes" or 1 must not opt in.
+    allow_unisolated: StrictBool = False
+
+
 class LLMConfig(_Section):
     provider: Literal["mock", "replay", "gemini", "ollama"]
     responses_dir: SettingPath
@@ -114,6 +123,7 @@ class TesterConfig(_Section):
     llm: LLMConfig
     artifacts: ArtifactsConfig
     checks: ChecksConfig = Field(default_factory=ChecksConfig)
+    sandbox: SandboxConfig = Field(default_factory=SandboxConfig)
 
 
 _PATH_FIELDS = (
