@@ -1400,6 +1400,34 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 ---
 
+| Field | NP-101 integration |
+|---|---|
+| Entry # / date | 106 / Dec 9, 2026 |
+| Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Slice | S2.4 seeded NP-101 review workspace |
+| Development stage | Test-driven fixture preparation |
+| Prompt (verbatim or summarized) | Capture the base before the seeded change, verify the committed and working-tree versions, and make the smallest compatible helper change. |
+| What the AI produced | Strengthened the focused test to capture HEAD immediately before copying the seeded fixture and verify base and working-tree contents. Added an opt-in uncommitted mode to the demo helper, preserving the default committed fixture for existing callers. |
+| What I verified | The initial red test found an empty Git status for the seeded file. The strengthened red test failed because the helper recorded the Builder commit instead of the captured base. After the fix, the new test and all existing tests using the demo helper returned 152 passed and 4 existing xfailed. A follow-up pytest run with warnings treated as errors returned 152 passed, 4 xfailed and no skips in 27.88 seconds. Repository-wide Ruff reported one I001 import grouping issue in the new test. Bandit scanned 68 repository-owned Python files with no scan errors and reported 659 low, 0 medium and 0 high findings, including seven B101 assert findings in the new test. The CI-scoped Bandit run on src exited 0 and emitted a nosec advisory for demo.py. After removing the extra blank line between the two imports to fix I001, the focused warnings-as-errors run returned 1 passed in 0.59 seconds with no skips or xfails. Repository-wide Ruff passed. The CI-scoped Bandit rerun exited 0 and repeated the existing B603 nosec advisory at demo.py:42. No suppressions were added. |
+| What I changed and why | In review mode the helper records the original base commit and leaves the Builder change in the working tree. Runner and verdict integration remain pending. |
+| Outcome | Focused test green, with existing demo behavior preserved. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 107 / Dec 9, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S2.4 mutation check on the uncommitted review workspace (PR #40) |
+| Development stage | Building the agent |
+| Prompt (verbatim or summarized) | "do 39 40 and 41 need mutation tests?", then "yes" to adding the missing tests. |
+| What the AI produced | Mutants applied by hand to `build_demo_sandbox`'s new switch. One gap: nothing checked that the default (committed) mode records the Builder's commit; with that line removed the demo records the base commit and all 892 tests still passed. Added `test_committed_np101_change_records_the_builder_commit`. |
+| What I verified | 4 mutants re-applied by hand: all killed (the default-value mutant by existing demo tests). Full suite passes; Ruff clean. |
+| What I changed and why | Recorded as a separate entry so the Codex entry above stays as written. |
+| Outcome | Pushed to PR #40. |
+
+---
+
 | Field | NP-101 target repository gate |
 |---|---|
 | Entry # / date | 108 / Dec 9, 2026 |
