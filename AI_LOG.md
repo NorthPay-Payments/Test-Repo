@@ -1346,7 +1346,21 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 95 / Dec 9, 2026 |
+| Entry # / date | 102 (provisional; open PRs #38–#41 hold 95–101) / Dec 10, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
+| Slice | S0.3: refresh the pinned copy of Team 4's `contract.py` (ADR 0001 check of 2026-12-08) |
+| Development stage | Integrating with other teams |
+| Prompt (verbatim or summarized) | "Refresh our pinned copy of their contract.py (CONTRACT_VERSION became CONTRACT_VERSIONS["tester"])", from Team 4's check, which ran 82 of 83 of our contract tests against their current file. |
+| What the AI produced | `tests/contract/team4_contract.py` replaced with Govern-Repo `contract.py` at `845fdc8` (2026-12-08), unedited under the pin header. `test_pinned_copy_is_contract_v0_1` now reads the Tester's per-agent version, `CONTRACT_VERSIONS["tester"]`, and checks it equals our own `CONTRACT_VERSION`, so freeze day fails the test until both sides change together. |
+| What I verified | The pinned body is byte-identical to Govern's file (`cmp`). Contract tests and the full suite pass; Ruff clean. The version test fails when the expected version is changed, so it guards the freeze. |
+| What I changed and why | Kept their deprecated `CONTRACT_VERSION` in the copy (the file is unedited); our test no longer uses it. |
+| Outcome | PR opened. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 103 / Dec 9, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S2.2 T2.2.0 (sandbox for generated tests, blocking) and T2.2.3 (tool runner, read-only git wrapper) |
 | Development stage | Building the agent |
@@ -1360,7 +1374,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 96 / Dec 9, 2026 |
+| Entry # / date | 104 / Dec 9, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S2.2 mutation run on the sandbox, tool runner and git wrapper (PR #38) |
 | Development stage | Building the agent |
