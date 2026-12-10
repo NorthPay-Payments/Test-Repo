@@ -9,9 +9,11 @@ from tester_agent import pipeline
 from tester_agent.execution import diffparse
 from tester_agent.guardrails import dependencies
 from tester_agent.guardrails.dependencies import (
+    DependencyChanges,
     DependencyExtractionError,
     extract_builder_dependencies,
 )
+from tester_agent.guardrails.dependency_policy import evaluate_package_approval
 from tester_agent.tools.git import READ_ONLY
 from tests.conftest import git
 
@@ -143,6 +145,72 @@ def test_unchanged_dynamic_loader_is_evidence_even_when_only_data_changes(depend
 
     assert set(found.changes) == {"setting.txt"}
     assert found.dynamic_imports
+
+
+def test_unchanged_loader_does_not_block_unrelated_data_changes(dependency_workspace):
+    repo, _ = dependency_workspace
+    (repo / "loader.py").write_text(
+        "from pathlib import Path\nmodule = __import__(Path('setting.txt').read_text())\n", encoding="utf-8",
+    )
+    (repo / "setting.txt").write_text("math", encoding="utf-8")
+    git(repo, "add", "loader.py", "setting.txt")
+    git(repo, "commit", "-qm", "trusted loader")
+    base = git(repo, "rev-parse", "HEAD")
+    (repo / "notes.txt").write_text("unrelated data", encoding="utf-8")
+
+    assert not extract_builder_dependencies(repo, base).dynamic_imports
+
+
+@pytest.mark.parametrize(("name", "before", "after"), [
+    ("pytest.ini", "[pytest]\naddopts = -p trusted_plugin -q\n", "[pytest]\naddopts = -p trusted_plugin -ra\n"),
+    ("pytest.toml", "", '[pytest]\naddopts = ["-q"]\n'),
+    ("setup.cfg", "", "[metadata]\nname = fixture\n[tool:pytest]\naddopts = -q\n"),
+    ("pyproject.toml", '[tool.custom]\nmode = "opaque"\n[tool.pytest.ini_options]\naddopts = "-q"\n',
+     '[tool.custom]\nmode = "opaque"\n[tool.pytest.ini_options]\naddopts = "-ra"\n'),
+])
+def test_ordinary_config_changes_do_not_affect_dependency_evidence(dependency_workspace, name, before, after):
+    repo, base = dependency_workspace
+    path = repo / name
+    if before:
+        path.write_text(before, encoding="utf-8")
+        git(repo, "add", name)
+        git(repo, "commit", "-qm", "trusted configuration")
+        base = git(repo, "rev-parse", "HEAD")
+    path.write_text(after, encoding="utf-8")
+
+    found = extract_builder_dependencies(repo, base)
+
+    assert not found.imports and not found.declarations and not found.dynamic_imports
+
+
+@pytest.mark.parametrize(("name", "content"), [
+    ("pytest.toml", '[pytest]\naddopts = ["-p", "candidate_plugin"]\n'),
+    ("pytest.ini", "[pytest]\npythonpath = alternate_imports\n"),
+    ("setup.cfg", "[options]\ninstall_requires = candidate-package\n"),
+])
+def test_new_import_affecting_settings_are_incomplete(dependency_workspace, name, content):
+    repo, base = dependency_workspace
+    (repo / name).write_text(content, encoding="utf-8")
+    with pytest.raises(dependencies.UnsupportedExecutionConfiguration):
+        extract_builder_dependencies(repo, base)
+
+
+@pytest.mark.parametrize(("approved", "paths", "status", "detail"), [
+    (frozenset(), {}, "findings", "Unapproved Builder dependencies: sample_external."),
+    (frozenset(), {"sample_external/fragment.py": "digest"}, "not_run",
+     "A workspace path does not establish a local import target."),
+    (None, {}, "not_run", "A valid trusted approval list is required for external dependencies."),
+    (frozenset({"unrelated"}), {}, "not_run", "An external import needs a trusted distribution-to-import mapping."),
+])
+def test_scoped_import_policy(approved, paths, status, detail):
+    evidence = DependencyChanges(
+        imports=frozenset({"sample_external.children.feature"}), declarations=frozenset(),
+        input_digests=paths, changes={},
+    )
+
+    decision = evaluate_package_approval(evidence, approved)
+
+    assert (decision.status, decision.detail) == (status, detail)
 
 
 def test_requirement_moved_to_runtime_scope_remains_ambiguous(dependency_workspace):

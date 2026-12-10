@@ -62,15 +62,14 @@ def _available_stdlib(root: str) -> bool:
 def evaluate_package_approval(evidence: DependencyChanges, approved: frozenset[str] | None) -> CheckRecord:
     paths = set(evidence.input_digests)
     external = {
-        name for name in evidence.workspace_imports
+        name for name in evidence.imports
         if not _available_stdlib(name.split(".", 1)[0])
         and not _local_import(name, paths, in_tests=name in evidence.test_only_imports)
     }
     directories = {path.split("/", 1)[0] for path in paths if "/" in path}
     unresolved_paths = {name for name in external if name.startswith(".") or name.split(".", 1)[0] in directories}
-    new_external = external & evidence.imports
     novel = evidence.declarations - evidence.ambiguous_declarations
-    denied = {name.split(".", 1)[0] for name in new_external - unresolved_paths} if approved == frozenset() else set()
+    denied = {name.split(".", 1)[0] for name in external - unresolved_paths} if approved == frozenset() else set()
     if approved is not None:
         # A manifest already names a distribution, so compare names in that namespace only.
         denied.update(novel - {canonicalize_name(name) for name in approved})
@@ -90,8 +89,6 @@ def evaluate_package_approval(evidence: DependencyChanges, approved: frozenset[s
         unresolved.append("An external import needs a trusted distribution-to-import mapping.")
     if unresolved_paths:
         unresolved.append("A workspace path does not establish a local import target.")
-    if external - new_external:
-        unresolved.append("An existing import has no verified target.")
     if approved and novel:
         unresolved.append("A new declaration needs a policy decision on the Builder constraint and approval list.")
     if unresolved:

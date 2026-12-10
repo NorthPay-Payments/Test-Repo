@@ -1837,12 +1837,109 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I changed and why | The git tests pin `core.autocrlf=false`: on this Windows machine git rewrote line endings on `git apply`, which would have tested the machine instead of the patch. A helper method in a test was renamed from `_captured` to `captured`, because generated-test rules refuse private names. |
 | Outcome | PR into main, on top of #64. |
 
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 136 / Dec 10, 2026 |
+| Tool / model | Claude Code (Claude Opus 5.5) |
+| Task / story | Issue #59: record what a surviving mutant does to the verdict (ADR-0004, S3.1) |
+| Development stage | Design |
+| Prompt (verbatim or summarized) | "close 59" (the team chose option 2 at Sprint 3 planning; the issue stayed open until ADR-0004 recorded it). |
+| What the AI produced | An "Update 2026-12-10" section in ADR-0004: a survivor on a changed line makes the run `needs_clarification` / `inconclusive`, with why, the option not chosen, the cost (equivalent mutants) and the later S3.2 story. The ADR's consequence line and S3.1's acceptance criterion now say the same. |
+| What I verified | The wording matches the decision comment on #59 and the Sprint 3 plan. No code changes: S3.1 is not built yet, so no test changes. |
+| What I changed and why | Kept ADR-0004's status Proposed, because the mutator itself is still to be built and benchmarked (L3). |
+| Outcome | PR into main; closes #59. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 137 / Dec 10, 2026 |
+| Tool / model | Claude Code (Claude Opus 5.5) |
+| Task / story | Cut L3, L4 and L7 from the backlog for time |
+| Development stage | Planning |
+| Prompt (verbatim or summarized) | "Cut L3, L4 and L7, with one line each on why." |
+| What the AI produced | A "Cut 2026-12-10" section in the backlog with one reason per item, the three rows struck through, and ADR-0003 and ADR-0004 updated so they no longer promise the cut measurements. |
+| What I verified | Checked the brief's final grading rubric (section 12) and evaluation plan (section 10): none of the three is graded, while seeded-defect detection, guardrail catch rate and cost per ticket are, so the time goes to L5 and #60. |
+| What I changed and why | ADR-0004 said "Story S3.3" for the mutmut benchmark; the backlog calls it L3, so the new text uses L3. |
+| Outcome | PR into main. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 138 / Dec 10, 2026 |
+| Tool / model | Claude Code (Claude Opus 5.5) |
+| Task / story | L5 and #60: evaluation run on NP-101 to NP-103; prompt v5 to remove false alarms |
+| Development stage | Evaluation |
+| Prompt (verbatim or summarized) | "Turn #60 plus L5 into one evaluation run" (5 runs of each golden ticket, correct and seeded, on Gemini), then "can we fix the false-alarm problem". |
+| What the AI produced | `evaluation/run_golden.py` and `summarize.py`, synthetic NP-102 and NP-103 changes (correct and seeded), 60 live runs (30 per prompt version), prompt `test_generation.v5`, a report with method and limits, and a Results section in the README. NP-101 re-recorded on v5. |
+| What I verified | v4: 15/15 seeded bugs caught on the right criterion, but 6 of 15 correct changes failed. Every failing test was read: all 6 asserted something no criterion says (a field `GET /payments/{id}` never returns, a status code from another story). v5 on the same changes and criteria: 15/15 caught and 15/15 correct changes passed. The seeded NP-103 change was checked by hand (exactly $500 is held). The new NP-101 recording: correct change succeeded, seeded change failed on AC2. Full suite in WSL with isolation required and the Target_Repo clone set: 1395 passed, 2 skipped, 2 xfailed. Ruff clean. |
+| What I changed and why | The first runner used a run id the contract refuses (`run-eval-...`); changed to digits. No hand mutations: the change is prompt wording and test-version strings, not decision logic; the 60 live runs are its check. S1.2's criterion "one test of the rejected case for each criterion" changed to "when the criteria state its outcome", with the reason in the backlog. |
+| Outcome | PR into main. Limits stated in the report: our own changes rather than the instructor's branches, 5 runs per case, and v5 checked on the criteria that showed the problem. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 139 / Dec 10, 2026 |
+| Tool / model | Claude Code (Claude Opus 5.5) |
+| Task / story | L9 (diagrams match the code) and S6.2: refresh the ADD section and diagrams to current main; cut S3.1 |
+| Development stage | Documentation |
+| Prompt (verbatim or summarized) | Final docs: update `TESTER_ADD.md`, the README and the diagrams; then "cut S3.1". |
+| What the AI produced | Rewrites of `TESTER_ADD.md`, both DFDs, the sequence and the architecture views, from `40cd9d1` to `a153704`: Gemini generation, the sandbox and test runs, scanners in the pipeline, verdict and reports, the `generated_tests` patch, untestable criteria, the request helper and prompt v5. Level 1 adds the sandbox copy as an internal store and balances F1–F8 with Level 0. S3.1 marked cut in the backlog (with the reason), ADR-0004, the Sprint 3 plan, the README and every diagram. |
+| What I verified | Each process, flow, step name, error code and module path against `pipeline.py`, `adapter.py`, `reporting/artifacts.py`, `tools/sandbox.py`, `llm/clients.py`, `config.py` and the CI workflow; ADR statuses against the ADR files; the numbers against the evaluation report. |
+| What I changed and why | The old documents described the Tester writing generated tests into the workspace; it never does (tests run in a copy, and Team 4 applies the patch), so that flow was removed rather than marked implemented. A claim that every ticket reaching the Tester in Team 4's run got a real verdict was narrowed to NP-101 to NP-103, which is what the run shows. |
+| Outcome | PR into main. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 141 / Dec 10, 2026 |
+| Tool / model | Claude Code (Claude Opus 5.5) |
+| Task / story | Backup demo for the final presentation |
+| Development stage | Documentation (demo) |
+| Prompt (verbatim or summarized) | "A backup demo script, in case live Gemini fails during the demo": "yes". |
+| What the AI produced | `scripts/backup_demo.py`, five offline scenarios on the recorded NP-101 Gemini reply (correct change, seeded bug, no approval, vague criterion, secret in the change), and `docs/demo/BACKUP_DEMO.md` with setup, expected results and what to say. README links it. |
+| What I verified | Ran all five in WSL with the sandbox and Gitleaks 8.24.2: succeeded (14 tests, patch written); failed / defects_found with 2 high defects on AC2; blocked_by_guardrail / approval_missing; needs_clarification / untestable_criterion; blocked_by_guardrail / secret_history_detected, with the key never printed. Ruff clean; Gitleaks finds nothing in the script. |
+| What I changed and why | The first run showed scenario 4's vague criterion leaking into scenario 5: it was appended to a list shared with the demo module, so scenario 5 stopped at the criterion check instead of the secret check. It now builds a new list. The minimum Gitleaks version was corrected to 8.19.1, from the code. |
+| Outcome | PR into main. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 142 / Dec 10, 2026 |
+| Tool / model | Claude Code (Claude Opus 5.5) |
+| Task / story | Stale status: project plan's sprint table and a pipeline message |
+| Development stage | Documentation |
+| Prompt (verbatim or summarized) | "README still identifies execution, coverage, verdict generation and mutation testing as ongoing work", then "recomnedation" and "yes". |
+| What the AI produced | The README on main was already current (#70), so it searched the other documents and code for the same kind of stale status. It found two: the project plan's status column, frozen at 2026-12-05, and a result message saying "Verification checks are not implemented yet". Both updated. |
+| What I verified | Sprint figures against `docs/sprints/README.md` and the sprint reviews; PR numbers against GitHub; ruff clean; full suite 1377 passed on Windows (the known schema test deselected). |
+| What I changed and why | Updated only the status column of the plan, not its goals or exit criteria, because the plan is the Product Owner's; Nicholas is asked to check it on the PR. |
+| Outcome | PR into main. |
+
+---
+
+| Field | Nicholas Taormina |
+|---|---|
+| Entry # / date | 143 / Dec 10, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
+| Slice | S0.8 T0.8.1 budget guard and T0.8.2 measured metrics (issue #61) |
+| Development stage | Building the agent (implementation and testing) |
+| Prompt (verbatim or summarized) | Summarized. I linked issue #61 and asked "Help me work on this": build S0.8 as we did S2.3, writing the tests and running the suite and cosmic-ray as it goes, with the open rules listed as decisions for me to confirm. |
+| What the AI produced | New `budget.py` (`Budget`, `BudgetExceeded`, `repair_gate`), wired into generation (a repair attempt only if the largest attempt so far still fits; Gemini timeouts cut to the time left), the runner (the first run and first re-run required, later re-runs best-effort and reported as a `flaky_reruns` check, not run) and the pipeline (the scans moved before the tests; `failed` / `budget_exceeded` when required work cannot fit or a hard limit is passed). Tokens are provider counts only; a reply without one is named in the summary. 70 test cases in `test_budget.py`; full suite 1,454 passed (1,384 on main). cosmic-ray on every changed module (482 mutants): an early run led to splitting `fits` into `has_time` and `has_tokens` and timing re-runs on the budget's clock; the final run left 14 real gaps, each killed with a test and checked by hand, and 127 equivalent survivors (110 type hints). ADR-0007 update and TESTER_ADD §11 and §13. |
+| What I verified | Full suite on Python 3.13 without Gitleaks: 1,454 passed, 13 skipped, 2 xfailed; Ruff and Bandit clean; CI green on 3.12. Checked by hand that each of the 14 new tests kills its cosmic-ray mutant. Review (Ryan, 2026-12-10): full suite on WSL with Gitleaks and the Target_Repo clone, 1,465 passed, 2 skipped, 2 xfailed; Ruff clean; the backup demo's 5 scenarios unchanged. 20 hand mutants on the decision lines: 19 killed; the survivor (the repair gate predicting time from the last attempt, not the longest) is now killed by a test. |
+| What I changed and why | Kept all seven decisions as proposed. Ryan agreed with 1, 2, 4 and 6 in review; 3, 5 and 7 are Gueris's to confirm. After review, one test was added (`test_the_time_prediction_is_the_longest_attempt_so_far_not_the_last`, commit 15d461f, by Ryan) because the existing "largest not last" test checked only tokens. Two review nits left open: a budget-cut Gemini call on its last retry ends as `provider_unavailable`, not `budget_exceeded`; a best-effort re-run round cut short is counted as skipped but its finished batches are still used. |
+| Outcome | Modified: one test added after review. PR #75 from `s0.8-budget-guard` to `main`. |
 
 ---
 
 | Field | Gueris |
 |---|---|
-| Entry # / date | 136 (provisional) / Dec 10, 2026 |
+| Entry # / date | 145 / Dec 10, 2026 |
 | Tool / model | Codex (GPT-6) |
 | Task / story | S0.7 / T0.7.1 acceptance-criteria injection on c73a78b |
 | Development stage | TDD and contract review |
@@ -1873,14 +1970,19 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | Policy mutation verification | The final isolated working-tree snapshot passed 20 baseline cases. All 16 targeted hand mutants were killed: removing standard-library or local exemptions, approving test helpers globally, ignoring an exact import grant, suppressing import or declaration violations, comparing raw distribution names, approving listed new declarations, conflating unavailable and empty config, assuming or inventing an import mapping, ignoring a dynamic import or its changed input, ignoring ambiguous declarations, flattening declaration scope, and bypassing the pre-generation gate. No survivors. A module-wide sweep was not run. |
 | Review follow-up prompt (summarized) | Fix the S0.7 review findings with TDD. Preserve the frozen contract. Verify with pytest, Ruff, Bandit and targeted mutations. |
 | Review red baselines | The adapter baseline had 12 failures and 35 passes after adding matching-spelling and namespace imports, a loader in an unchanged file, pytest configuration, copy-status wording, the three Tester constraint values, drift in three stages, and repeated Git timeouts. Separate focused cases also reproduced false approval after a local provider was removed, after a workspace module shadowed pytest, and when an import name was in the cross-platform standard-library list but unavailable to this interpreter. |
-| Final approval behavior | Compare the trusted list with distribution declarations only. Require an available standard-library root or a verified local module or regular package for static imports. A matching distribution spelling grants no import. An unresolved existing import, namespace candidate, recognized dynamic loader, or import-path setting makes approval inconclusive. A new external import with an explicitly empty list and a proven new unlisted declaration still block. A listed new Builder declaration remains inconclusive until Team 4 decides the policy. True, false and omitted Tester constraints grant no unverified external imports to generated tests. |
+| Approval before Ryan's scope review (superseded) | Compare the trusted list with distribution declarations only. Require an available standard-library root or a verified local module or regular package for static imports. A matching distribution spelling grants no import. An unresolved existing import, namespace candidate, recognized dynamic loader, or import-path setting makes approval inconclusive. A new external import with an explicitly empty list and a proven new unlisted declaration still block. A listed new Builder declaration remains inconclusive until Team 4 decides the policy. True, false and omitted Tester constraints grant no unverified external imports to generated tests. |
 | Final execution and verdict behavior | Fingerprint the files copied into the sandbox, including non-Python data. Treat unsupported pytest and packaging configuration, opaque Python artifacts, and workspace shadowing of the test runner as incomplete evidence. Verify the sandbox copy before adding generated tests, and verify the live inputs after execution and again after report evidence and the candidate patch have been prepared. Recheck HEAD and the diff before publication. Observed drift returns inconclusive without publishing a generated patch. Repeated Git diff timeouts return a sanitized result. A mismatched copy reports that workspace approval passed and that the copy was unverified. No install path was added. |
 | Integration limits | Confirm `unapproved_dependency` with Team 4 and establish a trusted distribution-to-import mapping before granting external imports. Confirm the policy for listed new declarations, pin and source changes, and moved declarations. Confirm Nicholas's exact phrase-list approval. Recognized static and dynamic cases are covered conservatively. Fingerprinting detects observed changes and does not provide an atomic checkout or prove the behavior of arbitrary Python code. |
 | Review follow-up verification | The repository's Python 3.13 interpreter required approved access outside the filesystem sandbox. The full suite before the final import refinements reported 1,466 passed, 13 skipped, and 1 xfailed with `-W error`. The broader follow-up run passed 360 tests, and the final focused rerun after the loader and config refinements passed 8 tests. Repository-wide Ruff, CI-scoped Bandit on `src`, and `git diff --check` passed. Bandit printed existing `nosec` warnings. The frozen contract and pinned Team 4 validator are unchanged. The private Target_Repo was excluded, and Linux network isolation was unavailable on this Windows host. |
 | Review follow-up mutation verification | The first isolated sweep killed 12 of 14 mutants. The unchanged-loader case needed an independent fixture with a data-only edit, and the standalone pytest config case overlapped runner-shadow detection. After tightening both, the isolated baseline passed 20 selected cases and killed all 15 mutants. A separate final baseline passed both unchanged-loader cases and killed the mutant that stopped recognizing `exec`. No module-wide sweep was run. |
 | Working-tree review findings (before fixes) | A temporary-directory probe on Windows confirmed that pytest loads configuration from `PYPROJECT.TOML` while the evidence scanner did not classify that spelling as a manifest. An in-memory check confirmed that renaming an unchanged `requirements-dev.txt` to `requirements.txt` passed the package check with an empty approval list, even though consumers can use the destination differently. The declared `packaging>=21` range also includes releases without value equality for `Requirement`. Emulating 21.x equality with the installed 26.4 parser marked an unchanged declaration as ambiguous after a comment-only edit. |
-| Evidence limits after the mode fix | The workspace gate halts for unsupported configuration even when it is unchanged, or for any Git-ignored file the sandbox would copy. Copied bytes have a 64 MB aggregate limit and recognized dependency files have a 2 MB per-file limit. Fingerprints now cover paths, bytes, and permission bits. Git diff records retain mode headers. The installed runner environment, including ambient pytest plugins, remains outside the snapshot. There is still a window between the final check and artifact publication. The static import check confirms stdlib roots and verified local paths. It cannot establish arbitrary Python runtime resolution. |
+| Evidence limits after the mode fix (configuration policy superseded below) | The workspace gate halts for unsupported configuration even when it is unchanged, or for any Git-ignored file the sandbox would copy. Copied bytes have a 64 MB aggregate limit and recognized dependency files have a 2 MB per-file limit. Fingerprints now cover paths, bytes, and permission bits. Git diff records retain mode headers. The installed runner environment, including ambient pytest plugins, remains outside the snapshot. There is still a window between the final check and artifact publication. The static import check confirms stdlib roots and verified local paths. It cannot establish arbitrary Python runtime resolution. |
 | Final working-tree verification | The full pytest suite with `-W error` finished in 300.64 seconds on Python 3.13.1 with 1,470 passed, 13 skipped, and 1 xfailed. The 13 skips were eight Linux network-isolation or `unshare` checks, two private Target_Repo tests with `NORTHPAY_REPO_PATH` unset, one POSIX process-group check, one Windows-skipped scope symlink check, and the pending S3.1 mutation unit module. The expected failure was the S3.1 end-to-end mutation-evidence case. Repository-wide Ruff and CI-scoped Bandit on `src` passed. Bandit printed existing `nosec` warnings. `git diff --check` passed, the frozen contract and pinned Team 4 validator are unchanged, and all three untracked S0.7 files were included in the review. |
 | Four review fixes | The red run reproduced all four findings. The workspace now checks whether the filesystem resolves the canonical `pyproject.toml` name to a case variant. An unchanged manifest rename sends declarations carried to the new path for policy review. Requirements compare normalized parsed fields, including extras, constraints, URLs, and markers, independently of `Requirement` object equality. File permissions now contribute to the workspace and sandbox fingerprints, and tracked Git mode changes remain visible alongside content changes. The POSIX regression changes only the permission bits of an untracked file after sandbox verification. On Windows, the equivalent regression exercises a real read-only attribute change, while a separate fixture exercises Git executable-mode drift. |
 | Packaging minimum verification | The installed suite uses Packaging 26.4. An isolated run with Packaging 21.0, pyparsing 3.0.9, and pytest 8.2.2 passed all 40 dependency tests with `-W error`. The first isolated attempt paired the minimum with pytest 9.2.0, which requires Packaging 24 or newer, and pyparsing 2.4.7, which emitted an `sre_constants` deprecation on Python 3.13. The compatible temporary toolchain exercised the declared minimum without changing the repository virtual environment. |
 | Four-fix verification | The initial focused pytest run with `-W error` had four failures, one pass, and one platform skip. After the fixes it had nine passes and one platform skip. The broader contract, guardrail, runner, sandbox, and generation suites reported 571 passed, 12 skipped, and one expected S3.1 failure with `-W error`. Eight skips required Linux network isolation, two required a private Target_Repo clone, one required POSIX process groups, and one required POSIX file permissions. WSL reported no installed Linux distribution, so the real POSIX chmod regression was not run here. The Windows read-only and Git executable-mode drift regressions passed. Repository-wide Ruff, CI-scoped Bandit, and `git diff --check` passed. Bandit emitted its existing `nosec` warnings. The frozen contract and pinned validator are unchanged. |
+| Ryan's scope review | Read both PR #74 comments, the pinned contracts, planning, backlog, and the Linux CI failure output. The red run reproduced six false inconclusive outcomes and all three successful-result artifact errors. Scoped approval to import additions in changed Python files and dependency declaration changes. Existing third-party imports, including pytest, are left with the trusted base. Existing loader operations do not block an unrelated edit. A new or changed recognized loader, or a changed file directly referenced by one, remains incomplete. Ordinary pytest options are accepted, including updates to known configurations in pytest.ini, tox.ini, setup.cfg, and TOML. New import-affecting options, opaque startup changes, and unsupported changed declarations still stop the run. No package from the patch is installed. |
+| CI and integration follow-up | The three import-grant tests now simulate a successful test run with an artifacts directory and still check all three constraint values. The pinned validator requires test_report and defect_list on success. Git-mode drift now uses an explicit index record with an unchanged blob and checks the staged mode before evaluating the verdict. PR #74's recorded Linux CI run failed on the three artifact cases only. Ryan's separate Linux mode failure was not reproduced locally. Main advanced to 60ff7d6 during verification and now contains entry 143 from #75. The open injection PR #76 carries entry 144, so the unique dependency entry is 145. The log includes all entries from current main. At code integration, keep main's budget changes and #76's RT-4 and v5 prompt work. No code merge or rebase was performed. |
+| Remaining policy limits | Team 4 still needs to settle the outward unapproved_dependency code, trusted distribution-to-import mappings, and policy for listed new declarations or changed pins, sources, and scope. New imports that lack a verified target remain inconclusive unless the empty trusted list establishes a violation. Static observations do not resolve arbitrary runtime import behavior or provide an atomic workspace snapshot. |
+| Scope follow-up verification | The broader relevant suite with `-W error` on the dependency branch had 485 passes, nine skips, and one expected S3.1 failure. Six skips required Linux network isolation, two required a private Target_Repo clone, and one required POSIX file modes. The final focused adapter and direct policy runs passed seven and four tests respectively, with one POSIX skip in the adapter run. WSL had no installed Linux distribution. Repository-wide Ruff, CI-scoped Bandit, and `git diff --check` passed. Bandit emitted existing `nosec` warnings. The frozen contract and pinned validator are unchanged. |
+| Scope follow-up mutation verification | All 18 targeted hand mutants were killed in an isolated snapshot. Cosmic Ray ran 23 mutants on changed policy lines. After adding direct policy assertions, 21 were killed and two were equivalent. Symmetric difference equals subtraction because unresolved paths are a subset of external imports. Allowing two splits instead of one gives the same first component. The extractor and Git-mode verdict path were covered by targeted hand mutations. No module-wide sweep was run. |

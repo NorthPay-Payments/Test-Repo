@@ -96,6 +96,45 @@ def test_package_approval_passes_for_verified_allowed_imports(make_env, fake_tes
     assert (env.head(), env.status(), app.read_bytes()) == before
 
 
+@pytest.mark.parametrize("baseline", ["third-party", "loader", "pytest.ini", "tox.ini", "setup.cfg", "pyproject.toml"])
+def test_only_builder_dependency_changes_are_checked(make_env, fake_test_run, tmp_path, baseline):
+    env = make_env("correct", commit_builder_change=False)
+    app = env.repo / "app.py"
+    builder = app.read_bytes()
+    if baseline == "third-party":
+        path = env.repo / "tests" / "test_api.py"
+        source = path.read_text(encoding="utf-8")
+        path.write_text(source + "\nimport pytest\nimport requests\n", encoding="utf-8")
+    elif baseline == "loader":
+        path = app
+        loader = b"\nfrom importlib import import_module\nplugin = import_module('sample_existing')\n"
+        app.write_bytes(git(env.repo, "show", "HEAD:app.py").encode("utf-8") + b"\n" + loader)
+    else:
+        path = env.repo / baseline
+        configs = {"pytest.ini": "[pytest]\naddopts = -q\n",
+                   "tox.ini": "[pytest]\naddopts = -q\n",
+                   "setup.cfg": "[tool:pytest]\naddopts = -q\n",
+                   "pyproject.toml": '[tool.pytest.ini_options]\naddopts = "-q"\n'}
+        path.write_text(configs[baseline], encoding="utf-8")
+    git(env.repo, "add", path.relative_to(env.repo).as_posix())
+    git(env.repo, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-qm", "trusted base inputs")
+    if baseline == "third-party":
+        with path.open("a", encoding="utf-8") as stream:
+            stream.write("\n# Builder edit to an existing third-party test module.\n")
+    elif baseline == "loader":
+        app.write_bytes(builder + loader)
+    else:
+        path.write_text(configs[baseline].replace("-q", "-ra"), encoding="utf-8")
+    fake_test_run(PASSING, ALL_LINES)
+    config = _team4_config(env, artifacts_dir=tmp_path / "reports")
+    config["approved_dependencies"] = []
+
+    result = _call(env, config)
+
+    assert result["status"] == "succeeded", result["outputs"]["summary"]
+    assert "package_approval passed" in result["outputs"]["summary"]
+
+
 @pytest.mark.parametrize("case, approved, status, code, reason", [
     ("external import", [], "blocked_by_guardrail", "unapproved_dependency", "sample_external"),
     ("helper outside tests", [], "blocked_by_guardrail", "unapproved_dependency", "test_api"),
@@ -105,7 +144,7 @@ def test_package_approval_passes_for_verified_allowed_imports(make_env, fake_tes
     ("external import", ["sample-external"], "needs_clarification", "inconclusive", "import mapping"),
     ("external import", ["sample_external"], "needs_clarification", "inconclusive", "import mapping"),
     ("namespace import", ["sample_external"], "needs_clarification", "inconclusive", "import mapping"),
-    ("missing local module", [], "needs_clarification", "inconclusive", "existing import"),
+    ("namespace import", [], "needs_clarification", "inconclusive", "workspace path"),
     ("new declaration", ["sample-external"], "needs_clarification", "inconclusive", "new declaration"),
     ("new declaration", ["Sample_External"], "needs_clarification", "inconclusive", "new declaration"),
     ("external import", None, "needs_clarification", "inconclusive", "trusted approval list"),
@@ -148,14 +187,6 @@ def test_package_approval_stops_before_generation(make_env, monkeypatch, tmp_pat
         git(env.repo, "add", "app.py")
         git(env.repo, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-qm", "base loader")
         app.write_text(builder + loader.format("sample_external"), encoding="utf-8")
-    elif case == "missing local module":
-        loader = env.repo / "caller.py"
-        loader.write_text("import local_support\n", encoding="utf-8")
-        helper = env.repo / "local_support.py"
-        helper.write_text("value = 1\n", encoding="utf-8")
-        git(env.repo, "add", "caller.py", "local_support.py")
-        git(env.repo, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-qm", "base helper")
-        helper.unlink()
     elif case == "unchanged dynamic loader":
         (env.repo / "loader.py").write_text(
             "from pathlib import Path\npackage = __import__(Path('package.txt').read_text())\n",
@@ -171,7 +202,7 @@ def test_package_approval_stops_before_generation(make_env, monkeypatch, tmp_pat
         (env.repo / "pytest.ini").write_text("[pytest]\naddopts = -p sample_external\n", encoding="utf-8")
     elif case in {"pyproject pytest configuration", "mixed-case pyproject configuration"}:
         name = "PYPROJECT.TOML" if case.startswith("mixed-case") else "pyproject.toml"
-        (env.repo / name).write_text('[tool.pytest.ini_options]\naddopts = "-q"\n', encoding="utf-8")
+        (env.repo / name).write_text('[tool.pytest.ini_options]\naddopts = "-p sample_external"\n', encoding="utf-8")
         if not (env.repo / "pyproject.toml").is_file():
             pytest.skip("this filesystem does not resolve the canonical name to the mixed-case file")
     elif case == "shadowed pytest runner":
@@ -277,7 +308,8 @@ def test_sandbox_copy_mismatch_returns_inconclusive(make_env, monkeypatch, tmp_p
 
 
 @pytest.mark.parametrize("constraint", [True, False, None])
-def test_generated_tests_do_not_receive_unverified_import_grants(make_env, monkeypatch, constraint):
+def test_generated_tests_do_not_receive_unverified_import_grants(make_env, monkeypatch, fake_test_run, tmp_path,
+                                                                 constraint):
     env = make_env("correct", commit_builder_change=False)
     if constraint is None:
         env.task["constraints"].pop("no_new_dependencies")
@@ -291,7 +323,9 @@ def test_generated_tests_do_not_receive_unverified_import_grants(make_env, monke
         return real_generate(*args, **kwargs)
 
     monkeypatch.setattr(pipeline, "generate_tests", capture)
-    _call(env, _team4_config(env))
+    fake_test_run(PASSING, ALL_LINES)
+    result = _call(env, _team4_config(env, artifacts_dir=tmp_path / "reports"))
+    assert result["status"] == "succeeded"
     assert seen == [frozenset()]
 
 
@@ -339,8 +373,12 @@ def test_observed_post_copy_drift_cannot_publish_patch(make_env, fake_test_run, 
             git(env.repo, "-c", "user.name=t", "-c", "user.email=t@example.test",
                 "commit", "--allow-empty", "-qm", "changed HEAD")
         elif changed_during == "Git mode":
-            git(env.repo, "update-index", "--chmod=+x", "--", "app.py")
-            assert "new mode 100755" in git(env.repo, "diff", "HEAD", "--", "app.py")
+            # Change only the index mode. Unlike update-index --chmod, this
+            # never re-stages the uncommitted app.py contents from disk.
+            blob = git(env.repo, "rev-parse", ":app.py")
+            git(env.repo, "update-index", "--cacheinfo", f"100755,{blob},app.py")
+            assert git(env.repo, "ls-files", "--stage", "--", "app.py").startswith(f"100755 {blob} ")
+            assert "new mode 100755" in git(env.repo, "diff", "--cached", "HEAD", "--", "app.py")
         elif changed_during == "POSIX mode":
             # An untracked file's mode is absent from Git's diff. The byte content is unchanged.
             data.chmod(0o700)

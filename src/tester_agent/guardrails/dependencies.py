@@ -5,10 +5,13 @@ from __future__ import annotations
 import ast
 import os
 import re
+import shlex
 import stat
 import subprocess  # nosec B404
 import tomllib
 from collections import Counter
+from configparser import ConfigParser
+from configparser import Error as ConfigError
 from dataclasses import dataclass
 from graphlib import CycleError, TopologicalSorter
 from hashlib import sha1, sha256
@@ -24,8 +27,10 @@ from tester_agent.tools.sandbox import WORKSPACE_EXCLUDED_NAMES
 MAX_DEPENDENCY_FILE_BYTES = 2_000_000
 _MAX_INPUT_BYTES = 64_000_000
 _NON_DEPENDENCY_TOOLS = {"bandit", "black", "coverage", "isort", "mypy", "pytest", "ruff", "setuptools"}
-_EXECUTION_CONFIGS = {"pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml", "tox.ini",
-                      "setup.cfg", "setup.py", "sitecustomize.py", "usercustomize.py"}
+_PYTEST_INI_SECTIONS = {"pytest.ini": "pytest", ".pytest.ini": "pytest", "tox.ini": "pytest",
+                        "setup.cfg": "tool:pytest"}
+_PYTEST_TOML = {"pytest.toml", ".pytest.toml"}
+_OPAQUE_CONFIGS = {"setup.py", "sitecustomize.py", "usercustomize.py"}
 _OPAQUE_EXECUTION_SUFFIXES = {".pth", ".pyc", ".pyd", ".so"}
 _RUNNER_MODULES = {"pytest", "_pytest", "pytest_cov", "coverage"}
 _PYPROJECT = "pyproject.toml"
@@ -63,7 +68,6 @@ class DependencyChanges:
     declarations: frozenset[str]
     input_digests: dict[str, str]
     changes: dict[str, FileChange]
-    workspace_imports: frozenset[str]
     ambiguous_declarations: frozenset[str] = frozenset()
     dynamic_imports: bool = False
     test_only_imports: frozenset[str] = frozenset()
@@ -154,7 +158,7 @@ def extract_builder_dependencies(repo: Path, base: str | None) -> DependencyChan
     """Compare static names per changed file against a verified base. Never run Builder code."""
     try:
         return _extract(repo.resolve(), base)
-    except (DiffError, GitRefused, OSError, subprocess.SubprocessError, SyntaxError,
+    except (ConfigError, DiffError, GitRefused, OSError, subprocess.SubprocessError, SyntaxError,
             UnicodeError, tomllib.TOMLDecodeError, RecursionError) as exc:
         raise DependencyExtractionError("Could not inspect Builder dependency evidence") from exc
 
@@ -176,59 +180,56 @@ def _extract(repo: Path, base: str | None) -> DependencyChanges:
         raise DependencyExtractionError("The workspace diff does not cover all dependency inputs")
     _verify_omitted_inputs(repo, base, {name: sources[name].data for name in sources.keys() - changes.keys()})
 
-    # Configuration and loaders can use other copied files, even without a diff in the
-    # configuration or loader itself.
-    manifests = {}
-    python = {}
-    for name, source in sources.items():
-        path = Path(name)
-        if path.name.lower() in _EXECUTION_CONFIGS or path.suffix.lower() in _OPAQUE_EXECUTION_SUFFIXES:
-            raise UnsupportedExecutionConfiguration
-        import_path = path.parts[1:] if len(path.parts) > 1 and path.parts[0] == "tests" else path.parts
-        if (import_path[0].lower() in _RUNNER_MODULES
-                or len(import_path) == 1 and path.suffix.lower() == ".py" and path.stem.lower() in _RUNNER_MODULES):
-            raise UnsupportedExecutionConfiguration
-        role = _role(repo / path)
-        if role in {"pyproject", "requirements"}:
-            manifests[name] = _declared_requirements(role, source.data.decode("utf-8-sig"))
-        elif role == "python":
-            python[name] = _imports(source.data.decode("utf-8-sig"), path)
-
+    manifest_roles = {"pyproject", "requirements"}
+    manifests = {name: role for name in sources if (role := _role(repo / name)) in manifest_roles}
+    other_changes = {name for name in changes if _role(repo / name, historical=True) is None}
     imports: set[str] = set()
+    non_test_imports: set[str] = set()
     declarations: set[str] = set()
     ambiguous: set[str] = set()
     removed: set[str] = set()
+    parsed_manifests = {}
+    dynamic_imports = False
     for name, change in changes.items():
         path = Path(name)
+        if WORKSPACE_EXCLUDED_NAMES.intersection(path.parts):
+            continue
         role = _role(repo / path, historical=change.deleted)
-        if role is None or WORKSPACE_EXCLUDED_NAMES.intersection(path.parts):
-            continue
-        if change.deleted:
-            if manifests and role != "python":
-                removed.update(_names(_declared_requirements(role, _base_source(repo, base, name))))
-            continue
-        if change.binary or name not in sources:
-            raise DependencyExtractionError("Could not read a changed dependency input")
-        if not change.added and change.base_path is None:
+        old_name = name if change.deleted else change.base_path
+        old_role = _role(Path(old_name), historical=True) if old_name else None
+        config_kind = _config_kind(path, role)
+        old_kind = _config_kind(Path(old_name), old_role) if old_name else None
+        if role is None and old_role not in manifest_roles and config_kind is None and old_kind is None:
             continue
 
-        previous = ""
-        if change.base_path is not None:
-            previous_role = _role(Path(change.base_path), historical=True)
-            if previous_role == role:
-                previous = _base_source(repo, base, change.base_path)
-            elif manifests and previous_role in {"requirements", "pyproject"}:
-                removed.update(_names(_declared_requirements(previous_role, _base_source(repo, base, change.base_path))))
+        if not change.deleted and (change.binary or name not in sources):
+            raise DependencyExtractionError("Could not read a changed dependency input")
+        if not change.deleted and old_name is None and not change.added:
+            continue  # a mode-only tracked file, or an empty addition
+        current = "" if change.deleted else sources[name].data.decode("utf-8-sig")
+        previous = _base_source(repo, base, old_name) if old_name else ""
+        if _config_effects(config_kind, current) != _config_effects(old_kind, previous):
+            raise UnsupportedExecutionConfiguration
+        if old_role in manifest_roles and (change.deleted or old_role != role):
+            removed.update(_names(_declared_requirements(old_role, previous)))
+        if change.deleted:
+            continue
         if role == "python":
-            after_imports, _ = python[name]
-            before_imports, _ = _imports(previous, Path(change.base_path or name))
-            if change.base_path and Path(change.base_path).parts[0] == "tests" and path.parts[0] != "tests":
+            after_imports, after_opaque, literals = _imports(current, path)
+            before_imports, before_opaque, _ = _imports(previous if old_role == role else "", Path(old_name or name))
+            if old_name and Path(old_name).parent == Path("tests") and path.parent != Path("tests"):
                 before_imports.clear()
             added = after_imports - before_imports
             imports.update(added)
-        else:
-            before = _declared_requirements(role, previous)
-            after = manifests[name]
+            if path.parent != Path("tests"):
+                non_test_imports.update(added)
+            dynamic_imports |= bool(after_opaque - before_opaque) or _changed_loader_input(path, literals, other_changes)
+        elif role in manifest_roles:
+            if (role == "pyproject" and old_name in (None, name)
+                    and _without_pytest_settings(previous) == _without_pytest_settings(current)):
+                continue
+            before = _declared_requirements(role, previous if old_role == role else "")
+            after = parsed_manifests[name] = _declared_requirements(role, current)
             old_names, new_names = _names(before), _names(after)
             declarations.update(new_names - old_names)
             removed.update(old_names - new_names)
@@ -237,20 +238,22 @@ def _extract(repo: Path, base: str | None) -> DependencyChanges:
                 # Consumers select manifests by path, even when the Git rename is R100.
                 ambiguous.update(old_names & new_names)
 
-    occurrences = Counter(name for requirements in manifests.values() for name in _names(requirements))
-    ambiguous.update(name for name in declarations if name in removed or occurrences[name] > 1)
+    if declarations:
+        for name, role in manifests.items():
+            if name not in parsed_manifests:
+                parsed_manifests[name] = _declared_requirements(role, sources[name].data.decode("utf-8-sig"))
+        occurrences = Counter(name for requirements in parsed_manifests.values() for name in _names(requirements))
+        ambiguous.update(name for name in declarations if name in removed or occurrences[name] > 1)
+    if other_changes and not dynamic_imports:
+        dynamic_imports = _unchanged_loader_effects(repo, sources, changes, other_changes)
 
     verify_dependency_inputs(repo, expected)
     if head_commit(repo) != base:
         raise DependencyExtractionError("Workspace HEAD changed during dependency inspection")
-    workspace_imports = {target for targets, _ in python.values() for target in targets}
-    imports_outside_test_root = {target for name, (targets, _) in python.items()
-                                 if Path(name).parent != Path("tests") for target in targets}
     return DependencyChanges(
         imports=frozenset(imports), declarations=frozenset(declarations), input_digests=expected,
-        changes=changes, workspace_imports=frozenset(workspace_imports), ambiguous_declarations=frozenset(ambiguous),
-        dynamic_imports=any(dynamic for _, dynamic in python.values()),
-        test_only_imports=frozenset(workspace_imports - imports_outside_test_root),
+        changes=changes, ambiguous_declarations=frozenset(ambiguous),
+        dynamic_imports=dynamic_imports, test_only_imports=frozenset(imports - non_test_imports),
     )
 
 
@@ -280,6 +283,113 @@ def _blob_id(data: bytes) -> str:
     return sha1(f"blob {len(data)}\0".encode("ascii") + data, usedforsecurity=False).hexdigest()
 
 
+def _config_kind(path: Path, role: str | None) -> str | None:
+    name = path.name.lower()
+    parts = path.parts[1:] if len(path.parts) > 1 and path.parts[0] == "tests" else path.parts
+    if (name in _OPAQUE_CONFIGS or path.suffix.lower() in _OPAQUE_EXECUTION_SUFFIXES
+            or parts[0].lower() in _RUNNER_MODULES
+            or len(parts) == 1 and path.suffix.lower() == ".py" and path.stem.lower() in _RUNNER_MODULES):
+        return "opaque"
+    if role == "pyproject":
+        return "pyproject"
+    return name if name in _PYTEST_INI_SECTIONS or name in _PYTEST_TOML else None
+
+
+def _without_pytest_settings(source: str) -> dict:
+    data = tomllib.loads(source)
+    tools = data.get("tool")
+    if isinstance(tools, dict) and "pytest" in tools:
+        del tools["pytest"]
+        if not tools:
+            del data["tool"]
+    return data
+
+
+def _config_effects(kind: str | None, source: str) -> tuple:
+    """Compare import-affecting settings. Ordinary pytest options carry no dependency decision."""
+    if kind is None or not source:
+        return ()
+    if kind == "opaque":
+        return ("opaque", source)
+    setup_dependencies = ()
+    if kind in _PYTEST_INI_SECTIONS:
+        config = ConfigParser(interpolation=None)
+        config.read_string(source)
+        section = _PYTEST_INI_SECTIONS[kind]
+        options = dict(config[section]) if section in config else {}
+        if kind == "setup.cfg":
+            setup_dependencies = tuple((key, config.get("options", key, fallback="")) for key in (
+                "setup_requires", "install_requires", "tests_require", "dependency_links",
+            ) if config.has_option("options", key))
+            if "options.extras_require" in config:
+                setup_dependencies += (("extras_require", dict(config["options.extras_require"])),)
+    else:
+        data = tomllib.loads(source)
+        tools = data.get("tool", {}) if kind == "pyproject" else data
+        if not isinstance(tools, dict):
+            raise UnsupportedExecutionConfiguration
+        options = tools.get("pytest", {})
+        if not isinstance(options, dict):
+            raise UnsupportedExecutionConfiguration
+        if kind == "pyproject" and "ini_options" in options:
+            ini = options["ini_options"]
+            if not isinstance(ini, dict) or ini and len(options) > 1:
+                raise UnsupportedExecutionConfiguration
+            options = ini or {key: value for key, value in options.items() if key != "ini_options"}
+
+    addopts = options.get("addopts", "")
+    if isinstance(addopts, str):
+        try:
+            addopts = shlex.split(addopts)
+        except ValueError as exc:
+            raise UnsupportedExecutionConfiguration from exc
+    if not isinstance(addopts, list) or not all(isinstance(option, str) for option in addopts):
+        raise UnsupportedExecutionConfiguration
+    flags = {"-p", "-o", "-c", "--override-ini", "--import-mode", "--config-file", "--confcutdir"}
+    import_args = tuple(
+        (option, addopts[i + 1] if option in flags and i + 1 < len(addopts) else None)
+        for i, option in enumerate(addopts)
+        if option.split("=", 1)[0] in flags or option.startswith(("-p", "-o", "-c"))
+    )
+    settings = tuple((key, options[key]) for key in ("pythonpath", "required_plugins") if options.get(key))
+    return tuple(item for item in (settings, import_args, setup_dependencies) if item)
+
+
+def _changed_loader_input(path: Path, literals: set[str], changed: set[str]) -> bool:
+    for literal in literals:
+        reference = Path(literal)
+        if not reference.is_absolute() and any(
+            Path(os.path.normpath(candidate)).as_posix() in changed for candidate in (reference, path.parent / reference)
+        ):
+            return True
+    return False
+
+
+def _unchanged_loader_effects(repo: Path, sources: dict[str, _Input], changes: dict[str, FileChange],
+                              changed_data: set[str]) -> bool:
+    for name in sources.keys() - changes.keys():
+        path = Path(name)
+        role = _role(repo / path)
+        if role not in {"python", "pyproject"}:
+            continue
+        try:
+            text = sources[name].data.decode("utf-8-sig")
+            if role == "python":
+                _, _, literals = _imports(text, path)
+                if _changed_loader_input(path, literals, changed_data):
+                    return True
+            else:
+                project = tomllib.loads(text).get("project", {})
+                if isinstance(project, dict) and isinstance(project.get("dynamic"), list) and (
+                    "dependencies" in project["dynamic"] or "optional-dependencies" in project["dynamic"]
+                ):
+                    raise DependencyExtractionError("Dynamic project dependencies cannot be inspected")
+        except (UnicodeError, SyntaxError, tomllib.TOMLDecodeError):
+            # An opaque baseline source is outside added-import analysis.
+            continue
+    return False
+
+
 _BUILTIN_LOADERS = {"__import__", "eval", "exec"}
 _IMPORT_LOADERS = _BUILTIN_LOADERS | {"import_module", "spec_from_file_location", "module_from_spec",
                                     "SourceFileLoader", "SourcelessFileLoader", "ExtensionFileLoader",
@@ -288,7 +398,7 @@ _LOADER_MODULES = {"builtins", "importlib", "importlib.util", "importlib.machine
 _IMPORT_SETTINGS = {"path", "meta_path", "path_hooks"}
 
 
-def _imports(source: str, path: Path) -> tuple[set[str], bool]:
+def _imports(source: str, path: Path) -> tuple[set[str], Counter[str], set[str]]:
     tree = ast.parse(source)
     nodes = list(ast.walk(tree))
     names: set[str] = set()
@@ -313,15 +423,43 @@ def _imports(source: str, path: Path) -> tuple[set[str], bool]:
                                if alias.name in _IMPORT_LOADERS)
             if node.module == "sys":
                 loaders.update(alias.asname or alias.name for alias in node.names if alias.name in _IMPORT_SETTINGS)
-    opaque = any(
-        isinstance(node, ast.Name) and node.id in loaders | {"pytest_plugins"}
-        or isinstance(node, ast.Attribute) and (
-            node.attr in _IMPORT_LOADERS
-            or node.attr in _IMPORT_SETTINGS and isinstance(node.value, ast.Name) and node.value.id in sys_names
-        )
-        for node in nodes
-    )
-    return names, opaque
+    parents = {child: parent for parent in nodes for child in ast.iter_child_nodes(parent)}
+    bindings: dict[str, set[ast.stmt]] = {}
+    statements = set()
+    for node in nodes:
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+            statement = _statement(node, parents)
+            if isinstance(statement, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+                bindings.setdefault(node.id, set()).add(statement)
+        if (isinstance(node, ast.Name) and node.id in loaders | {"pytest_plugins"}
+                or isinstance(node, ast.Attribute) and (
+                    node.attr in _IMPORT_LOADERS
+                    or node.attr in _IMPORT_SETTINGS and isinstance(node.value, ast.Name) and node.value.id in sys_names
+                )):
+            statements.add(_statement(node, parents))
+    signatures: Counter[str] = Counter()
+    literals: set[str] = set()
+    for statement in statements:
+        pending = [statement]
+        related = set()
+        while pending:
+            current = pending.pop()
+            if current in related:
+                continue
+            related.add(current)
+            for node in ast.walk(current):
+                if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+                    pending.extend(bindings.get(node.id, ()))
+                elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+                    literals.add(node.value)
+        signatures["\n".join(sorted(ast.dump(item) for item in related))] += 1
+    return names, signatures, literals
+
+
+def _statement(node: ast.AST, parents: dict[ast.AST, ast.AST]) -> ast.stmt:
+    while not isinstance(node, ast.stmt):
+        node = parents[node]
+    return node
 
 
 def _names(declarations: set[_Declaration]) -> set[str]:
@@ -344,8 +482,6 @@ def _declared_requirements(role: str, source: str) -> set[_Declaration]:
         raise DependencyExtractionError("Invalid pyproject dependency table")
     if tools.keys() - _NON_DEPENDENCY_TOOLS:
         raise DependencyExtractionError("Unsupported tool-specific dependency configuration")
-    if tools.get("pytest"):
-        raise UnsupportedExecutionConfiguration
     setuptools = tools.get("setuptools", {})
     if not isinstance(setuptools, dict):
         raise DependencyExtractionError("Invalid setuptools configuration")
