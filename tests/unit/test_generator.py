@@ -169,9 +169,9 @@ def test_without_a_recording_the_result_stays_inconclusive(make_env):
     assert env.status() == ""
 
 
-def test_generated_tests_are_counted_and_attempts_reported(correct_env):
+def test_generated_tests_are_counted_and_attempts_reported(correct_env, sandbox_off):
     result = TesterAgent(correct_env.cfg).run(correct_env.envelope())
-    assert result.status == "needs_clarification" and result.errors[0].code == "inconclusive"
+    assert result.status == "blocked_by_guardrail" and result.errors[0].code == "sandbox_unavailable"
     assert "Generated 6 test(s) in 1 file(s) covering AC1, AC2, AC3" in result.outputs.summary
     assert result.metrics.iterations == 1
     assert correct_env.status() == ""  # nothing is written into the workspace
@@ -251,11 +251,11 @@ def _capture_prompts(monkeypatch):
     return prompts
 
 
-def test_the_model_sees_the_projects_api_but_not_its_code(correct_env, monkeypatch):
+def test_the_model_sees_the_projects_api_but_not_its_code(correct_env, monkeypatch, sandbox_off):
     prompts = _capture_prompts(monkeypatch)
     (correct_env.repo / "a_unreadable.py").write_bytes(b"\xff\xfe not utf-8")  # sorts before app.py
     result = TesterAgent(correct_env.cfg).run(correct_env.envelope())
-    assert result.errors[0].code == "inconclusive" and len(prompts) == 1
+    assert result.errors[0].code == "sandbox_unavailable" and len(prompts) == 1
     prompt = prompts[0]
     assert "def create_server(" in prompt and "class Handler:" in prompt and "def refund(self, payment_id): ..." in prompt
     assert "amount > remaining" not in prompt and "refundable_balance" not in prompt  # bodies withheld
@@ -362,11 +362,11 @@ def test_the_recorded_style_still_passes():
 
 # --- Gaps from the review of the mutation run ----------------------------------------------------
 
-def test_a_changed_file_that_does_not_parse_is_reported_not_fatal(correct_env, monkeypatch):
+def test_a_changed_file_that_does_not_parse_is_reported_not_fatal(correct_env, monkeypatch, sandbox_off):
     prompts = _capture_prompts(monkeypatch)
     (correct_env.repo / "app.py").write_text("def broken(:\n", encoding="utf-8")
     result = TesterAgent(correct_env.cfg).run(correct_env.envelope())
-    assert result.errors[0].code == "inconclusive"
+    assert result.errors[0].code == "sandbox_unavailable"
     assert "(the changed file does not parse)" in prompts[0]
 
 

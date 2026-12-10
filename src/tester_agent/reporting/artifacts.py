@@ -19,7 +19,7 @@ import shlex
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from .report import DefectList, to_contract_defect
+from .report import CheckRecord, DefectList, to_contract_defect
 
 REPORT_VERSION = 1
 
@@ -30,12 +30,14 @@ def reproduction_command(nodeid: str) -> str:
 
 
 def write_reports(artifacts_dir: str | Path, run_id: str, task_id: str, *, run, found: DefectList,
-                  verdict: str, reasons: Sequence[str], coverage: Mapping | None = None) -> list[dict]:
+                  verdict: str, reasons: Sequence[str], coverage: Mapping | None = None,
+                  checks: Sequence[CheckRecord] = ()) -> list[dict]:
     """Write the report files and return them as contract artifacts, ``test_report`` first.
 
     ``run`` is S2.2's ``PytestRun`` (None when the tests did not run). ``coverage``, when given,
     is written as ``coverage.json``; leave it out when nothing was measured, so no file claims a
-    number that does not exist."""
+    number that does not exist. ``checks`` are listed in the test report with their status, so a
+    check that did not run is named there too."""
     root = Path(artifacts_dir).resolve()
     folder = (root / run_id / task_id).resolve()
     # The ids come from the envelope: they must not lead outside artifacts_dir.
@@ -60,6 +62,8 @@ def write_reports(artifacts_dir: str | Path, run_id: str, task_id: str, *, run, 
         "test_report": ("test_report.json", {
             "report_version": REPORT_VERSION, "verdict": verdict, "reasons": list(reasons),
             "tests_run": len(cases), "counts": dict(sorted(counts.items())), "tests": tests,
+            "checks": [{"name": c.name, "status": c.status, "required": c.required, "detail": c.detail}
+                       for c in checks],
         }),
         "defect_list": ("defects.json", {
             "report_version": REPORT_VERSION, "defects": [to_contract_defect(f) for f in found.defects],

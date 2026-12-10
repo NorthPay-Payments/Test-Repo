@@ -146,6 +146,20 @@ def _text(value: str | bytes | None) -> str:
     return value.decode("utf-8", "replace") if isinstance(value, bytes) else value
 
 
+# A new network namespace has only a loopback interface, and it starts down. Tests that serve
+# HTTP on 127.0.0.1 (as Target_Repo's do) need it, so bring it up (root inside the namespace
+# may), then replace this process with the real command. Nothing outside becomes reachable.
+# If it cannot be brought up, the probe fails and the sandbox is not isolated (fail closed).
+_LOOPBACK_UP = (
+    "import fcntl, os, socket, struct, sys\n"
+    "s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)\n"
+    "flags = struct.unpack('16sH22x', fcntl.ioctl(s, 0x8913, struct.pack('16sH22x', b'lo', 0)))[1]\n"
+    "fcntl.ioctl(s, 0x8914, struct.pack('16sH22x', b'lo', flags | 1))\n"  # SIOCSIFFLAGS, IFF_UP
+    "s.close()\n"
+    "os.execv(sys.argv[1], sys.argv[1:])\n"
+)
+
+
 @functools.cache
 def _network_prefix() -> tuple[str, ...]:
     """``unshare`` argv that cuts the network, if this machine allows it; otherwise empty.
@@ -156,7 +170,8 @@ def _network_prefix() -> tuple[str, ...]:
     unshare = shutil.which("unshare") if sys.platform.startswith("linux") else None
     if unshare is None:
         return ()
-    prefix = (unshare, "--net", "--map-root-user", "--pid", "--fork", "--mount-proc", "--kill-child", "--")
+    prefix = (unshare, "--net", "--map-root-user", "--pid", "--fork", "--mount-proc", "--kill-child", "--",
+              sys.executable, "-I", "-c", _LOOPBACK_UP)
     try:
         probe = subprocess.run([*prefix, sys.executable, "-c", "pass"],  # nosec B603
                                capture_output=True, timeout=10, check=False)

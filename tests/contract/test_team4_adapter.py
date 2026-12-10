@@ -10,7 +10,7 @@ import json
 
 import pytest
 
-from tester_agent import adapter
+from tester_agent import adapter, pipeline
 from tester_agent.adapter import run as team4_run
 from tester_agent.contract import validate_result
 
@@ -81,12 +81,13 @@ def test_step_log_goes_to_artifacts_dir(seeded_env, tmp_path):
     assert steps[:2] == ["validation", "approval"]
 
 
-def test_without_artifacts_dir_no_artifacts_are_returned(seeded_env):
-    """ADR-0007 fallback: no artifacts_dir means an empty artifacts list."""
+def test_without_artifacts_dir_no_artifacts_are_returned(seeded_env, fake_test_run, monkeypatch):
+    """ADR-0007 fallback: no artifacts_dir means an empty artifacts list, and no report files."""
+    fake_test_run([("tests/test_api.py::PaymentTests::test_create", "passed")])
+    monkeypatch.setattr(pipeline, "write_reports", lambda *a, **k: pytest.fail("no report files without artifacts_dir"))
     result = _call(seeded_env, _team4_config(seeded_env))
     assert result["artifacts"] == []
-    assert result["status"] == "needs_clarification"
-    assert "not implemented" in result["outputs"]["summary"]  # the summary states the outcome
+    assert "Verdict inconclusive" in result["outputs"]["summary"]  # the summary states the outcome
 
 
 def test_base_commit_comes_from_team4_config(seeded_env, monkeypatch):

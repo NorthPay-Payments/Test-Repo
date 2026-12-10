@@ -37,7 +37,7 @@ def _forbid_prompt(monkeypatch):
     monkeypatch.setattr(pipeline, "ReplayLLM", unexpected)
 
 
-def test_clean_history_runs_after_preflight_before_source_reads(make_env, monkeypatch):
+def test_clean_history_runs_after_preflight_before_source_reads(make_env, monkeypatch, sandbox_off):
     env = make_env("correct", commit_builder_change=False)
     source_files = pipeline._source_files
     scanned = []
@@ -57,14 +57,13 @@ def test_clean_history_runs_after_preflight_before_source_reads(make_env, monkey
     monkeypatch.setattr(pipeline, "_source_files", read_source)
     result = pipeline.TesterAgent(env.cfg).run(env.task)
 
-    assert result.status == "needs_clarification"
-    assert result.errors[0].code == "inconclusive"
+    assert result.status == "blocked_by_guardrail"
+    assert result.errors[0].code == "sandbox_unavailable"
     assert "Generated 6 test(s)" in result.outputs.summary
-    assert "required check secret_scan is not_run" in result.errors[0].message
     events = [(entry["step"], entry["outcome"]) for entry in _events(env)]
     assert events[-4:] == [
         ("secret_history", "passed"), ("prompt_source_scan", "passed"),
-        ("generation", "passed"), ("checks", "not_run"),
+        ("generation", "passed"), ("sandbox", "blocked"),
     ]
 
 
@@ -266,7 +265,7 @@ def test_prompt_source_screen_error_stops_before_prompt(make_env, monkeypatch):
 
 
 @needs_gitleaks
-def test_real_history_scan_suppresses_tool_streams(make_env, monkeypatch):
+def test_real_history_scan_suppresses_tool_streams(make_env, monkeypatch, sandbox_off):
     env = make_env("correct", commit_builder_change=False)
     monkeypatch.setattr(secret_scan, "scan_git_history", _REAL_SCAN)
     run_step = secret_scan._run
@@ -283,7 +282,7 @@ def test_real_history_scan_suppresses_tool_streams(make_env, monkeypatch):
     result = pipeline.TesterAgent(env.cfg).run(env.task)
 
     assert seen == [True]
-    assert result.status == "needs_clarification"
+    assert result.status == "blocked_by_guardrail"
     assert any(event["step"] == "secret_history" and event["outcome"] == "passed" for event in _events(env))
 
 
