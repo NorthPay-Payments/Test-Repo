@@ -32,6 +32,7 @@ from tester_agent.generation.generator import (
 )
 from tester_agent.guardrails.preflight import (
     commit_problem,
+    find_injection,
     load_approval_records,
     plan_approval_problem,
     protected_branch_problem,
@@ -112,6 +113,16 @@ class TesterAgent:
                 "approval_missing", problem,
             )
         logger.log_step("approval", "passed")
+
+        position = find_injection(task.inputs.task_spec.acceptance)
+        if position is not None:
+            logger.log_step("criteria_injection", "blocked")
+            message = f"Suspected prompt injection in acceptance criterion {position}."
+            summary = (f"{message} Gitleaks history scan did not run. Prompt-source screen did not run. "
+                       "Mutation testing did not run. "
+                       f"{_SKIPPED_VERIFICATION}")
+            return _result(task, start, "blocked_by_guardrail", summary, "suspected_prompt_injection", message)
+        logger.log_step("criteria_injection", "passed")
 
         # S2.1: never test a change aimed at a protected branch, test exactly the commit
         # Team 4 recorded, and have somewhere to write tests before doing any work.
