@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from tester_agent.contract import parse_task, validate_result
+from tester_agent.contract import CONTRACT_VERSION, parse_task, validate_result
 
 from ..conftest import SAMPLES
 from . import team4_contract as team4
@@ -22,7 +22,9 @@ def task(load_sample):
 
 
 def test_pinned_copy_is_contract_v0_1():
-    assert team4.CONTRACT_VERSION == "0.1"
+    # Team 4 keeps one version per agent; the Tester's is the one we must match. On freeze day
+    # they change it and we change ours in the same day (their docs/contract-freeze.md).
+    assert team4.CONTRACT_VERSIONS["tester"] == CONTRACT_VERSION == "0.1"
     assert team4.OUTPUT_DEFAULTS["tester"].keys() == {"tests_run", "defects", "summary"}
 
 
