@@ -1851,3 +1851,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I changed and why | Kept ADR-0004's status Proposed, because the mutator itself is still to be built and benchmarked (L3). |
 | Outcome | PR into main; closes #59. |
 
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 137 / Dec 10, 2026 |
+| Tool / model | Claude Code (Claude Opus 5.5) |
+| Task / story | Cut L3, L4 and L7 from the backlog for time |
+| Development stage | Planning |
+| Prompt (verbatim or summarized) | "Cut L3, L4 and L7, with one line each on why." |
+| What the AI produced | A "Cut 2026-12-10" section in the backlog with one reason per item, the three rows struck through, and ADR-0003 and ADR-0004 updated so they no longer promise the cut measurements. |
+| What I verified | Checked the brief's final grading rubric (section 12) and evaluation plan (section 10): none of the three is graded, while seeded-defect detection, guardrail catch rate and cost per ticket are, so the time goes to L5 and #60. |
+| What I changed and why | ADR-0004 said "Story S3.3" for the mutmut benchmark; the backlog calls it L3, so the new text uses L3. |
+| Outcome | PR into main. |
+
