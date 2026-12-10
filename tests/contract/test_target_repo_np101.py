@@ -59,7 +59,7 @@ def run_on_target(target_repo, isolated_sandbox, clean_history_scan, tmp_path):
             repository=RepositoryConfig(path=work, base_commit=base),
             approvals=ApprovalsConfig(file=approvals),
             llm=LLMConfig(provider="replay", responses_dir=RECORDINGS,
-                          prompt_template=ROOT / "src" / "tester_agent" / "prompts" / "test_generation.v3.md"),
+                          prompt_template=ROOT / "src" / "tester_agent" / "prompts" / "test_generation.v4.md"),
             artifacts=ArtifactsConfig(root=tmp_path / variant / "artifacts"),
         )
         task = {

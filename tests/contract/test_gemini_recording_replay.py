@@ -5,6 +5,7 @@ never edited. Replaying it needs no key and no network, so CI checks it on every
 """
 
 import json
+import re
 
 import pytest
 
@@ -50,4 +51,6 @@ def test_replayed_gemini_tests_catch_the_seeded_bug(replay):
     assert [e.code for e in result.errors] == ["defects_found"]
     blocking = [d for d in result.outputs.defects if d.severity in ("critical", "high")]
     assert blocking and all("AC2" in d.description for d in blocking)
-    assert any("test_refund_equal_to_captured_amount" in d.description for d in blocking)
+    # The exact-balance boundary test (prompt rule 2) is the one that catches `>=` for `>`.
+    # (Its name changes with each recording: test_refund_equal_to_captured_is_accepted_and_returns_balance in v4.)
+    assert any(re.search(r"::test_refund_equal_to_\w+", d.description) for d in blocking)

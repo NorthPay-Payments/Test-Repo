@@ -79,7 +79,7 @@ def _make_env(
         llm=LLMConfig(
             provider="mock",
             responses_dir=responses or ROOT / "evaluation" / "recordings",
-            prompt_template=ROOT / "src" / "tester_agent" / "prompts" / "test_generation.v3.md",
+            prompt_template=ROOT / "src" / "tester_agent" / "prompts" / "test_generation.v4.md",
         ),
         artifacts=ArtifactsConfig(root=tmp_path / "artifacts"),
     )
@@ -124,8 +124,9 @@ def fake_test_run(monkeypatch):
         code = (1 if failing else 0) if returncode is None else returncode
         run = PytestRun(["pytest"], CommandResult(["pytest"], code, "", "", 0.1), made, coverage)
 
-        def fake(repo, files, write_roots, config):
+        def fake(repo, files, write_roots, config, support=None):
             given.extend(files)
+            install.support = support
             return run, isolated
 
         monkeypatch.setattr(pipeline, "_run_in_sandbox", fake)

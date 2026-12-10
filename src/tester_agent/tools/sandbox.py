@@ -270,6 +270,18 @@ class Sandbox:
         target.write_text(content, encoding="utf-8")
         return target
 
+    def add_trusted_file(self, rel_path: str, content: str) -> Path:
+        """Write one of the Tester's own files (never model output) into the copy. It may not
+        replace a file of the workspace, and must stay inside the copy."""
+        target = (self.root / rel_path).resolve()
+        if self.root.resolve() not in target.parents:
+            raise SandboxUnavailable(f"{rel_path!r} is outside the sandbox")
+        if target.exists() or target.is_symlink():
+            raise SandboxUnavailable(f"{rel_path!r} already exists in the workspace")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+        return target
+
     def run(self, argv: Sequence[str], *, timeout: float, allowed: Sequence[Sequence[str]]) -> CommandResult:
         """Run an allowlisted command in the copy, with the scrubbed environment."""
         argv = _checked(argv, timeout, allowed)  # the allowlist is checked before unshare is added
