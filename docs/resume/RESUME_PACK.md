@@ -29,11 +29,9 @@ Written by the Tech Lead from the sprint plans and PR history while Nicholas was
 
 - Owned the Tester's backlog and priorities as Product Owner and ran Sprint 3 as Scrum Master, the sprint that froze the contract with Team 4 and delivered the security guardrails. [Backlog](../backlog/BACKLOG.md) · [Sprint 3 plan](../sprints/sprint-3/planning.md)
 - Story owner for the verdict rules (S2.3: how results map to statuses for the orchestrator) and budget enforcement (S0.8: token and time limits), and opened the card-number logging detection PR for red-team ticket RT-1 (S4.3), with the implementation shared with the Tech Lead. Live runs on the tagged release averaged about 3,500 tokens and 6 seconds against the enforced 20,000-token, 120-second budget, and RT-1 was caught in 3/3 runs. [Verdict PR](https://github.com/NorthPay-Payments/Test-Repo/pull/36) · [Budget PR](https://github.com/NorthPay-Payments/Test-Repo/pull/75) · [Card logging PR](https://github.com/NorthPay-Payments/Test-Repo/pull/77)
-- Drafted the team's AI-Assisted Development Report from the AI usage log. [AI report PR](https://github.com/NorthPay-Payments/Test-Repo/pull/71)
+- Wrote his sections of the team's AI-Assisted Development Report: his tool use, the Product Owner decisions, a lesson, and the S0.8 and S4.3 evidence. [AI report PR](https://github.com/NorthPay-Payments/Test-Repo/pull/71)
 
 ### Contribution evidence for Gueris Arriaza
-
-**Personal wording pending Gueris’s confirmation.** The linked PRs verify the contribution areas. Confirm the exact division of work before using these bullets individually.
 
 - Implemented acceptance-criteria injection checks and contributed Builder dependency screening so flagged inputs stop before model generation. [Criteria guardrail PR](https://github.com/NorthPay-Payments/Test-Repo/pull/76) · [Dependency screening PR](https://github.com/NorthPay-Payments/Test-Repo/pull/74)
 - Contributed secret scanning and Bandit-based static analysis to the Tester, including masked findings and changed-line classification. [Secret scanning PR](https://github.com/NorthPay-Payments/Test-Repo/pull/17) · [Static analysis PR](https://github.com/NorthPay-Payments/Test-Repo/pull/18)

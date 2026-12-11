@@ -1,6 +1,6 @@
 # Architecture: capabilities and technologies
 
-**Status:** describes `v1.0.0` (`b360e5e`, 2026-12-11), the code on `main` since; no source file has changed after the tag. Both views use the same identifiers (A1–A2, C1–C14). Read them side by side: each capability on the left is delivered by the component with the same ID on the right, so swapping a tool changes one box, and the table below says what else it touches. The [Level 0](dfd-level0.md) and [Level 1](dfd-level1.md) DFDs show the same flows as data.
+**Status:** describes `v1.0.0` (`b360e5e`, 2026-12-11). `main` differs from the tag only by #93, which names the criterion of each flaky test in the report; it changes no flow shown here. Both views use the same identifiers (A1–A2, C1–C14). Read them side by side: each capability on the left is delivered by the component with the same ID on the right, so swapping a tool changes one box, and the table below says what else it touches. The [Level 0](dfd-level0.md) and [Level 1](dfd-level1.md) DFDs show the same flows as data.
 
 ## Capability architecture
 
