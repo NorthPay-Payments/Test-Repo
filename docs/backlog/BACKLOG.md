@@ -88,7 +88,7 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 | --- | --- | --- |
 | T0.3.1 | ~~Write `TESTER_CONTRACT.md` v0.1~~ Done 2026-12-04, aligned with Team 4's `contract.py` | Review by Team 4 |
 | T0.3.2 | ~~Take the 5 open questions in `TESTER_CONTRACT.md` §6 to Team 4 at the Scrum of Scrums; record the answers~~ Done 2026-12-05: all 5 answered, and the contract frozen as v1.0 with Team 4 | Contract and ADR-0005 updated |
-| T0.3.3 | Publish sample inputs and outputs for Team 4's mock Tester | Samples pass `test_output_samples_are_valid` |
+| T0.3.3 | ~~Publish sample inputs and outputs for Team 4's mock Tester~~ Done 2026-12-08: `contracts/samples/`. ADR 0001 accepted 2026-12-10; tagged `v1.0.0` | Samples pass `test_output_samples_are_valid` |
 
 ### S0.4 Load trusted configuration (2 pts) · E0
 
