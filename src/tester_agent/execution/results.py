@@ -13,6 +13,8 @@ from dataclasses import dataclass, field, replace
 from tester_agent.tools import CommandResult
 
 PASSED, FAILED, ERROR, SKIPPED, FLAKY = "passed", "failed", "error", "skipped", "flaky"
+BEHAVIOR_ASSERTION, PRODUCT_EXCEPTION = "behavior_assertion", "product_exception"
+TEST_CODE, UNATTRIBUTED = "test_code", "unattributed"
 OUTCOMES = frozenset({PASSED, FAILED, ERROR, SKIPPED, FLAKY})
 _RERUN = frozenset({FAILED, ERROR})  # only a failing test is re-run (S2.3)
 
@@ -30,12 +32,19 @@ class TestCase:
     file: str | None
     line: int | None
     reruns: list[str] = field(default_factory=list)
+    attribution: str | None = None
+    rerun_attributions: list[str | None] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         # A misspelt outcome must not quietly turn a failure into a pass: it is a Tester bug.
         for outcome in (self.outcome, *self.reruns):
             if outcome not in OUTCOMES:
                 raise ValueError(f"unknown test outcome {outcome!r}; use one of {sorted(OUTCOMES)}")
+
+    @property
+    def test_error(self) -> bool:
+        """A failure which cannot establish a product defect."""
+        return self.outcome == ERROR or (self.outcome == FAILED and self.attribution in (TEST_CODE, UNATTRIBUTED))
 
 
 @dataclass(frozen=True)
@@ -70,24 +79,43 @@ def rerun_failures(run: PytestRun, rerun: Callable[[list[str]], Iterable[TestCas
     ``rerun`` runs the given node ids once, in the sandbox, and returns what pytest reported;
     S2.2's runner provides it. A test stops being re-run as soon as it is flaky. A test missing
     from a re-run's results (the run timed out, or collection broke) gains no re-run for that
-    round: missing evidence never turns a failure into a flaky test."""
+    round. Missing evidence leaves a generated failure unattributed. A change in a known
+    failure origin is also flaky, even when pytest reports failed in both runs."""
     if isinstance(times, bool) or not isinstance(times, int) or times < 0:
         raise ValueError(f"times must be a whole number of re-runs, 0 or more, got {times!r}")
-    first = {case.nodeid: case.outcome for case in run.cases if case.outcome in _RERUN}
+    first = {case.nodeid: case for case in run.cases if case.outcome in _RERUN}
     if any(case.reruns for case in run.cases):
         raise ValueError("this run was already re-run")
-    history: dict[str, list[str]] = {nodeid: [] for nodeid in first}
+    history: dict[str, list[TestCase]] = {nodeid: [] for nodeid in first}
+    incomplete: set[str] = set()
     pending = list(first)
     for _ in range(times):
         if not pending:
             break
-        seen: dict[str, str] = {}
+        seen: dict[str, TestCase] = {}
         for case in rerun(list(pending)):
-            seen.setdefault(case.nodeid, case.outcome)
+            seen.setdefault(case.nodeid, case)
         for nodeid in pending:
             if nodeid in seen:
                 history[nodeid].append(seen[nodeid])
-        pending = [nodeid for nodeid in pending if settle_outcome(first[nodeid], history[nodeid]) != FLAKY]
-    cases = [replace(case, outcome=settle_outcome(case.outcome, history[case.nodeid]), reruns=history[case.nodeid])
+            elif first[nodeid].attribution is not None:
+                incomplete.add(nodeid)
+        pending = [nodeid for nodeid in pending if _settle_case(first[nodeid], history[nodeid]).outcome != FLAKY]
+    cases = [_settle_case(case, history[case.nodeid], incomplete=case.nodeid in incomplete)
              if case.nodeid in history else case for case in run.cases]
     return replace(run, cases=cases)
+
+
+def _settle_case(first: TestCase, history: Sequence[TestCase], *, incomplete: bool = False) -> TestCase:
+    reruns = [case.outcome for case in history]
+    outcome = settle_outcome(first.outcome, reruns)
+    if first.attribution is None:
+        return replace(first, outcome=outcome, reruns=reruns)
+    sources = [case.attribution for case in history]
+    known = {source for source in (first.attribution, *sources) if source not in (None, UNATTRIBUTED)}
+    if len(known) > 1:
+        outcome = FLAKY
+    uncertain = incomplete or any(case.outcome == FAILED and case.attribution in (None, UNATTRIBUTED)
+                                  for case in history)
+    attribution = UNATTRIBUTED if uncertain else first.attribution
+    return replace(first, outcome=outcome, reruns=reruns, attribution=attribution, rerun_attributions=sources)

@@ -1,0 +1,159 @@
+"""Issue #58 regressions against the real sandboxed pytest runner."""
+
+from types import SimpleNamespace
+
+import pytest
+
+from tester_agent import pipeline
+from tester_agent.execution import runner
+from tester_agent.generation.generator import GeneratedFile, GenerationResult
+from tester_agent.pipeline import _run_in_sandbox
+from tester_agent.reporting import collect_defects
+
+GENERATED = "tests/test_generated.py"
+
+
+@pytest.fixture
+def run_generated(tmp_path):
+    (tmp_path / "app.py").write_text(
+        "def call():\n    return 200, {'id': 1}\n\n"
+        "def broken():\n    (200, {}).get('id')\n",
+        encoding="utf-8",
+    )
+
+    def run(source, reruns=0):
+        config = SimpleNamespace(sandbox=SimpleNamespace(allow_unisolated=True),
+                                 checks=SimpleNamespace(flaky_reruns=reruns))
+        result = _run_in_sandbox(
+            tmp_path, [GeneratedFile(GENERATED, source, ["AC1"])], ["tests/"], config,
+        )[0]
+        assert result.cases, (result.result.stdout, result.result.stderr)
+        return result
+
+    return run
+
+
+def test_generated_test_own_crash_is_not_a_product_defect(run_generated):
+    run = run_generated(
+        "from app import call\n\ndef test_generated():\n    call().get('id')\n",
+    )
+
+    case, = run.cases
+    assert run.result.returncode == 1 and case.outcome == "failed"
+    assert "AttributeError" in case.message
+    assert case.attribution == "test_code"
+    found = collect_defects(run, {GENERATED: ["AC1"]}, None, None, None)
+    assert found.defects == []
+    assert found.errored == [f"{GENERATED}::test_generated"]
+
+
+@pytest.mark.parametrize(("source", "attribution"), [
+    ("from app import call\n\ndef test_generated():\n    assert call()[0] == 422\n", "behavior_assertion"),
+    ("from app import broken\n\ndef test_generated():\n    broken()\n", "product_exception"),
+    (("from unittest import TestCase\n\nclass Example(TestCase):\n"
+      "    def test_generated(self):\n        self.assertEqual(200, 422)\n"), "behavior_assertion"),
+    ("import pytest\n\ndef test_generated():\n    with pytest.raises(ValueError):\n        pass\n",
+     "behavior_assertion"),
+])
+def test_real_product_failures_still_produce_defects(run_generated, source, attribution):
+    run = run_generated(source)
+
+    case, = run.cases
+    assert case.attribution == attribution
+    found = collect_defects(run, {GENERATED: ["AC1"]}, None, None, None)
+    defect, = found.defects
+    assert (defect.category, defect.severity, defect.criterion) == ("functional", "high", "AC1")
+    assert found.errored == []
+
+
+@pytest.mark.parametrize("evidence", [None, {"tests/test_generated.py::test_generated": {"file": "../app.py"}}])
+def test_missing_or_malformed_evidence_is_inconclusive(run_generated, monkeypatch, evidence):
+    read_json = runner._read_json
+    monkeypatch.setattr(runner, "_read_json", lambda path: (
+        evidence if path.name == "failure-attribution.json" else read_json(path)
+    ))
+    run = run_generated("def test_generated():\n    assert False\n")
+
+    case, = run.cases
+    assert case.attribution == "unattributed"
+    found = collect_defects(run, {}, None, None, None)
+    assert found.defects == [] and found.errored == [case.nodeid]
+
+
+def test_generated_setup_error_is_never_a_product_defect(run_generated):
+    run = run_generated(
+        "import pytest\n\n@pytest.fixture\ndef broken():\n    raise RuntimeError('setup')\n"
+        "\ndef test_generated(broken):\n    assert broken\n",
+    )
+    case, = run.cases
+    found = collect_defects(run, {}, None, None, None)
+    assert case.outcome == "error" and found.errored == [case.nodeid] and not found.defects
+
+
+@pytest.mark.parametrize("source", [
+    "def test_generated():\n    assert True; raise AssertionError('own code')\n",
+    ("def test_generated():\n    try:\n        ().get('id')\n"
+     "    except AttributeError:\n        assert False, 'replacement'\n"),
+    ("def test_generated():\n    try:\n        ().get('id')\n"
+     "    except AttributeError:\n        raise AssertionError('replacement') from None\n"),
+])
+def test_assertion_error_alone_does_not_establish_behavior_failure(run_generated, source):
+    run = run_generated(source)
+    case, = run.cases
+    found = collect_defects(run, {}, None, None, None)
+    assert found.defects == [] and found.errored == [case.nodeid]
+
+
+def test_missing_generated_rerun_case_cannot_confirm_product_failure(run_generated):
+    run = run_generated(
+        "from pathlib import Path\n\nmarker = Path('already-ran')\n"
+        "if not marker.exists():\n"
+        "    def test_generated():\n        marker.touch()\n        assert False\n",
+        reruns=1,
+    )
+    case, = run.cases
+    assert case.attribution == "unattributed"
+    found = collect_defects(run, {}, None, None, None)
+    assert found.defects == [] and found.errored == [case.nodeid]
+
+
+def test_two_failed_reruns_with_different_attribution_are_flaky(run_generated):
+    run = run_generated(
+        "from pathlib import Path\n\ndef test_generated():\n"
+        "    marker = Path('already-ran')\n"
+        "    if not marker.exists():\n        marker.touch()\n        ().get('id')\n"
+        "    assert 200 == 422\n",
+        reruns=2,
+    )
+    case, = run.cases
+    assert case.outcome == "flaky"
+    assert case.reruns == ["failed"] and case.rerun_attributions == ["behavior_assertion"]
+    found = collect_defects(run, {}, None, None, None)
+    assert not found.defects and found.flaky == [case.nodeid]
+
+
+@pytest.mark.parametrize("separate_defect", [False, True])
+def test_real_pipeline_reports_only_independent_product_defects(make_env, monkeypatch, separate_defect):
+    env = make_env("correct", commit_builder_change=False)
+    env.cfg.sandbox.allow_unisolated = True
+    env.cfg.checks.flaky_reruns = 0
+    # The synthetic suite may use loopback. Simulate isolation evidence to exercise verdict
+    # precedence even on Windows; the pytest subprocess and attribution are real.
+    monkeypatch.setattr(pipeline.Sandbox, "network_isolated", property(lambda self: True))
+    source = "# AC1\ndef test_generated():\n    (200, {}).get('id')\n"
+    if separate_defect:
+        source += "\n# AC2\ndef test_behavior():\n    assert 200 == 422\n"
+    monkeypatch.setattr(pipeline, "generate_tests", lambda *args, **kwargs: GenerationResult(
+        files=[GeneratedFile(GENERATED, source, ["AC1", "AC2"])], attempts=1,
+    ))
+    result = pipeline.TesterAgent(env.cfg).run(env.task)
+
+    assert not any(item.type == "generated_tests" for item in result.artifacts)
+    if separate_defect:
+        assert (result.status, result.errors[0].code) == ("failed", "defects_found")
+        defect, = result.outputs.defects
+        assert "test_behavior" in defect.description and "test_generated.py::test_generated" not in defect.description
+    else:
+        assert (result.status, result.errors[0].code) == ("needs_clarification", "inconclusive")
+        assert result.outputs.defects == []
+        assert "test_errors is error" in result.errors[0].message

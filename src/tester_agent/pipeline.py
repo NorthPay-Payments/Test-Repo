@@ -281,7 +281,7 @@ class TesterAgent:
         mapping = _criteria_map(generated.files, run)
         found = collect_defects(run, mapping, static, secrets, None)
         if found.errored:
-            # Setup or collection broke, maybe through the Tester's own tests: never a pass.
+            # Execution errors and generated failures without verified product origin preclude a pass.
             checks.append(CheckRecord("test_errors", ERROR, required=True,
                                       detail=f"{len(found.errored)} test(s) errored"))
         # A criterion counts as tested only through a generated test that ran (its ``# AC``
@@ -475,7 +475,8 @@ def _run_in_sandbox(repo: Path, files: list[GeneratedFile], write_roots: list[st
             box.add_trusted_file(path, source)
         for file in files:
             box.add_test(file.path, file.content, write_roots)
-        return run_tests(box, flaky_reruns=config.checks.flaky_reruns), box.network_isolated
+        generated = {file.path: file.content for file in files}
+        return run_tests(box, flaky_reruns=config.checks.flaky_reruns, generated=generated), box.network_isolated
 
 
 def _changes(repo: Path, base_commit: str | None) -> dict[str, FileChange] | None:

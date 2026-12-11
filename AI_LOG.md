@@ -1921,3 +1921,16 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I changed and why | Updated only the status column of the plan, not its goals or exit criteria, because the plan is the Product Owner's; Nicholas is asked to check it on the PR. |
 | Outcome | PR into main. |
 
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 148 / Dec 10, 2026 |
+| Tool / model | Codex (GPT-6) |
+| Slice | Issue #58, generated-test failure attribution |
+| Prompt (summarized) | Finish the restored uncommitted work using structured evidence. Preserve defect precedence, fail closed on ambiguous attribution and account for reruns. Verify without changing the frozen contract. |
+| What I changed | Preserved the pytest hook, structured report and pipeline wiring. Made the launcher compatible with pytest 9's callable pytest.fail. Matched a direct assertion against the bytecode raise position and generated AST. Chained exceptions remain inconclusive, missing rerun evidence cannot confirm a product defect, and a change between known origins makes the case flaky. Independent product defects keep precedence. The inconclusive run emits no generated-tests patch. |
+| TDD and verification | The restored launcher first failed to start under pytest 9. After the startup fix, 13 tests passed and two failed. An explicit raise on the same line as an assert was blamed on the product, and a missing rerun case retained its earlier product attribution. After the fixes, 238 tests passed with warnings as errors across attribution, runner, reporting, verdict, pipeline and adapter suites. No skips or expected failures. Repository-wide Ruff, CI-scoped Bandit and git diff --check passed. Bandit emitted existing nosec warnings. |
+| Mutation verification | The isolated baseline passed 14 selected tests. All nine targeted hand mutants across the launcher, runner, rerun settlement and reporting were killed. No module-wide automated sweep was run. |
+| Limits | Real pytest ran on Windows. The pipeline regression simulates network-isolation evidence. The structured report comes from the pytest subprocess and does not provide independent tamper detection. The branch predates the S0.8 budget-aware runner on main. Attribution alongside budget-skipped reruns remains unverified. No model repair, contract change, merge, commit or push. |
