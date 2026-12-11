@@ -26,12 +26,11 @@ import itertools
 import json
 import re
 from dataclasses import dataclass, field
-from html import escape
 from pathlib import Path
 
 from tester_agent.guardrails.scope import ScopeViolation, check_write
 
-PROMPT_VERSION = "test_generation.v4"
+PROMPT_VERSION = "test_generation.v5"
 
 # The AST check is an ALLOWLIST and a first filter only: a static check of Python can never be
 # airtight, so S2.2 must also run generated tests in a sandbox (a temp copy of the repo, no shell,
@@ -84,6 +83,7 @@ class GenerationResult:
     attempts: int = 0
     problems: list[str] = field(default_factory=list)  # from the last attempt, when it failed
     untestable: dict[str, str] = field(default_factory=dict)  # criterion id -> the model's reason
+    stopped: str | None = None  # why a repair attempt was not made (S0.8: the budget)
 
     @property
     def ok(self) -> bool:
@@ -407,25 +407,16 @@ def build_prompt(template: str, *, ticket_id: str, task_title: str, criteria: li
                  api: dict[str, str], write_roots: list[str], feedback: list[str],
                  examples: dict[str, str] | None = None) -> str:
     """Fill the versioned template. Criteria and code are passed as delimited data, never as
-    instructions: the template tells the model to ignore any instruction found inside them.
-    Criterion text uses HTML entities to keep literal angle brackets inside its data block.
-    """
-    criteria_block = "\n".join(f"{escape(cid, quote=False)}: {escape(text, quote=False)}" for cid, text in criteria)
+    instructions: the template tells the model to ignore any instruction found inside them."""
+    criteria_block = "\n".join(f"{cid}: {text}" for cid, text in criteria)
     api_block = "\n\n".join(f"# {path}\n{shape}" for path, shape in api.items()) or "(no changed Python files)"
     feedback_block = "\n".join(f"- {p}" for p in feedback) if feedback else "(first attempt)"
     examples_block = "\n\n".join(f"# {path}\n{source.rstrip()}" for path, source in (examples or {}).items()) \
         or "(no existing tests)"
-    fields = {
-        "ticket_id": ticket_id,
-        "task_title": task_title,
-        "criteria": criteria_block,
-        "api_shape": api_block,
-        "write_roots": ", ".join(write_roots),
-        "examples": examples_block,
-        "feedback": feedback_block,
-    }
-    # Substitute template fields once. The inserted data can contain literal field names.
-    return re.sub(r"\{(\w+)\}", lambda match: fields.get(match[1], match[0]), template)
+    return (template.replace("{ticket_id}", ticket_id).replace("{task_title}", task_title)
+            .replace("{criteria}", criteria_block).replace("{api_shape}", api_block)
+            .replace("{write_roots}", ", ".join(write_roots)).replace("{examples}", examples_block)
+            .replace("{feedback}", feedback_block))
 
 
 # --------------------------------------------------------------------------- the loop
@@ -437,9 +428,13 @@ def _network_import(problem: str) -> bool:
 
 def generate_tests(client, prompt_for, *, repo: Path, write_roots: list[str], criterion_ids: list[str],
                    max_iterations: int, local_modules=frozenset(), approved=frozenset(),
-                   network_hint: str | None = None) -> GenerationResult:
+                   network_hint: str | None = None, may_continue=None) -> GenerationResult:
     """Ask the model, check everything it returns, and ask again with the problems listed, up to
     1 + max_iterations attempts. Nothing is written anywhere.
+
+    ``may_continue``: called before each repair attempt (S0.8). It returns None when the
+    attempt may go ahead, or the reason it may not; then no further attempt is made and the
+    reason is kept in ``stopped``.
 
     ``network_hint``: added to the feedback when a file imports a network module, to point the
     model at the Tester's request helper instead. (A generated file can never take that helper's
@@ -447,6 +442,10 @@ def generate_tests(client, prompt_for, *, repo: Path, write_roots: list[str], cr
     result = GenerationResult()
     feedback: list[str] = []
     for _ in range(1 + max(0, max_iterations)):
+        if result.attempts and may_continue is not None:
+            result.stopped = may_continue()
+            if result.stopped is not None:
+                return result
         result.attempts += 1
         problems: list[str] = []
         untestable: dict[str, str] = {}

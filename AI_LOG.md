@@ -1921,6 +1921,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I changed and why | Updated only the status column of the plan, not its goals or exit criteria, because the plan is the Product Owner's; Nicholas is asked to check it on the PR. |
 | Outcome | PR into main. |
 
+
 ---
 
 | Field | Nicholas Taormina |
@@ -1937,7 +1938,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 ---
 
-| Field | Gueris |
+| Field | Gueris Arriaza |
 |---|---|
 | Entry # / date | 145 / Dec 10, 2026 |
 | Tool / model | Codex (GPT-6) |
@@ -1986,6 +1987,30 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | Remaining policy limits | Team 4 still needs to settle the outward unapproved_dependency code, trusted distribution-to-import mappings, and policy for listed new declarations or changed pins, sources, and scope. New imports that lack a verified target remain inconclusive unless the empty trusted list establishes a violation. Static observations do not resolve arbitrary runtime import behavior or provide an atomic workspace snapshot. |
 | Scope follow-up verification | The broader relevant suite with `-W error` on the dependency branch had 485 passes, nine skips, and one expected S3.1 failure. Six skips required Linux network isolation, two required a private Target_Repo clone, and one required POSIX file modes. The final focused adapter and direct policy runs passed seven and four tests respectively, with one POSIX skip in the adapter run. WSL had no installed Linux distribution. Repository-wide Ruff, CI-scoped Bandit, and `git diff --check` passed. Bandit emitted existing `nosec` warnings. The frozen contract and pinned validator are unchanged. |
 | Scope follow-up mutation verification | All 18 targeted hand mutants were killed in an isolated snapshot. Cosmic Ray ran 23 mutants on changed policy lines. After adding direct policy assertions, 21 were killed and two were equivalent. Symmetric difference equals subtraction because unresolved paths are a subset of external imports. Allowing two splits instead of one gives the same first component. The extractor and Git-mode verdict path were covered by targeted hand mutations. No module-wide sweep was run. |
-| PR #74 CI follow-up | Linux CI at c1baa58 passed pytest with 1,505 passes, five skips and one expected failure. Ruff and Bandit passed. The Gitleaks step scanned all fetched refs and reported a synthetic test value in PR #77 commit 5d884f2. The three import-grant failures and the reported Git-mode failure did not recur in this run. Main remained at 60ff7d6, and the injection-only PR #76 remained open when checked. |
-| Remaining dependency fixes | Three new regressions failed before the fix. An additional occurrence of an external import already present in the same file reached generation with an empty approved list. Edits and renames of a Python file directly referenced by an unchanged loader escaped the incomplete-evidence result. The scanner now compares import occurrence counts and checks both current and old Git paths for literal loader references. Ordinary baseline imports and unrelated changes still pass. |
-| PR #74 follow-up verification | The dependency, Team 4 adapter, pipeline wiring and runner suites with `-W error` passed 251 tests with one skip for POSIX file permissions and no expected failures. Windows read-only attribute and Git executable-mode drift coverage passed. WSL had no installed Linux distribution. The isolated mutation baseline passed four selected tests and killed all four targeted mutants. Repository-wide Ruff, CI-scoped Bandit on `src`, and `git diff --check` passed. Bandit emitted existing `nosec` warnings. The frozen contract and injection-only changes were preserved. |
+| PR #74 CI follow-up at c1baa58 | Linux CI passed pytest with 1,505 passes, five skips and one expected failure. Ruff and Bandit passed. Gitleaks flagged a synthetic fixture on PR #77. The three import-grant failures and reported Git-mode failure did not recur. Main was at 60ff7d6 and the injection-only PR #76 was open when checked. |
+| Dependency fixes in 6e530e7 (historical) | Three new regressions failed before the fix. A duplicate external import reached generation with an empty approved list. Editing or renaming a Python file directly referenced by an unchanged loader cleared the dependency check. That commit compares import counts and checks both current and old Git paths for literal loader references. Ordinary baseline imports and unrelated changes still passed. |
+| Verification of 6e530e7 (historical) | Dependency, adapter, wiring and runner suites with `-W error` had 251 passes and one POSIX permission skip, with no expected failures. Windows read-only and Git executable-mode drift passed. WSL had no installed distribution. Four targeted mutants were killed. Repository-wide Ruff, CI-scoped Bandit and `git diff --check` passed. Bandit emitted existing `nosec` warnings. The frozen contract and injection-only changes were preserved. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 146 / Dec 10, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), Claude Code agent in VS Code |
+| Slice | S0.7 T0.7.2 dependency check (RT-3), a smaller alternative to draft PR #74 |
+| Development stage | Building the agent (implementation and testing) |
+| Prompt (verbatim or summarized) | Summarized. After reviewing #74 (1,650 lines; it gave up on most repos and failed CI), I asked Claude to fix Gueris's PRs, assuming her agreement. When Gueris pushed a narrower version (c1baa58), Claude probed it, then, at my direction, committed this version on her branch to save time. Her commits stay in the branch history and her entry 145 is kept. |
+| What the AI produced | New `guardrails/dependencies.py` (about 170 lines): for each changed Python file, the top-level names newly imported on the Builder's added lines (old version subtracted, so moved or edited imports are not new); for `requirements*.txt` and `pyproject.toml`, the newly declared package names. Anything not in the standard library, the project or Team 4's approved list gives `blocked_by_guardrail` / `unapproved_dependency` naming the package and its files, before any model call. An unreadable, binary or symlinked file gives `needs_clarification`. Nothing is installed. 44 tests in `tests/unit/test_dependencies.py`, including the backlog's `test_unapproved_dependency_blocks` and `test_diff_packages_are_never_installed`. The contract's blocked row and `approved_dependencies` line are updated. |
+| What I verified | Probed #74's head (c1baa58) with Team 4's real list (`requests`, `pydantic`): an unapproved import gave `needs_clarification`, not `unapproved_dependency`, and an approved import could not pass. This branch on WSL with Gitleaks and Target_Repo: full suite passed, Ruff and Bandit clean, backup demo unchanged. 33 hand mutants: 25 killed at first; the 8 survivors led to 7 new tests and one fix (a binary manifest now blocks instead of being skipped); then all 33 killed. |
+| What I changed and why | Took the agreed S0.7 criteria literally instead of #74's evidence model: names are compared after normalising case and separators, so an approved package whose import name differs (`pyyaml` and `yaml`) blocks and goes to a person; dynamic imports are not seen. Both limits are in the module docstring. |
+| Outcome | Modified: replaces #74's evidence model on her branch `s0.7-injection-dependency-checks`; the injection part is in #76. Pending Gueris's review. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 147 / Dec 10, 2026 |
+| Tool / model | Codex (GPT-6) |
+| Local integration review | Kept the RT-3 checker and its moved-import and comment-only regressions from 6a64a27, plus the synthetic card-logging Gitleaks exception from 187c94f. Preserved 6e530e7 as the local merge parent. The checker subtracts names seen anywhere in the base file. Whether a new occurrence of an existing name should count when it adds a new execution location is unresolved. An unchanged loader's edited or renamed literal target is outside the current static check. Whether these observable target changes must make RT-3 inconclusive is unresolved. The original regressions remain in 6e530e7, and neither behavior was adopted in the integration. |
+| Contract review | The Sprint 3 plan records agreement that Tester also checks RT-3 and says to ask Team 4 for `unapproved_dependency` in the S0.3 message. ADR 0001 describes the RFC and ADR requirement for frozen changes and records no RT-3 approval. PR #74 asks for the narrower Builder scope. The sources checked did not establish Team 4 approval of the proposed code, missing-list semantics, or reuse of the generated-test allowlist for Builder import names and declarations. The frozen contract text remains unchanged pending review. Ryan's implementation still uses those runtime semantics. |
+| Integration verification | On Windows, the six selected suites with `-W error` first reported 187 passes and two failures. Git for Windows applied system `core.autocrlf=true` when committing the dependency fixture, and the read-only diff wrapper ignored it. A rename looked like new content and an unchanged TOML string appeared on an added line. Pinning the fixture's local `core.autocrlf=false` made all 44 dependency tests pass on rerun. The shared diff wrapper was unchanged, so a real checkout relying on system-only line-ending settings can still show that mismatch. Repository-wide Ruff and CI-scoped Bandit passed, with existing `nosec` warnings. The merge remains uncommitted. |

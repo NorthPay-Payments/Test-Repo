@@ -1,127 +1,116 @@
-# Tester Agent — Architecture Design Document section
+# Tester Agent: Architecture Design Document section
 
-**Status:** Proposed Team 3 contribution for Team 4's integrated ADD. The final format, location and incorporation require Team 4 agreement. **Implementation baseline:** `main` commit `40cd9d1`. This document distinguishes implemented functionality from standalone components and planned integration. S1.1, S4.1 and S4.2 have been merged; their presence on `main` does not mean every capability is integrated into the pipeline. Team 4's current Govern-Repo implementation has not been independently verified for this update.
+**Status:** Team 3's section for the integrated ADD, describing `main` at `a153704` (2026-12-10). Each capability is marked implemented, partly built or not built. Team 4 owns the integrated document and the whole-system views.
 
 ## 1. Purpose, responsibilities and boundaries
 
-The Tester evaluates a Builder change against acceptance criteria and returns a contract-compliant result to Team 4. The intended system generates safe tests, executes relevant checks, reports defects and evidence, and avoids treating an unrun required check as a pass. Team 4 owns orchestration, recorded human approval, preparation and disposal of the review workspace, commits and the separate merge gate. The Tester does not commit, merge or push.
+The Tester checks one Builder change against its acceptance criteria and returns a contract-valid result to Team 4. It generates tests from the criteria with a model, runs them with the project's own tests in an isolated copy of the workspace, measures coverage of the changed lines, scans the change for secrets and risky code, and reports a verdict with defects traced to criteria. A check that did not run never counts as a pass.
 
-Team 4 calls `run(task, repo_path, config)` through the Tester adapter. The task and workspace contents are untrusted. Team 4 supplies the workspace path, approval, base commit, optional artifact root and approved dependencies separately from the task. The standalone CLI loads trusted local settings and reads approval records from the configured file. Generation currently reads local recordings. An external model call would cross a separate trust boundary.
+Team 4 calls `adapter.run(task, repo_path, config)`. Team 4 owns orchestration, both human gates, the review workspace, commits and merges. **The Tester never writes into the workspace and never commits, merges or pushes**: after a pass it hands its tests back as a patch, and Team 4 commits them (ADR-0007).
 
-## 2. Functional and nonfunctional requirements
+## 2. Requirements
 
-Functional requirements include validating the task and result envelopes, checking recorded plan approval, deriving testable criteria and safe test cases, checking the authorized change and write scope, running tests and security checks, and returning an actionable result with required artifacts when applicable. These are requirements; their implementation status is in section 13.
+**Functional:** validate the task and result envelopes; require recorded plan approval; check the target branch, the commit under test and the test-write scope; ask for clarification when a criterion is not testable; generate safe tests traced to criteria; run them and the existing tests; measure changed-line coverage; scan for secrets and risky code; decide a verdict; return defects, reports and the tests patch.
 
-Nonfunctional requirements include fail-closed handling of missing approval or incomplete required checks, treating ticket text and model output as data, protecting secrets and payment data, respecting allowed paths and trusted tool configuration, traceable step logging, bounded execution and budgets, and preserving the frozen Team 4 interface. Security controls not yet integrated must not be represented as guarantees.
+**Nonfunctional:** fail closed (a missing approval, check or isolation stops the run); treat criteria, workspace content and model output as untrusted data; never expose secrets or card data (findings are masked, only synthetic data goes to the model); stay within allowed paths; log every step; stay within the 20,000-token, 120-second budget (measured, not yet enforced); keep the frozen interface.
 
-## 3. Data-flow diagrams and module mapping
+## 3. Data-flow diagrams
 
-The linked DFDs, capability and technology views, and Tester sequence have been refreshed from `4424251` to `40cd9d1`. They distinguish implemented behavior, standalone components and planned integration.
+- [Level 0: context](../diagrams/dfd-level0.md): Team 4, the model provider, settings and recordings, the review workspace, artifacts and the step log, with flows F1–F8.
+- [Level 1: decomposition](../diagrams/dfd-level1.md): seven processes and an internal sandbox store, balanced with Level 0.
 
-- [Level 0: Tester context](../diagrams/dfd-level0.md) shows Team 4's three inputs, workspace, settings, model, artifacts, log and F1–F9 boundary flows.
-- [Level 1: Tester decomposition](../diagrams/dfd-level1.md) balances those external flows and identifies internal flows at the diagram's baseline. The table below reflects `40cd9d1`.
-
-| Level 1 process | Principal module paths under `src/tester_agent/` | Baseline status |
+| Level 1 process | Modules (under `src/tester_agent/`) | Status |
 | --- | --- | --- |
-| 1 Validate envelope | `contract/models.py`, `contract/validation.py`, `adapter.py`, `pipeline.py` | Integrated task and result validation, including adapter rejection handling when the task can be correlated. |
-| 2 Check guardrails | `guardrails/preflight.py`, `guardrails/scope.py`, `tools/git.py`, `adapter.py` | Integrated plan approval, protected target branch, workspace HEAD comparison when a base commit is configured, and effective test-write scope checks. The adapter checks a supplied artifact directory. The generated-test patch scope helper is standalone. |
-| 3 Generate tests | `generation/criteria.py`, `generation/generator.py`, `llm/clients.py` | Integrated acceptance-criteria parsing and testability checks (S1.1), followed by replay-backed test generation with path, source and traceability checks. Generated tests stay in memory. Workspace writes and external model calls remain unimplemented. |
-| 4 Run tests and measure coverage | `execution/runner.py`, `execution/diffparse.py`, `tools/sandbox.py` | The sandbox and tool runner are implemented (`tools/sandbox.py`, PR #38): a temporary copy of the workspace with a scrubbed environment, an allowlisted command runner with a timeout, and no network (`unshare` on Linux). Where it cannot isolate the network, it refuses to run generated tests (`SandboxUnavailable`). The runner and diff parser are still empty placeholders, and the pipeline does not use the sandbox yet. The pipeline records verification checks as `not_run` after generation and measures no coverage. |
-| 5 Scan for security findings | `security/secret_scan.py`, `security/static_analysis.py`, `security/status.py` | Standalone secret scanning (S4.1) provides line scanning and redacted Gitleaks scanning of history and uncommitted changes. Standalone Bandit scanning (S4.2) checks selected Python files and can classify findings against supplied added lines. Neither scanner is wired into the pipeline. |
-| 6 Run mutation tests | `quality/mutation.py` | Empty placeholder. The pipeline runs no mutation tests. |
-| 7 Determine verdict and report | `reporting/report.py`, `pipeline.py`, `adapter.py` | Standalone S2.3 rules evaluate blocking findings, required checks, changed-line coverage, flaky tests and untested criteria, and map verdicts to contract statuses and error codes. The pipeline builds validated results and returns `needs_clarification / inconclusive` after generation. It does not invoke the verdict rules or aggregate check evidence into a report. |
+| 1 Validate envelope | `adapter.py`, `contract/` | Implemented |
+| 2 Check guardrails | `guardrails/preflight.py`, `guardrails/scope.py`, `generation/criteria.py`, `tools/git.py` | Implemented; injection screening is S0.7 (in progress) |
+| 3 Generate tests | `generation/generator.py`, `llm/clients.py`, `prompts/test_generation.v5.md`, `support/tester_http.py` | Implemented (Gemini, mock, replay); Ollama not built |
+| 4 Run tests and measure coverage | `tools/sandbox.py`, `execution/` | Implemented (Linux and WSL2) |
+| 5 Scan for secrets and risks | `security/` | Implemented |
+| 6 Run mutation tests | `quality/mutation.py` | Cut (S3.1, 2026-12-10); reported as `not_run` |
+| 7 Decide verdict and report | `reporting/`, `pipeline.py` | Implemented |
 
 ## 4. Capability and technology architecture
 
-The capability and technology views use shared identifiers, capability mappings and implementation annotations for `40cd9d1`. They distinguish Tester runtime scanning from development CI and Team 4 configuration from local settings. [Capability and technology views](../diagrams/architecture.md)
+[Capability and technology views, with memory design](../diagrams/architecture.md). The Tester is a Python 3.11+ package (`tester_agent`) with Pydantic v2, PyYAML, pytest and pytest-cov, Bandit and Gitleaks; Gemini is called over HTTPS with the standard library.
 
-## 5. Tester sequences
+## 5. Sequence
 
-The Tester sequence document shows the implementation at `40cd9d1` and three linked parts of the intended workflow. The order of the remaining integration steps still needs agreement. Team 4 owns the integrated NP-101 sequence and its alignment with orchestration and both human approval gates. [Tester sequence document](../diagrams/sequence-tester.md)
+[One Tester call from Team 4's manager](../diagrams/sequence-tester.md), including what Team 4 does with each status.
 
-## 6. Technology choices and architectural decisions
+## 6. Technology choices and decisions
 
-The Tester uses Python, Pydantic v2, JSON Schema, validated YAML settings and selected environment overrides. Local settings come from `TESTER_CONFIG`, the source checkout or the packaged defaults. They include the prompt template, recording directory and check settings. The adapter applies Team 4's workspace and trusted overrides. The CLI uses `argparse`. Bandit and the Gitleaks executable have standalone scanner interfaces. The planned test and coverage toolchain uses pytest and pytest-cov. `python-dotenv` is declared, and automatic `.env` loading remains unimplemented.
-
-ADRs [0001](../adr/0001-record-architecture-decisions.md)–[0007](../adr/0007-artifacts-generated-tests-and-budget.md) record decisions; [ADR-0002](../adr/0002-python-pytest-toolchain.md) and [ADR-0004](../adr/0004-changed-line-mutation-testing.md) are **Proposed**. The individual decisions are linked in section 15.
+| ADR | Decision | Status |
+| --- | --- | --- |
+| [0001](../adr/0001-record-architecture-decisions.md) | Record decisions as ADRs | Accepted |
+| [0002](../adr/0002-python-pytest-toolchain.md) | Python with pytest and pytest-cov | Proposed |
+| [0003](../adr/0003-model-provider.md) | Gemini as the model, Ollama as a local fallback (not built; L4 cut) | Accepted |
+| [0004](../adr/0004-changed-line-mutation-testing.md) | Built-in changed-line mutation; a survivor makes the run inconclusive (#59) | Proposed; not built (S3.1 cut) |
+| [0005](../adr/0005-status-vs-verdict.md) | The verdict is folded into the contract status | Accepted |
+| [0006](../adr/0006-adopt-team4-contract-shape.md) | Adopt Team 4's contract shape | Accepted |
+| [0007](../adr/0007-artifacts-generated-tests-and-budget.md) | Artifacts, the `generated_tests` patch, and budget order | Accepted |
 
 ### Runtime AI design
 
-After approval and preflight, the pipeline parses acceptance criteria and returns `needs_clarification` / `untestable_criterion` when they need clarification. For both `mock` (the default setting) and `replay`, the pipeline uses `ReplayLLM` to load a ticket-and-task recording or a ticket-level fallback. `MockLLM` remains a standalone test client. A missing recording yields `needs_clarification` / `inconclusive`. Gemini and Ollama are accepted configuration values and return `failed` / `provider_unavailable` at runtime. ADR-0003 selects Gemini as the intended real provider and Ollama as fallback, with Tester quality, latency and cost measurements planned for Sprint 3 on NP-101 to NP-103.
-
-The pipeline fills a versioned prompt template with the ticket ID, task title, delimited acceptance criteria and API shapes from top-level workspace Python files. It validates returned test paths, source and criterion traceability in memory. The task's `max_iterations` caps repair attempts, with zero repairs when omitted. Each replay attempt receives the same recorded reply. Pre-model security enforcement and its result mapping remain open before any external provider is enabled.
+- **Prompt.** A versioned template (`test_generation.v5`) holds the criteria (as delimited data), outlines of the source and test helpers (names and signatures, never bodies), the existing tests the Builder did not change, and feedback from a rejected attempt. Rules: test only the listed criteria; take expected values from the criteria, never from the code; test the opposite case only when a criterion states its outcome; read a value only from a reply known to carry it; one comment naming the criterion above each test; list a criterion that cannot be tested here with a reason.
+- **Reply checks.** Paths inside the allowed test roots, valid syntax, allowed imports only, no private names or dynamic code, at least one assertion per test, every test traced to a criterion. A rejected reply is retried with the problems as feedback, up to `max_iterations` times.
+- **Providers.** `gemini` (live), `mock` and `replay` (recorded replies, used by tests, CI and offline demos). The API key is read only from `GEMINI_API_KEY`.
+- **Measured** (30 live runs per prompt version, [report](../../evaluation/results/2026-12-10-golden-tickets.md)): on v5, 15/15 seeded bugs caught on the right criterion and 15/15 correct changes passed, about 3,300 tokens and 8 seconds per run. v4 had 6 false alarms in 15 correct runs; v5's two rule changes removed them.
 
 ## 7. Memory, retention and retrieval
 
-The architecture memory view and the summary below describe the three storage boundaries at `40cd9d1`. [Architecture memory view](../diagrams/architecture.md#memory-design)
-
-- **In-process state.** Task, settings, parsed criteria, prompt history, generated test candidates, timer and result data are transient. The Tester has no cross-run agent memory.
-- **Review workspace.** Team 4 supplies the temporary workspace and deletes it after the call under the contract. The pipeline reads top-level Python source for API shapes and looks up local modules for import validation. Working-tree diff extraction, test writes and execution remain pending.
-- **Artifacts and JSONL.** The pipeline appends step events under `<artifacts root>/<run_id>/<task_id>/steps.jsonl`. The root comes from Team 4's supplied artifact directory or trusted local settings. Results currently carry an empty artifact list. Persistent log and future artifact access, retention and cleanup still need agreement.
-
-Standalone scanners return masked or sanitized findings. The pipeline does not invoke them, so those controls do not protect runtime prompts or future report artifacts.
-
-Replay prompts and generated candidates are scoped to the call. Recorded replies already on disk and JSONL step logs can outlive it. Workspace deletion follows Team 4's contract. Retention for a future external provider remains open.
+See [memory design](../diagrams/architecture.md#memory-design). In short: no memory across runs; the workspace is read only and Team 4 deletes it; the sandbox copy is deleted after the test run; reports, the patch and `steps.jsonl` stay under Team 4's artifact root at `<root>/<run_id>/<task_id>/`, with secret findings masked.
 
 ## 8. Security architecture and guardrails
 
-The pipeline requires `PLAN_APPROVAL`, the matching run ID and boolean `approved: true`. It then blocks protected target branches, compares workspace `HEAD` with the trusted base commit when configured, and requires an effective test-write root. The adapter checks that a supplied artifact directory is absolute and outside the workspace. Generation checks candidate paths, syntax, AST and imports using local modules and trusted approved dependencies, and checks traceability to acceptance criteria.
+In order, before anything reaches the model:
 
-The contract restricts generated test writes to the intersection of `tests/` and `constraints.allowed_paths`. Candidate paths are checked in memory. Applying or exporting a generated-test patch, verifying the Builder scope from the working-tree diff, sandboxing execution, running the scanners in the pipeline and screening inputs before an external model call remain open. The pre-model decision interface and contract result mapping still need agreement.
+1. Recorded `PLAN_APPROVAL` for this run (`approval_missing`).
+2. Target branch not protected (`protected_branch`); workspace `HEAD` equals Team 4's `base_commit` (`commit_mismatch`); somewhere to write tests (`no_test_write_scope`).
+3. Every criterion testable as written (`untestable_criterion`, with questions).
+4. Gitleaks over the history since `base_commit` (`secret_history_detected`).
+5. A secret scan of the exact text that would go into the prompt (`prompt_source_secret_detected`).
+
+Then the reply's checks (section 6), and execution only in a network-isolated, scrubbed copy; without isolation nothing runs (`sandbox_unavailable`). After the tests, Bandit on the changed Python files (blocking on added lines) and a secret scan of added lines. **Not built yet:** injection screening of criteria (S0.7, in progress) and card-number logging detection (S4.3).
 
 ## 9. Human approval and Team 4 integration
 
-Team 4 records the human plan approval and supplies it in trusted config. The Tester blocks missing or invalid approval before preflight, testability and provider selection. Team 4 owns the separate merge-approval gate, commits and workspace cleanup. ADR-0007 defines how Team 4 checks and applies a `generated_tests` patch after a successful Tester result. The Tester does not emit that patch at this baseline.
+Team 4 records the plan approval and passes it in trusted config; the Tester checks it before anything else. Team 4 routes on status: `succeeded` to the merge gate (after committing the Builder's change and applying `generated_tests.patch`), `failed` / `defects_found` back to the Builder with the defects, `needs_clarification` and `blocked_by_guardrail` to a human, and any other failure stops the ticket. Team 4's manager runs our installed package live; in its 2026-12-10 run, NP-101 to NP-103 reached the Tester and got defect verdicts against Team 4's stand-in Builder.
 
-The frozen contract and ADRs report routing and artifact handling in Govern-Repo commit `0f4ac3c`; current Team 4 implementation has not been independently reverified for this draft. The prior sequence documented up to three total Builder attempts; the pinned Team 4 contract permits repair attempts 2 and 3. The frozen Tester contract and ADRs do not themselves specify that numerical limit, so Team 4 must confirm its current policy.
+## 10. Verdict and contract
 
-## 10. Verdict and frozen contract
+The [Tester contract](../../contracts/TESTER_CONTRACT.md) is v1.0 as a document; envelopes keep `contract_version` "0.1". Team 4's ADR 0001 is still Proposed, pending the freeze agreement (S0.3). Under ADR-0005:
 
-The [Tester contract v1.0](../../contracts/TESTER_CONTRACT.md) is frozen; the envelope field `contract_version` remains `0.1`. Team 4 records the freeze in its ADR 0001, which stays Proposed until a real verdict on an uncommitted patch (condition 5) and Team 2's `repair_context` (condition 6) are settled. Team 3 has proposed that Tester envelopes carry `1.0` from freeze day, pending Team 4's agreement. Changes to the frozen interface require the documented RFC, ADR and affected-team agreement. Under [ADR-0005](../adr/0005-status-vs-verdict.md):
-
-| Situation | Status / first error | Team 4 routing described by the contract |
+| Situation | Status / first error | Team 4 routing |
 | --- | --- | --- |
-| Required checks pass | `succeeded` / none | Toward merge approval |
-| Blocking defects | `failed` / `defects_found` | Builder repair with defects |
-| Inconclusive or untestable criterion | `needs_clarification` / `inconclusive` or `untestable_criterion` | Human |
-| Guardrail block | `blocked_by_guardrail` / relevant code | Human |
-| Tester failure | `failed` / another code | Stop the run |
+| Every required check passed | `succeeded` / none | Merge gate |
+| A medium or higher defect | `failed` / `defects_found` | Builder repair |
+| Required check not passed, flaky test, untested or untestable criterion, changed-line coverage under 80 % | `needs_clarification` / `inconclusive` (or `untestable_criterion` first) | Human |
+| Guardrail stop | `blocked_by_guardrail` / the code | Human |
+| Tester failure | `failed` / another code | Stop |
 
-The standalone S2.3 rules implement the verdict-to-status and first-error mapping. Medium and higher defects block. Blocking defects take precedence over inconclusive evidence. Missing or untrusted required-check evidence, including `not_applicable` for a required check, flaky tests, untested criteria, and missing or below-threshold changed-line coverage yield inconclusive when no blocking defect exists. Coverage is a fraction and the configured default is `0.8`. The pipeline returns its own status directly. Collecting and translating findings, invoking these rules and emitting reports remain integration work.
+Blocking defects come before inconclusive evidence.
 
 ## 11. Budget and observability
 
-ADR-0007 records the agreed budget of 20,000 tokens and 120 seconds, with required checks ahead of best-effort work. The pipeline caps generation repair attempts and reports elapsed seconds, attempts and zero tokens for replay. Tester-side time and token budget enforcement, prioritization across checks, and `budget_exceeded` handling remain pending.
+Each result reports seconds, tokens (summed over attempts) and attempts. `max_iterations` caps attempts. S0.8 enforces the 20,000-token and 120-second budget in ADR-0007's order (`budget.py`): each model call and pytest run is cut to the time left, a repair attempt is made only if the largest attempt so far still fits, the scans run before the tests, extra flaky re-runs are skipped first and reported as not run, and any required step that cannot fit gives `failed` / `budget_exceeded`. Tokens are the provider's counts (a reply without one is noted, never estimated). Measured runs use about a sixth of the tokens and a fifteenth of the time. `steps.jsonl` records each step reached with its outcome; the step names are listed in the [Level 1 DFD](../diagrams/dfd-level1.md#internal-flows).
 
-`StepLogger` appends `run_id`, `task_id`, `step` and `outcome`. The pipeline logs validation and approval, failed branch, commit or write-scope checks or a preflight pass, testability and provider failures when reached, and the generation outcome. Successful generation logs `checks / not_run` and returns `needs_clarification` / `inconclusive` with zero tests run. A missing recording logs `generation / not_run` and returns inconclusive earlier. Adapter rejections before pipeline entry produce no pipeline log. The result has no log URI.
+## 12. Testing and verification
 
-## 12. Testing and architecture verification
+About 1,400 automated tests: unit, contract (schemas and samples, all four statuses end to end) and Team 4 compatibility tests; the NP-101 end-to-end tests run on a recorded Gemini reply, and an optional test runs on a Target_Repo clone. Decision-logic changes are checked with hand mutations. The live evaluation runner (`evaluation/run_golden.py`) measures detection and false alarms on NP-101 to NP-103.
 
-Use the contract schemas and samples, unit and adapter tests, and Team 4 compatibility tests to verify envelope shape, approval ordering, logging and failure handling. End-to-end verification still needs an uncommitted Builder patch, generated tests, working-tree diff and changed-line coverage, scanner evidence, and verdict and artifact routing without exposing sensitive data. Review diagram boundaries and F1–F9 balance when refreshing the views. Teammate review is required for T6.2.1 and Team 4 consistency review for T6.2.2.
+## 13. Implementation status
 
-## 13. Current implementation status
+**Implemented:** contract validation, approval and preflight, testability, Gemini generation with reply checks and feedback, the trusted request helper, untestable criteria, sandboxed execution with changed-line coverage and flaky reruns, Gitleaks, prompt-input and added-line secret scans, Bandit, verdict and reports, the `generated_tests` patch, budget enforcement (S0.8), step logging. **Not built:** mutation testing (S3.1, cut), injection screening (S0.7, in progress), card-number logging detection (S4.3), Ollama.
 
-At `40cd9d1`, the adapter and CLI validate envelopes and use trusted settings. The pipeline checks plan approval, preflight and criterion testability, then generates and validates replay-backed test candidates in memory. Successful generation still returns `needs_clarification` / `inconclusive` with zero tests run, empty defects and no artifacts. Secret scanning (S4.1), Bandit (S4.2) and the S2.3 verdict rules are standalone. Working-tree diff extraction, workspace test writes, test execution, changed-line coverage, flaky reruns, mutation testing, scanner integration, verdict aggregation, report and patch artifacts, and budget enforcement across stages remain pending.
+## 14. Limitations and open items
 
-## 14. Limitations and integration dependencies
+1. Contract freeze: Team 4 to accept ADR 0001; then tag `v1.0.0` (S0.3).
+2. A crash in a generated test's own code is still reported as a product defect (#58); prompt v5 made it rarer, but the code cannot yet tell the two apart.
+3. Evaluation used Team 3's own seeded changes, not the instructor's branches or Team 2's Builder (L5 stays open).
+4. The sandbox needs Linux or WSL2 for network isolation; elsewhere the Tester refuses to run generated tests.
 
-1. Agree and implement pre-model security checks and result mapping before enabling external providers. Keep provider evaluation, input masking and retention decisions open.
-2. Integrate the standalone secret scanners and verify history availability, tool availability and uncommitted patch coverage in Team 4's real workspace. The Gitleaks interface already snapshots dirty changes in an isolated clone. The pipeline still needs to supply scope and consume the result.
-3. Resolve how Bandit findings become verdict inputs and contract defects. Bandit marks Medium and High findings on added lines as blocking and retains severity on unchanged lines. The standalone verdict rules block every supplied Medium or higher defect, and the frozen contract bars High defects on `succeeded` results. Agree how to represent unchanged-line High findings without downgrading them or changing the frozen contract implicitly.
-4. Implement working-tree diff and scope verification, generated-test writes and patch export, test execution and coverage, and budget handling. Feed verified change scope to Bandit and integrate the verdict rules with check and defect aggregation, result construction and artifact generation. Verify the full flow on an uncommitted patch and keep required checks fail-closed.
-5. Confirm current Team 4 routing, retry limits, artifact handling, cleanup and gates against the integrated NP-101 sequence. Confirm the upstream ADR 0001 acceptance conditions, including a real verdict on an uncommitted patch and Team 2's `repair_context`.
-6. Review how the refreshed `40cd9d1` diagrams appear in the integrated ADD and confirm its format, diagram embedding, retention and access policies.
+## 15. References
 
-## 15. References and handoff
-
-- [ADR-0001: architecture decision records](../adr/0001-record-architecture-decisions.md)
-- [ADR-0002: Python and pytest toolchain](../adr/0002-python-pytest-toolchain.md) — Proposed
-- [ADR-0003: model provider](../adr/0003-model-provider.md)
-- [ADR-0004: changed-line mutation testing](../adr/0004-changed-line-mutation-testing.md) — Proposed
-- [ADR-0005: status and verdict](../adr/0005-status-vs-verdict.md)
-- [ADR-0006: Team 4 contract shape](../adr/0006-adopt-team4-contract-shape.md)
-- [ADR-0007: artifacts, generated tests and budget](../adr/0007-artifacts-generated-tests-and-budget.md)
-- [Frozen Tester contract v1.0](../../contracts/TESTER_CONTRACT.md), [schemas and samples](../../contracts/), and [pinned Builder contract](../../contracts/upstream/BUILDER_CONTRACT.v0.1.md)
-- [Backlog: S6.2](../backlog/BACKLOG.md), [Sprint 1 planning](../sprints/sprint-1/planning.md), [Sprint 1 review](../sprints/sprint-1/review.md), [Sprint 1 retrospective](../sprints/sprint-1/retro.md), [Sprint 2 planning](../sprints/sprint-2/planning.md), [Sprint 2 review](../sprints/sprint-2/review.md), [Sprint 2 retrospective](../sprints/sprint-2/retro.md), [milestone AI Usage Note](AI_USAGE_NOTE.md), and [AI development log](../../AI_LOG.md). The Sprint 1 review records S6.1 as done. The Sprint 1 review and Sprint 2 plan record S0.6 as carried into Sprint 2 and completed on December 8, 2026, after Team 4 confirmed T0.6.2. The retrospectives and Sprint 2 review contain unfinished placeholders, not completed sprint outcomes.
-
-The diagram Markdown files contain the authoritative Mermaid source, legends and details. Team 4 can incorporate rendered copies into the integrated ADD while retaining source links and versioning, or embed the existing Mermaid source if the agreed format supports it. Confirm whether the integrated submission requires embedded diagrams, full ADR/contract copies or linked appendices; do not assume repository links alone satisfy the final submission requirements.
+- ADRs: see section 6.
+- [Tester contract](../../contracts/TESTER_CONTRACT.md), [schemas and samples](../../contracts/).
+- [Backlog](../backlog/BACKLOG.md), [sprint plans, reviews and retrospectives](../sprints/), [evaluation](../../evaluation/README.md), [AI development log](../../AI_LOG.md), [AI usage note](AI_USAGE_NOTE.md).

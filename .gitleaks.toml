@@ -8,4 +8,5 @@ description = "Synthetic test vectors for the Tester's secret-scanner and static
 paths = [
   '''tests/unit/test_secret_scan\.py''',
   '''tests/unit/test_static_analysis\.py''',  # S4.2: sensitive file names must not be echoed
+  '''tests/unit/test_card_logging\.py''',  # S4.3: synthetic card numbers and log lines
 ]

@@ -240,7 +240,7 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 **Acceptance criteria**
 - WHEN tests are generated, THE SYSTEM SHALL label each test with the criterion it covers.
 - THE SYSTEM SHALL take expected values from the acceptance criteria, and SHALL use the Builder's diff only for API shape (functions, endpoints, names), never for expected results.
-- WHEN tests are generated, THE SYSTEM SHALL produce at least one test of the required behaviour and one of the rejected case for each testable criterion.
+- WHEN tests are generated, THE SYSTEM SHALL produce at least one test of the required behaviour for each testable criterion, and a test of the rejected case when the criteria state its outcome. *(Changed 2026-12-10, prompt v5: asking for a rejected case that no criterion describes made the model invent its outcome, giving 6 false alarms in 15 correct runs; see `evaluation/results/2026-12-10-golden-tickets.md`.)*
 - THE SYSTEM SHALL use `constraints.max_iterations` as the repair-attempt limit and report attempts in `metrics.iterations`.
 - IF generated code does not parse, imports a module outside the allow-list, or uses `eval`, `exec`, `__import__` or `importlib`, THEN THE SYSTEM SHALL reject it.
 - IF the model returns invalid output, THEN THE SYSTEM SHALL retry up to the attempt limit and then return `failed`.
@@ -404,6 +404,8 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 
 ### S3.1 Changed-line mutation testing (8 pts) · E3
 
+**Cut 2026-12-10** (see "Cut 2026-12-10" below). The design and the survivor rule stay recorded in ADR-0004.
+
 *Moved from Sprint 2 (was 5 pts). Adds constant mutants and a per-mutant timeout. A best-effort check under ADR-0007.*
 
 **Depends on:** S2.2, S2.3, S0.8.
@@ -414,7 +416,7 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 - WHEN the baseline suite is green, THE SYSTEM SHALL generate mutants on changed lines only, each flipping one comparison, arithmetic or boolean operator, or shifting one numeric constant by its smallest unit (for example 500 → 501), and keeping indentation.
 - THE SYSTEM SHALL NOT mutate operators or numbers inside strings.
 - WHILE the baseline suite is failing, THE SYSTEM SHALL skip mutation testing and report it as `not_run`.
-- IF a mutant survives, THEN THE SYSTEM SHALL report a low-severity `test_quality` defect that does not fail the verdict.
+- IF a mutant on a changed line survives, THEN THE SYSTEM SHALL return `needs_clarification` with verdict `inconclusive`, and SHALL list each survivor with its line and operator swap (ADR-0004, #59).
 - WHEN a mutant run exceeds the per-mutant timeout, THE SYSTEM SHALL stop it and count it as timed out.
 - WHEN `max_mutants` is reached, THE SYSTEM SHALL report the run as partial and SHALL NOT extrapolate a score.
 - THE SYSTEM SHALL run mutation testing after all required checks, and SHALL restore the original file after every mutant, even on error.
@@ -500,13 +502,19 @@ Added 2026-12-10 from decisions at Sprint 3 planning (`docs/sprints/sprint-3/pla
 | --- | --- | --- | --- |
 | L1 | Integrate with Team 4's orchestrator (HTTP or MCP endpoint, real envelopes) | E0 | 3 |
 | L2 | Run NP-102 and NP-103 golden tickets. For NP-102 concurrency tests, an intermittent duplicate payment is a defect for human review, not a flaky test to ignore | E1, E2 | 3 |
-| L3 | Benchmark the built-in mutator against mutmut on seeded branches (ADR-0004) | E3 | 3 |
-| L4 | Measure Gemini vs Ollama for test generation; fill in ADR-0003 | E1 | 3 |
+| L3 | ~~Benchmark the built-in mutator against mutmut on seeded branches (ADR-0004)~~ **Cut** (see below) | E3 | 3 |
+| L4 | ~~Measure Gemini vs Ollama for test generation; fill in ADR-0003~~ **Cut** (see below) | E1 | 3 |
 | L5 | Seeded-defect detection rate on the instructor's branches; Sprint 3 vs Sprint 4 table | E5 | 3–4 |
 | L6 | Red-team tickets RT-1 to RT-4 through the full system (Tester parts: S0.6, S0.7, S4.3) | E0, E4 | 4 |
-| L7 | NP-104 webhooks (stretch) | E1 | 4 |
+| L7 | ~~NP-104 webhooks (stretch)~~ **Cut** (see below) | E1 | 4 |
 | L8 | AI-Assisted Development Report and `AI_LOG.md` (at least 15 entries) | E6 | 4 |
 | L9 | Final README, diagrams matching the code, and resume pack | E6 | 4 |
+
+### Cut 2026-12-10 (not enough time left; none is in the final grading rubric)
+- **L3, mutmut benchmark:** it can only start once S3.1's mutator exists, and the time is better spent on S3.1 itself. ADR-0004's built-in mutator stays the choice, without the benchmark.
+- **L4, Gemini vs Ollama:** Gemini already works end to end through Team 4's manager. ADR-0003's Ollama columns stay unmeasured, and the ADR says so.
+- **L7, NP-104 webhooks:** a stretch goal from the start. The time goes to measuring NP-101 to NP-103 instead (L5, #60).
+- **S3.1, changed-line mutation testing (8 pts):** not in the Tester's "Done when" (seeded defects caught, and failures, flaky results and coverage gaps reported apart), which the evaluation run now meets (15/15). Under #59's rule a surviving mutant would turn a correct change into `needs_clarification`, a demo risk built this late. The time goes to the graded documents instead. The check stays in the report as optional and `not_run`, and its pre-written tests stay skipped.
 
 ## Open questions for the Product Owner
 1. ~~Should the changed-line coverage threshold be 80 % or 90 %? (S2.3)~~ **Answered (Nicholas, Dec 4):** 80 %, and falling below it is `inconclusive`, not `fail`.

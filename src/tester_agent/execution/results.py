@@ -47,6 +47,8 @@ class PytestRun:
     result: CommandResult
     cases: list[TestCase]
     coverage: dict | None
+    # Re-run rounds beyond the first that were skipped to stay within the time budget (S0.8).
+    extra_reruns_skipped: int = 0
 
 
 def settle_outcome(first: str, reruns: Sequence[str]) -> str:

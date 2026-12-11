@@ -2,7 +2,7 @@
 
 > CSCI-665 capstone: Multi-Agent SDLC Architecture. NorthPay is a *simulated* payments company, and all data is synthetic.
 
-This repository is the Tester Agent, built sprint by sprint. Envelope validation, Team 4's entry point, guardrails, criteria parsing, safe test generation, secret scanning and static analysis are implemented; running the tests, coverage, the verdict and mutation testing are in progress (see [the backlog](docs/backlog/BACKLOG.md) and the epic issues). Files still empty are placeholders for stories not built yet.
+This repository is the Tester Agent, built sprint by sprint. Envelope validation, Team 4's entry point, guardrails, criteria parsing, test generation on Gemini, sandboxed test runs with changed-line coverage, secret scanning, static analysis, the verdict, reports and the `generated_tests` patch are implemented, and Team 4's manager runs it live. Not built: mutation testing (S3.1, cut), injection screening (S0.7, in progress), budget enforcement (S0.8) and card-number logging detection (S4.3); see [the backlog](docs/backlog/BACKLOG.md). The architecture is in [the Tester's ADD section](docs/design/TESTER_ADD.md).
 
 ## Tester Agent charter
 
@@ -21,7 +21,7 @@ This repository is the Tester Agent, built sprint by sprint. Envelope validation
 | --- | --- | --- |
 | E1 Test generation | Generate tests from acceptance criteria, including boundary cases | `src/tester_agent/generation/` |
 | E2 Execution and reporting | Run tests, measure coverage, triage failures (failed / flaky / coverage gap) | `src/tester_agent/execution/`, `src/tester_agent/reporting/` |
-| E3 Test-quality checks | Mutation testing, to catch tests that prove nothing | `src/tester_agent/quality/` |
+| E3 Test-quality checks | Mutation testing, to catch tests that prove nothing (S3.1 cut; design kept in ADR-0004) | `src/tester_agent/quality/` |
 | E4 Security scanning | Static analysis and secret scanning | `src/tester_agent/security/` |
 
 Every result uses one of the shared statuses: `succeeded`, `failed`, `needs_clarification`, or `blocked_by_guardrail`.
@@ -48,7 +48,7 @@ northpay-tester-agent/
 │   ├── samples/output/            Sample results, one per status
 │   └── upstream/                  Builder contract (what the Tester consumes)
 ├── src/tester_agent/
-│   ├── prompts/test_generation.v*.md  Versioned prompts for test generation (v4 in use; shipped in the package)
+│   ├── prompts/test_generation.v*.md  Versioned prompts for test generation (v5 in use; shipped in the package)
 │   ├── support/tester_http.py     The Tester's request helper, copied into the sandbox (loopback only, headers)
 │   ├── pipeline.py                End-to-end flow: input → tests → checks → report
 │   ├── cli.py                     Command-line entry point
@@ -58,7 +58,7 @@ northpay-tester-agent/
 │   ├── generation/                Acceptance-criteria parsing and test generation   (E1)
 │   ├── execution/                 Test runner, coverage, failure triage              (E2)
 │   ├── reporting/                 Defect list, verdict, report artifacts             (E2)
-│   ├── quality/                   Mutation testing                                   (E3)
+│   ├── quality/                   Mutation testing (not built: S3.1 cut)             (E3)
 │   ├── security/                  Static analysis and secret scanning                (E4)
 │   ├── llm/                       Model clients (mock, replay, real provider)
 │   └── tools/                     Sandboxed tool runner and git wrapper
@@ -70,6 +70,9 @@ northpay-tester-agent/
 │   ├── README.md                  Metrics and how they are measured (Section 10)
 │   ├── golden/                    Golden tickets NP-101 to NP-104
 │   ├── seeded_defects/            Catalogue of seeded defects and expected detection
+│   ├── run_golden.py, summarize.py  Evaluation runner (live model) and its results table
+│   ├── changes/                   Synthetic NP-102 and NP-103 changes (correct and seeded)
+│   ├── results/                   Evaluation results and reports
 │   └── recordings/                Recorded model responses for repeatable runs
 ├── docs/
 │   ├── plan/PROJECT_PLAN.md       Vision, roles, RACI, sprint plan, risk register, DoR/DoD
@@ -82,6 +85,19 @@ northpay-tester-agent/
 ├── scripts/                       Helper scripts
 └── artifacts/                     Run output: reports and logs (not committed)
 ```
+
+## Results
+
+Latest evaluation, 2026-12-10 ([report and method](evaluation/results/2026-12-10-golden-tickets.md)): NP-101 to NP-103 on live Gemini, each with a correct and a seeded change written by Team 3, 5 runs each.
+
+| Prompt | Seeded bugs caught | Correct changes passed | Avg tokens per run | Avg seconds per run |
+| --- | --- | --- | --- | --- |
+| v4 | 15/15 | 9/15 | 3,514 | 6.6 |
+| v5 | 15/15 | 15/15 | 3,299 | 7.8 |
+
+v4's 6 false alarms came from tests asserting outcomes no criterion states; v5 fixes the prompt rules that caused them. These are our own changes, not the instructor's seeded branches, and 5 runs per case is a small sample.
+
+Offline demo of the main outcomes, for when live runs are not available: `python scripts/backup_demo.py` ([guide](docs/demo/BACKUP_DEMO.md)).
 
 ## Setup
 

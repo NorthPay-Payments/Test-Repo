@@ -28,7 +28,7 @@ The project plan (§5) commits the average of the last two sprints from Sprint 3
 | 1 | S0.3 Freeze contract v1.0 (carried over) | 3 | Little work left on our side: send Team 4 the condition 5 evidence and our version proposal, then tag `v1.0.0`. Condition 6 waits on Team 2 |
 | 2 | S0.7 Injection and dependency checks (RT-4, RT-3) | 3 | Guardrail before anything runs; one end-to-end test is already written |
 | 3 | S0.8 Spend the budget in ADR-0007's order | 3 | S3.1 depends on it: mutation testing is the first check skipped when time runs short |
-| 4 | S3.1 Changed-line mutation testing | 8 | Largest story; pair on it (risk R12). Two unit tests and one end-to-end test are already written |
+| 4 | S3.1 Changed-line mutation testing | 8 | Largest story; pair on it (risk R12). Two unit tests and one end-to-end test are already written. **Cut 2026-12-10** for time; reason in the backlog |
 | 5 | S4.3 Catch card-number logging (RT-1) | 5 | Needed for the red-team run in Sprint 4 (L6) |
 | | **Total** | **22** | New work: 5 under the average of 27. With S2.4's 3 points, already done, Sprint 3 has 25 |
 
