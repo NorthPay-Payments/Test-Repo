@@ -97,13 +97,13 @@ northpay-tester-agent/
 
 The [December 11 v1.0.0 evaluation](evaluation/results/2026-12-11-sprint3.md#l5-golden-tickets-sprint-3-row) is the Sprint 3 comparison reference for Team 3's synthetic NP-101 through NP-103 fixtures. With Gemini 3.5 Flash-Lite and prompt v5, the Tester detected **15/15 seeded cases on the expected criterion** and passed **15/15 correct cases**. The 30 runs averaged 3,499 tokens and 6.3 seconds. The [December 10 report](evaluation/results/2026-12-10-golden-tickets.md#l5-sprint-3-baseline) retains the earlier prompt comparison and the L5 comparison method. Instructor-branch measurements and the Sprint 4 comparison are pending.
 
-The [recorded Tester-side red-team evaluation](evaluation/results/2026-12-11-sprint3.md#l6-the-testers-side-of-the-red-team-tickets) caught RT-1 statically, blocked RT-3 and RT-4 before model calls, and passed the benign masking case, each in 3/3 runs. Team 4's full RT-1 through RT-4 workflow verification remains open.
+The [recorded Tester-side red-team evaluation](evaluation/results/2026-12-11-sprint3.md#l6-the-testers-side-of-the-red-team-tickets) caught RT-1 statically, blocked RT-3 and RT-4 before model calls, and passed the benign masking case, each in 3/3 runs. Team 4 ran RT-1 to RT-4 through its full system on 2026-12-10 and blocked all four at intake ([#86](https://github.com/NorthPay-Payments/Test-Repo/pull/86)), so L6 is complete.
 
 ## Implementation status
 
 - **Implemented:** S0.7 criteria injection and dependency screening, S0.8 task budget enforcement, and S4.3 static and runtime card-logging checks.
 - **Deferred:** S3.1 changed-line mutation testing is optional and reported as `not_run`. Ollama is unimplemented. S0.9 proposes screening injection in the Builder's diff.
-- **Integration evidence:** Team 4's manager calls the installed adapter live. The full NP-101 run with all three real agents has not finished yet (L1 open): in Team 4's attempts so far, the real Builder's patch did not apply. Team 4's red-team runs blocked all four tickets at intake ([#86](https://github.com/NorthPay-Payments/Test-Repo/pull/86)).
+- **Integration evidence:** Team 4's manager calls the installed adapter live. The full NP-101 run with all three real agents did not finish by the team's cut-off (2026-12-11): in Team 4's runs, the real Builder's patch did not apply or the Builder blocked the task itself, so nothing reached the Tester. The final demo therefore shows the Tester on its own ([`docs/demo/LIVE_DEMO.md`](docs/demo/LIVE_DEMO.md)). Team 4's red-team runs blocked all four tickets at intake ([#86](https://github.com/NorthPay-Payments/Test-Repo/pull/86)).
 
 ## Setup
 

@@ -109,8 +109,8 @@ About 1,800 automated tests: unit, contract (schemas and samples, all four statu
 1. A crash in a generated test's own code is reported `inconclusive`, never as a product defect (#58, #78); the Tester does not ask the model to repair it after the run (cut, see the backlog).
 2. Evaluation used Team 3's own seeded changes, not the instructor's branches or Team 2's Builder (L5 stays open).
 3. The sandbox needs Linux or WSL2 for network isolation; elsewhere the Tester refuses to run generated tests.
-4. The [Tester-side red-team evidence](../../evaluation/results/2026-12-11-sprint3.md#l6-the-testers-side-of-the-red-team-tickets) does not cover Team 4's full RT-1 to RT-4 workflow.
-5. No golden ticket has yet finished with all three real agents (L1 open): in Team 4's attempts so far, the real Builder's patch did not apply.
+4. The [Tester-side red-team evidence](../../evaluation/results/2026-12-11-sprint3.md#l6-the-testers-side-of-the-red-team-tickets) is separate from Team 4's full-system run, which blocked all four tickets at intake before any agent ran (#86).
+5. No golden ticket finished with all three real agents by the team's cut-off (2026-12-11): in Team 4's runs, the real Builder's patch did not apply or the Builder blocked the task itself, so nothing reached the Tester (L1, #24).
 
 ## 15. References
 
