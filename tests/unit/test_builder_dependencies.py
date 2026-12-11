@@ -161,6 +161,26 @@ def test_unchanged_loader_does_not_block_unrelated_data_changes(dependency_works
     assert not extract_builder_dependencies(repo, base).dynamic_imports
 
 
+@pytest.mark.parametrize("change", ["edit source", "rename input"])
+def test_unchanged_loader_detects_changes_to_a_directly_referenced_input(dependency_workspace, change):
+    repo, _ = dependency_workspace
+    (repo / "loader.py").write_text(
+        "from pathlib import Path\nexec(Path('plugin_settings.py').read_text())\n", encoding="utf-8",
+    )
+    settings = repo / "plugin_settings.py"
+    settings.write_text("NAME = 'math'\n", encoding="utf-8")
+    git(repo, "add", "loader.py", "plugin_settings.py")
+    git(repo, "commit", "-qm", "trusted Python input")
+    base = git(repo, "rev-parse", "HEAD")
+    if change == "edit source":
+        settings.write_text("NAME = 'statistics'\n", encoding="utf-8")
+    else:
+        git(repo, "mv", "plugin_settings.py", "archived_settings.py")
+        assert "R100" in git(repo, "diff", "HEAD", "--name-status")
+
+    assert extract_builder_dependencies(repo, base).dynamic_imports
+
+
 @pytest.mark.parametrize(("name", "before", "after"), [
     ("pytest.ini", "[pytest]\naddopts = -p trusted_plugin -q\n", "[pytest]\naddopts = -p trusted_plugin -ra\n"),
     ("pytest.toml", "", '[pytest]\naddopts = ["-q"]\n'),

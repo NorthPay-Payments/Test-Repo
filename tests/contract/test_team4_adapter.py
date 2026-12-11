@@ -137,6 +137,7 @@ def test_only_builder_dependency_changes_are_checked(make_env, fake_test_run, tm
 
 @pytest.mark.parametrize("case, approved, status, code, reason", [
     ("external import", [], "blocked_by_guardrail", "unapproved_dependency", "sample_external"),
+    ("repeated external import", [], "blocked_by_guardrail", "unapproved_dependency", "sample_external"),
     ("helper outside tests", [], "blocked_by_guardrail", "unapproved_dependency", "test_api"),
     ("new declaration", [], "blocked_by_guardrail", "unapproved_dependency", "sample-external"),
     ("new declaration", ["unrelated"], "blocked_by_guardrail", "unapproved_dependency", "sample-external"),
@@ -178,6 +179,14 @@ def test_package_approval_stops_before_generation(make_env, monkeypatch, tmp_pat
     if case in code_changes:
         with (env.repo / "app.py").open("a", encoding="utf-8") as stream:
             stream.write(f"\n{code_changes[case]}\n")
+    elif case == "repeated external import":
+        app = env.repo / "app.py"
+        builder = app.read_bytes()
+        existing = b"\ndef legacy_loader():\n    import sample_external\n"
+        app.write_bytes(git(env.repo, "show", "HEAD:app.py").encode("utf-8") + b"\n" + existing)
+        git(env.repo, "add", "app.py")
+        git(env.repo, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-qm", "base import")
+        app.write_bytes(builder + existing + b"\nimport sample_external\n")
     elif case == "changed dynamic import input":
         app = env.repo / "app.py"
         builder = app.read_text(encoding="utf-8")

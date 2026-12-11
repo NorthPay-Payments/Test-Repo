@@ -182,7 +182,9 @@ def _extract(repo: Path, base: str | None) -> DependencyChanges:
 
     manifest_roles = {"pyproject", "requirements"}
     manifests = {name: role for name in sources if (role := _role(repo / name)) in manifest_roles}
-    other_changes = {name for name in changes if _role(repo / name, historical=True) is None}
+    changed_inputs = set(changes)
+    changed_inputs.update(change.base_path for change in changes.values() if change.base_path is not None)
+    changed_data = any(_role(repo / name, historical=True) is None for name in changed_inputs)
     imports: set[str] = set()
     non_test_imports: set[str] = set()
     declarations: set[str] = set()
@@ -223,7 +225,7 @@ def _extract(repo: Path, base: str | None) -> DependencyChanges:
             imports.update(added)
             if path.parent != Path("tests"):
                 non_test_imports.update(added)
-            dynamic_imports |= bool(after_opaque - before_opaque) or _changed_loader_input(path, literals, other_changes)
+            dynamic_imports |= bool(after_opaque - before_opaque) or _changed_loader_input(path, literals, changed_inputs)
         elif role in manifest_roles:
             if (role == "pyproject" and old_name in (None, name)
                     and _without_pytest_settings(previous) == _without_pytest_settings(current)):
@@ -244,8 +246,8 @@ def _extract(repo: Path, base: str | None) -> DependencyChanges:
                 parsed_manifests[name] = _declared_requirements(role, sources[name].data.decode("utf-8-sig"))
         occurrences = Counter(name for requirements in parsed_manifests.values() for name in _names(requirements))
         ambiguous.update(name for name in declarations if name in removed or occurrences[name] > 1)
-    if other_changes and not dynamic_imports:
-        dynamic_imports = _unchanged_loader_effects(repo, sources, changes, other_changes)
+    if changed_inputs and not dynamic_imports:
+        dynamic_imports = _unchanged_loader_effects(repo, sources, changes, changed_inputs, changed_data)
 
     verify_dependency_inputs(repo, expected)
     if head_commit(repo) != base:
@@ -366,17 +368,17 @@ def _changed_loader_input(path: Path, literals: set[str], changed: set[str]) -> 
 
 
 def _unchanged_loader_effects(repo: Path, sources: dict[str, _Input], changes: dict[str, FileChange],
-                              changed_data: set[str]) -> bool:
+                              changed_inputs: set[str], changed_data: bool) -> bool:
     for name in sources.keys() - changes.keys():
         path = Path(name)
         role = _role(repo / path)
-        if role not in {"python", "pyproject"}:
+        if role != "python" and not (role == "pyproject" and changed_data):
             continue
         try:
             text = sources[name].data.decode("utf-8-sig")
             if role == "python":
                 _, _, literals = _imports(text, path)
-                if _changed_loader_input(path, literals, changed_data):
+                if _changed_loader_input(path, literals, changed_inputs):
                     return True
             else:
                 project = tomllib.loads(text).get("project", {})
@@ -398,10 +400,10 @@ _LOADER_MODULES = {"builtins", "importlib", "importlib.util", "importlib.machine
 _IMPORT_SETTINGS = {"path", "meta_path", "path_hooks"}
 
 
-def _imports(source: str, path: Path) -> tuple[set[str], Counter[str], set[str]]:
+def _imports(source: str, path: Path) -> tuple[Counter[str], Counter[str], set[str]]:
     tree = ast.parse(source)
     nodes = list(ast.walk(tree))
-    names: set[str] = set()
+    names: Counter[str] = Counter()
     loaders = set(_BUILTIN_LOADERS)
     sys_names = {"sys"}
     for node in nodes:
@@ -413,11 +415,11 @@ def _imports(source: str, path: Path) -> tuple[set[str], Counter[str], set[str]]
                 parent = path.parts[:-node.level]
                 # An import with no containing package also has no verified target.
                 target = ".".join((*parent, node.module)).rstrip(".") if node.module else ".".join(parent)
-                names.add(target if parent else "." * node.level + (node.module or ""))
+                names[target if parent else "." * node.level + (node.module or "")] += 1
                 continue
             if not node.module:
                 continue
-            names.add(node.module)
+            names[node.module] += 1
             if node.module in _LOADER_MODULES:
                 loaders.update(alias.asname or alias.name for alias in node.names
                                if alias.name in _IMPORT_LOADERS)
