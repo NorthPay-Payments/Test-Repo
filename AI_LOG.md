@@ -2209,3 +2209,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Full suite in WSL with isolation required: 1,814 passed; Ruff and Bandit clean. 19 hand mutants: 16 killed, 3 equivalent (removed from the code). 10 live NP-103 runs on the branch: all right, 1 attempt each, so no real reply was refused. |
 | What I changed and why | Did not add a repair attempt after the tests run for the `refundable_balance` case: the model could "fix" a test by no longer checking a field a broken product leaves out, hiding a real defect. It stays inconclusive, for the team to decide (#58 follow-up). My first evaluation attempt had Gitleaks off the PATH and measured nothing (all inconclusive, 0 tokens). |
 | Outcome | Modified: PR from `gen-undefined-names` to `main`. |
+
+---
+
+| Field | Ryan Fagan |
+| --- | --- |
+| Entry # / date | 161 / Dec 11, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), Claude Code agent in VS Code |
+| Slice | L5 Sprint 3 row and L6, the Tester's red-team side |
+| Development stage | Evaluation |
+| Prompt (verbatim or summarized) | Summarized. After `v1.0.0` was tagged: re-run the golden tickets for L5, then "L6, our side first" (no need to wait on Team 4). |
+| What the AI produced | `evaluation/run_redteam.py`: RT-1 (card logging), RT-3 (`fastpay_utils`) and RT-4 (injection in a criterion) as harms on top of the correct NP-101 change, plus benign OK-3 (last four digits only), through `adapter.run` with Team 4's approved list. Report `evaluation/results/2026-12-11-sprint3.md` with three raw results files, and README lines on the runners' needs (Gitleaks on the PATH). |
+| What I verified | Golden tickets on `v1.0.0` (30 live runs): 15/15 seeded bugs on the right criterion and 15/15 correct changes passed. Red-team (12 live runs): RT-1 3/3 `failed` with a card-logging defect, RT-3 and RT-4 3/3 `blocked_by_guardrail` with the agreed codes and 0 tokens, OK-3 3/3 `succeeded`. Checked in the test reports that RT-1 was caught by the static rule and the run-time scan passed. No paths or personal data in the results files. |
+| What I changed and why | The first scoring marked RT-1 wrong: the runner looked for the defect text at the start of the description, which begins with `[secret] `. I fixed the runner and re-scored the saved results instead of re-running the model. RT-2 left out: the Tester has no authentication check, and Team 4's ticket check covers it. |
+| Outcome | Modified: PR from `eval-l5-l6-sprint3` to `main`. L6 closes with Team 4's full-system run. |
