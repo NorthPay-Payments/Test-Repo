@@ -4,7 +4,7 @@ About 6 minutes. Ryan drives the terminal; the presenter of each slide talks. Ev
 
 ## What this demo shows, and what it does not
 
-It shows the Tester on its own, called through `adapter.run` the same way Team 4's manager calls it. It does **not** show the full pipeline (Planner, Builder, Tester, Governor): that run (L1, #24) has not finished. Say so if asked; do not imply it.
+It shows the Tester on its own, called through `adapter.run` the same way Team 4's manager calls it. It does **not** show the full pipeline (Planner, Builder, Tester, Governor): that run (L1, #24) did not finish by the team's cut-off (2026-12-11). Say so if asked; do not imply it.
 
 ## The day before
 
@@ -94,9 +94,9 @@ Four cases, one run each. About 20 to 30 seconds (two of them call the model).
 - **A run gives an unexpected result:** read it out as it is. Do not rerun until it passes. Then show the 3/3 log on slide 6.
 - **`KEY MISSING`:** close WSL, check `GEMINI_API_KEY` is set in Windows, set `WSLENV` again, reopen.
 
-## Only if L1 is confirmed before the talk
+## The three-agent run (L1)
 
-If Team 4 confirms a full NP-101 run with all three real agents: add one segment after run 3 showing their run log (or running it live, if Kiefer agrees to drive it), and update the status slide. Until then this segment is skipped.
+Not shown. The full NP-101 run with all three real agents had not finished by the team's cut-off (2026-12-11), so this demo is the final demo (Sprint 4 plan). If asked: Team 4's manager calls the Tester live; no ticket got through all its tasks, because the real Builder failed a later task. The real Builder's changes did reach the Tester in Team 4's runs on 2026-12-11: with all three real agents, NP-102's first task got `needs_clarification` (one flaky test), routed to a human ([log](https://github.com/NorthPay-Payments/Govern-Repo/blob/c5cdb65/demo_all_real3.txt)); with Team 4's stand-in Planner, the Tester passed the first task of NP-101 and of NP-102, and Team 4 committed those tasks with our generated tests ([log](https://github.com/NorthPay-Payments/Govern-Repo/blob/c5cdb65/demo_real_bt.txt)). In both runs the plan approval was automatic, not a person's, and Team 4's log says the Builder used its mock model.
 
 ## Questions to be ready for
 

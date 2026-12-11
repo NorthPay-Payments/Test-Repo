@@ -2399,3 +2399,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | Verification | Full suite 1,796 passed, 23 skipped, 1 xfailed (Windows); Ruff and Bandit clean. 4 of the 5 new tests fail on the previous code; the fifth (inconclusive, never a pass) passes on it too, which confirms the rule's core already held. |
 | What changed and why | Did not report an intermittent duplicate as a defect: the frozen v1.0 contract sends defects to the Builder, not to a human. Known gap: the rule only fires if a generated test sends concurrent retries; the prompt does not ask for one. |
 | Outcome | PR into main. Entries 170 and 171 are #91's and #92's. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 173 / Dec 11, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code agent |
+| Task / story | L9 final documents; Sprint 4 plan decisions that missed #92 |
+| Development stage | Documentation |
+| Prompt (verbatim or summarized) | Summarized. After setting the L1 cut-off to 2026-12-11 and saying the other team members were unavailable, asked Claude Code to finish L9 and fill in their parts. |
+| What the AI produced | README, Tester ADD, demo script and resume pack: the three-agent run did not finish by the cut-off, and Team 4's full red-team run (#86) is recorded as done. A secret-scan record (`evaluation/results/2026-12-11-secret-scan.md`): Gitleaks over the full history, no leaks. The Sprint 4 decisions pushed after #92 merged (commitment, our demo as the final demo, L5 on our own fixtures, owners, cut-off) restored into the plan, backlog, project plan and velocity table. |
+| Verification | Gitleaks 8.30.1 run by hand on `f2cf55e` (226 commits, 0 findings) and matched against that revision's green CI run. Checked which Sprint 4 commits reached `main`: five did not, because #92 merged at `b107f86`. Checked the history of Gueris's resume section: he wrote it himself (`60b07e5`). |
+| What changed and why | Did not write or confirm Gueris's resume bullets: they are his own (#87). #94 had recorded that Nicholas asks the instructor for the seeded branches; replaced with the later decision that they are expected only on presentation day. |
+| Outcome | PR into main. |

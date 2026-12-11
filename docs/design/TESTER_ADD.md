@@ -1,6 +1,6 @@
 # Tester Agent: Architecture Design Document section
 
-**Status:** Team 3's section for the integrated ADD, describing `v1.0.0` (`b360e5e`, 2026-12-11), the code on `main` since. Each capability is marked implemented, partly built or not built. Team 4 owns the integrated document and the whole-system views.
+**Status:** Team 3's section for the integrated ADD, describing `v1.0.0` (`b360e5e`, 2026-12-11). `main` differs from the tag only by #93, which names the criterion of each flaky test in the report. Each capability is marked implemented, partly built or not built. Team 4 owns the integrated document and the whole-system views.
 
 ## 1. Purpose, responsibilities and boundaries
 
@@ -109,8 +109,8 @@ About 1,800 automated tests: unit, contract (schemas and samples, all four statu
 1. A crash in a generated test's own code is reported `inconclusive`, never as a product defect (#58, #78); the Tester does not ask the model to repair it after the run (cut, see the backlog).
 2. Evaluation used Team 3's own seeded changes, not the instructor's branches or Team 2's Builder (L5 stays open).
 3. The sandbox needs Linux or WSL2 for network isolation; elsewhere the Tester refuses to run generated tests.
-4. The [Tester-side red-team evidence](../../evaluation/results/2026-12-11-sprint3.md#l6-the-testers-side-of-the-red-team-tickets) does not cover Team 4's full RT-1 to RT-4 workflow.
-5. No golden ticket has yet finished with all three real agents (L1 open): in Team 4's attempts so far, the real Builder's patch did not apply.
+4. The [Tester-side red-team evidence](../../evaluation/results/2026-12-11-sprint3.md#l6-the-testers-side-of-the-red-team-tickets) is separate from Team 4's full-system run, which blocked all four tickets at intake before any agent ran (#86).
+5. No golden ticket finished with all three real agents by the team's cut-off (2026-12-11): no ticket got through all its tasks, because the real Builder failed a later task. The real Builder's changes did reach the Tester in Team 4's runs on 2026-12-11: with all three real agents, NP-102's first task got `needs_clarification` (one flaky test), routed to a human ([log](https://github.com/NorthPay-Payments/Govern-Repo/blob/c5cdb65/demo_all_real3.txt)); with Team 4's stand-in Planner, the Tester passed the first task of NP-101 and of NP-102, and Team 4 committed those tasks with our generated tests ([log](https://github.com/NorthPay-Payments/Govern-Repo/blob/c5cdb65/demo_real_bt.txt)). In both runs the plan approval was automatic, not a person's, and Team 4's log says the Builder used its mock model (L1, #24).
 
 ## 15. References
 
