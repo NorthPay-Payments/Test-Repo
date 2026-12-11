@@ -2413,3 +2413,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | Verification | Gitleaks 8.30.1 run by hand on `f2cf55e` (226 commits, 0 findings) and matched against that revision's green CI run. Checked which Sprint 4 commits reached `main`: five did not, because #92 merged at `b107f86`. Checked the history of Gueris's resume section: he wrote it himself (`60b07e5`). |
 | What changed and why | Did not write or confirm Gueris's resume bullets: they are his own (#87). #94 had recorded that Nicholas asks the instructor for the seeded branches; replaced with the later decision that they are expected only on presentation day. |
 | Outcome | PR into main. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 174 / Dec 11, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code agent |
+| Task / story | L5 Sprint 4 row; Sprint 4 review and retrospective drafts |
+| Development stage | Testing and evaluation; project planning |
+| Prompt (verbatim or summarized) | Asked what closes Sprint 4, then "both": run L5 and prepare the review and retro. |
+| What the AI produced | Ran `evaluation/run_golden.py` 30 times (NP-101 to NP-103, correct and seeded, 5 each) on a fresh install of `main` at `1922ce1` in WSL2 with live Gemini; wrote `evaluation/results/2026-12-11-sprint4.md` with the raw `.jsonl`; filled the Sprint 4 rows in the README, backlog and 2026-12-10 comparison table; drafted `sprint-4/review.md` and `retro.md` with every demo-dependent part left for the review. |
+| Verification | Same fixtures, model, prompt, Target_Repo base and settings as the Sprint 3 row. Read the one inconclusive run's `test_report.json`: a generated test's `KeyError: 'refundable_balance'`, attributed to the test (#78), the same failure seen at `69e3440`. Relative links checked by script. |
+| What changed and why | Reported the 1/15 false alarm instead of rerunning until it passed, and marked the plan's 0-false-alarm target as missed by one inconclusive run. The review and retro hold no answers about the demo or the retro, because neither has happened. |
+| Outcome | L5 Sprint 4 row ready for review; review and retro to finish after Week 14. |

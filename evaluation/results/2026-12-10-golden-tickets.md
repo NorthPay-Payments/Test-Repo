@@ -89,9 +89,9 @@ by Tester revision. The v4 run documents the earlier prompt comparison.
 | --- | --- | ---: | ---: | ---: | ---: |
 | Team 3 synthetic | 3 (Dec 10 v5, historical) | 30 | 15/15 | 15/15 | 0/15 |
 | Team 3 synthetic | 3 (Dec 11 `v1.0.0`, comparison reference) | 30 | 15/15 | 15/15 | 0/15 |
-| Team 3 synthetic | 4 | Pending | Pending | Pending | Pending |
+| Team 3 synthetic | 4 ([Dec 11 `main` `1922ce1`](2026-12-11-sprint4.md)) | 30 | 15/15 | 15/15 | 1/15 |
 | Instructor | 3 | Unmeasured | Unmeasured | Unmeasured | Unmeasured |
-| Instructor | 4 | Pending | Pending | Pending | Pending |
+| Instructor | 4 | Unmeasured (expected on presentation day) | | | |
 
 Each of NP-101, NP-102 and NP-103 contributed five seeded detections, all on the expected
 criterion, and zero false alarms in five correct runs. The 15 seeded runs repeat three distinct
