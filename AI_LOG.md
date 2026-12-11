@@ -1940,7 +1940,21 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 148 / Dec 10, 2026 |
+| Entry # / date | 144 / Dec 10, 2026 |
+| Tool / model | Codex (GPT-6) |
+| Task / story | T0.7.1 / RT-4 split from draft PR #74 |
+| Development stage | Implementation and verification |
+| Prompt (summarized) | Port only acceptance-criteria injection and prompt-delimiter protection from PR #74 onto the current branch. Preserve main and the frozen contract. Run pytest, Ruff, Bandit, and mutation testing before review. |
+| What changed | Compared PR #74 head `94dd6e5` with GitHub main `856bb46`. Ported the three Sprint 3 phrase checks, with case and whitespace normalization. The pipeline checks immediately after plan approval and before testability, logs the result, and returns the existing `blocked_by_guardrail` / `suspected_prompt_injection` result with a one-based criterion number. The result and log omit criterion text. Prompt rendering escapes criterion delimiters and substitutes original template fields once. Main keeps its v5 template. Re-enabled the pending RT-4 unit and end-to-end tests. Builder dependency enforcement and Builder-diff injection remain outside this split. |
+| Verification | Relevant pytest with `-W error` reported 307 passed, two skipped for unavailable Linux network isolation, and one expected S3.1 failure. A final focused rerun after strengthening the quote regression passed all 13 selected cases. Repository-wide Ruff, CI-scoped Bandit, and `git diff --check` passed. Bandit emitted its existing `nosec` warnings. No contract or pinned validator files changed. |
+| Mutation verification | Cosmic Ray exercised 23 mutations on changed lines in the matcher, prompt renderer, and pipeline. The final result was 12 killed and 11 runtime-equivalent survivors. All 11 alter only a postponed return type annotation that this path does not inspect. Two quote-handling survivors were killed after the prompt test began checking that literal quotes remain visible. Separately, all 27 targeted hand mutants were killed in an isolated snapshot, including phrase and boundary changes, approval ordering, routing, redaction, and prompt substitution. The Cosmic Ray run was limited to changed lines. |
+| Remaining limits | Literal phrase matching can flag quoted examples and misses paraphrases and obfuscation. Sprint 3 records the agreed cases. Nicholas's separate sign-off on the exact list was not verified. The RT-4 guardrail does not require Linux isolation to stop before execution. The working tree remains available for review. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 150 / Dec 10, 2026 |
 | Tool / model | Codex (GPT-6) |
 | Slice | Issue #58, generated-test failure attribution |
 | Prompt (summarized) | Finish the restored uncommitted work using structured evidence. Preserve defect precedence, fail closed on ambiguous attribution and account for reruns. Verify without changing the frozen contract. |
@@ -1953,7 +1967,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 149 / Dec 10, 2026 |
+| Entry # / date | 151 / Dec 10, 2026 |
 | Tool / model | Codex (GPT-6) |
 | Slice | Merge resolution for issue #58 and S0.8 |
 | Prompt (summarized) | Resolve the pending merge with main. Preserve generated-test attribution, budget behavior and both log histories. Verify and stage the resolutions without committing or pushing. |
