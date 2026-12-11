@@ -29,7 +29,7 @@ Draft written 2026-12-11 by Ryan Fagan from the suggested topics below, for the 
 
 Sprint 2's improvement: before telling another team to install or reinstall, run NP-101 (correct and seeded change) through a fresh `pip install` and `adapter.run` on a copy of Target_Repo. Measure: in Sprint 3, no bug reported by another team that this run would have caught.
 
-- **Did it work? Partly.** No other team reported a Tester bug in Sprint 3 that this run would have caught. But we did not run the fresh `pip install` before tagging `v1.0.0`: the evaluation ran from the source tree. Before the final demo, run it once from a fresh install.
+- **Did it work? Partly.** No other team reported a Tester bug in Sprint 3 that this run would have caught. But we did not run the fresh `pip install` before tagging `v1.0.0`: the evaluation ran from the source tree. Done on 2026-12-11 after this retro: a fresh virtual environment on WSL2, `pip install` of the `v1.0.0` tag from GitHub, then NP-101 through `adapter.run` on a copy of Target_Repo with Gemini. The correct change returned `succeeded` (3,449 tokens, 12.5 s) and the seeded change `failed` / `defects_found` (3,430 tokens, 5.1 s), the same verdicts as the source-tree evaluation.
 
 ## Suggested topics
 
