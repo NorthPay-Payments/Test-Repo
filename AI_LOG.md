@@ -1,6 +1,6 @@
 # AI Usage Log: Team 3 (Tester Agent)
 
-This log records every use of an AI tool on the project, as the CSCI-665 capstone brief requires (Section 9). It feeds the AI-Assisted Development Report.
+This log records every use of an AI tool on the project, as the CSCI-665 capstone brief requires (Section 9). It feeds the AI-Assisted Development Report. Descriptions of past merges and renumbering retain the entry numbers used at the time.
 
 ---
 
@@ -604,7 +604,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 55 / Dec 5, 2026 (provisional) |
+| Entry # / date | 42 / Dec 5, 2026 (provisional) |
 | Tool, model, mode | Codex (GPT-6), coding assistant |
 | Slice | T4.2.1 standalone Bandit wrapper |
 | Development stage | Test-driven implementation and verification |
@@ -618,7 +618,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 56 / Dec 5, 2026 (provisional) |
+| Entry # / date | 43 / Dec 5, 2026 (provisional) |
 | Tool, model, mode | Codex (GPT-6), coding assistant; independent review supplied by the user |
 | Slice | T4.2.1 metadata, metrics and executable review fixes |
 | Development stage | Test-driven review follow-up |
@@ -632,7 +632,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 57 / Dec 5, 2026 (provisional) |
+| Entry # / date | 44 / Dec 5, 2026 (provisional) |
 | Tool, model, mode | Codex (GPT-6), coding assistant |
 | Slice | T4.2.2 standalone added-line classification |
 | Development stage | Test-driven implementation and verification |
@@ -646,7 +646,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 58 / Dec 5, 2026 (provisional) |
+| Entry # / date | 45 / Dec 5, 2026 (provisional) |
 | Tool, model, mode | ChatGPT (model not recorded), independent review; Codex (GPT-6), coding assistant |
 | Slice | S4.2 final standalone review and manual verification |
 | Development stage | Independent review and manual testing |
@@ -660,7 +660,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 71 / Dec 8, 2026 |
+| Entry # / date | 46 / Dec 8, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S4.2 review fix: Bandit as a runtime dependency (PR #18) |
 | Development stage | Building the agent |
@@ -674,7 +674,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 75 / Dec 8, 2026 |
+| Entry # / date | 47 / Dec 8, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S4.2 follow-up: tests for checks found untested by mutation testing (after PR #18) |
 | Development stage | Testing |
@@ -688,7 +688,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 43 / Dec 8, 2026 |
+| Entry # / date | 48 / Dec 8, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S0.6 fix: default config for an installed package (Team 4's T0.6.2 test run) |
 | Development stage | Integration |
@@ -702,7 +702,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 42 / Dec 8, 2026 |
+| Entry # / date | 49 / Dec 8, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S0.3 follow-up: settle Team 4's freeze conditions |
 | Development stage | Contract and integration |
@@ -786,7 +786,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 72 / Dec 8, 2026 |
+| Entry # / date | 55 / Dec 8, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S4.1 review fix: scan the Builder's uncommitted patch (PR #17) |
 | Development stage | Building the agent |
@@ -800,7 +800,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 76 / Dec 8, 2026 |
+| Entry # / date | 56 / Dec 8, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S4.1 follow-up: tests for scanner rules found untested by mutation testing (after PR #17) |
 | Development stage | Testing |
@@ -814,7 +814,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 45 / Dec 5, 2026 |
+| Entry # / date | 57 / Dec 5, 2026 |
 | Tool, model, mode | ChatGPT (model not recorded), chat assistant; Codex (GPT-6), coding assistant |
 | Slice | S1.1 criteria parsing, monetary boundaries and testability |
 | Development stage | Test-driven implementation and verification |
@@ -828,7 +828,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 46 / Dec 5, 2026 |
+| Entry # / date | 58 / Dec 5, 2026 |
 | Tool, model, mode | Codex (GPT-6), coding assistant |
 | Slice | S1.1 final review and clarification logging |
 | Development stage | Review, test-driven fix and verification |
@@ -842,7 +842,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 47 / Dec 5, 2026 |
+| Entry # / date | 59 / Dec 5, 2026 |
 | Tool, model, mode | Codex (GPT-6), coding assistant |
 | Slice | S1.1 testability and cumulative refund review fixes |
 | Development stage | Test-driven implementation and verification |
@@ -856,7 +856,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 48 / Dec 5, 2026 |
+| Entry # / date | 60 / Dec 5, 2026 |
 | Tool, model, mode | Codex (GPT-6), coding assistant; independent review supplied by the user |
 | Slice | S1.1 independent code review follow-up |
 | Development stage | Review, implementation and verification |
@@ -870,7 +870,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 49 / Dec 5, 2026 |
+| Entry # / date | 61 / Dec 5, 2026 |
 | Tool, model, mode | Codex (GPT-6), coding assistant |
 | Slice | S1.1 merge conflict resolution with main |
 | Development stage | Integration and verification |
@@ -884,7 +884,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 73 / Dec 8, 2026 |
+| Entry # / date | 62 / Dec 8, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S1.1 review fix: boundary scenarios from a rule's parts, not exact NP-101 sentences (PR #16) |
 | Development stage | Building the agent |
@@ -898,7 +898,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 77 / Dec 8, 2026 |
+| Entry # / date | 63 / Dec 8, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S4.1 must-fixes from review: real-gitleaks tests in CI, cards with dashes or dots, git hardening |
 | Development stage | Building the agent |
@@ -912,7 +912,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 78 / Dec 8, 2026 |
+| Entry # / date | 64 / Dec 8, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | Security package: tokens, unquoted config secrets, one status vocabulary, history-scan error codes |
 | Development stage | Building the agent |
@@ -920,13 +920,13 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What the AI produced | `security/status.py` with one vocabulary for every check (passed, findings, not_run, not_applicable, error); the secret scan's "failed" becomes "findings" and Bandit's "unavailable" becomes "not_run" with `bandit_unavailable`, so the verdict (S2.3) decides what blocks. A GitHub-token rule (ghp_/gho_/ghu_/ghs_/ghr_, github_pat_) that works anywhere on a line; a `...token = "..."` rule for values of 16+ characters mixing letters and digits; unquoted config secrets that mix letters and digits ("hunter2secret"), with "token" keys too; one finding per value. `scan_git_history` split into helpers, with one error code per failure: head_unreadable, base_not_ancestor, clone_failed, snapshot_failed, gitleaks_failed, invalid_report, timeout. |
 | What I verified | 29 new tests; placeholders ("your-token-here", "changeme", short values, `${VAR}`, values with spaces, keys that only contain "token") are not flagged; a test fails if either scanner uses a raw status string. Broke 11 rules by hand: all caught after adding a same-token-twice test. Full suite 437 passed; Ruff and Bandit clean. |
 | What I changed and why | Named the outcome "findings" rather than "failed", because a check reports what it saw and the verdict decides whether it blocks (low Bandit findings do not). Kept the token rule stricter than the password rule, because "token" names many harmless settings. |
-| Outcome | Second commit on the same PR as entry 77. |
+| Outcome | Second commit on the same PR as entry 63. |
 
 ---
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 79 / Dec 8, 2026 |
+| Entry # / date | 65 / Dec 8, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S1.1 follow-up: clarification questions name the vague word |
 | Development stage | Building the agent |
@@ -940,7 +940,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 80 / Dec 8, 2026 |
+| Entry # / date | 66 / Dec 8, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S2.1 Write scope, branch and commit checks |
 | Development stage | Building the agent |
@@ -954,7 +954,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 81 / Dec 8, 2026 |
+| Entry # / date | 67 / Dec 8, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S1.1 follow-up: the comma before "THE SYSTEM SHALL" is optional |
 | Development stage | Building the agent |
@@ -968,7 +968,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 83 / Dec 8, 2026 |
+| Entry # / date | 68 / Dec 8, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S1.2 Generate safe tests from criteria |
 | Development stage | Building the agent |
@@ -982,7 +982,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 84 / Dec 8, 2026 |
+| Entry # / date | 69 / Dec 8, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S1.2 review fixes: harden check_source; close mutation-testing gaps (PR #35) |
 | Development stage | Building the agent |
@@ -996,7 +996,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 85 / Dec 8, 2026 |
+| Entry # / date | 70 / Dec 8, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S1.2 second review round: three more check_source gaps (PR #35) |
 | Development stage | Building the agent |
@@ -1010,7 +1010,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 86 / Dec 8, 2026 |
+| Entry # / date | 71 / Dec 8, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S1.2 third review round: string.Formatter, pytest fixtures, unittest.mock attribute (PR #35) |
 | Development stage | Building the agent |
@@ -1024,7 +1024,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 87 / Dec 8, 2026 |
+| Entry # / date | 72 / Dec 8, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S1.2 fourth review round: forbidden modules inside safe modules, fixtures outside tests; S2.2 sandbox made blocking (PR #35) |
 | Development stage | Building the agent |
@@ -1038,7 +1038,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 88 / Dec 8, 2026 |
+| Entry # / date | 73 / Dec 8, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S1.2 mutation run on `generator.py` after the review rounds (PR #35) |
 | Development stage | Building the agent |
@@ -1052,7 +1052,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 59 / Dec 6, 2026 (provisional) |
+| Entry # / date | 74 / Dec 6, 2026 (provisional) |
 | Tool, model, mode | ChatGPT, independent review; Codex, repository review and editing |
 | Slice | S6.2 T6.2.1: Level 0 DFD review and corrections |
 | Development stage | Design and architecture |
@@ -1066,7 +1066,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 60 / Dec 6, 2026 (provisional) |
+| Entry # / date | 75 / Dec 6, 2026 (provisional) |
 | Tool, model, mode | ChatGPT, independent review; Codex, repository review and editing |
 | Slice | S6.2 T6.2.1: Level 1 DFD review and corrections |
 | Development stage | Design and architecture |
@@ -1080,7 +1080,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 61 / Dec 6, 2026 (provisional) |
+| Entry # / date | 76 / Dec 6, 2026 (provisional) |
 | Tool, model, mode | ChatGPT, independent review; Codex, documentation editing and review |
 | Slice | S6.2 T6.2.1: DFD follow-up and architecture review |
 | Development stage | Design and architecture |
@@ -1094,7 +1094,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 62 / Dec 6, 2026 (provisional) |
+| Entry # / date | 77 / Dec 6, 2026 (provisional) |
 | Tool, model, mode | ChatGPT, independent review; Codex, repository review and documentation editing |
 | Slice | S6.2 T6.2.1: capability and technology architecture |
 | Development stage | Design and architecture |
@@ -1108,7 +1108,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 63 / Dec 6, 2026 (provisional) |
+| Entry # / date | 78 / Dec 6, 2026 (provisional) |
 | Tool, model, mode | ChatGPT, independent review; Codex, documentation editing and review |
 | Slice | S6.2 T6.2.1: architecture follow-up and sequence review |
 | Development stage | Design and architecture |
@@ -1122,7 +1122,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 64 / Dec 6, 2026 (provisional) |
+| Entry # / date | 79 / Dec 6, 2026 (provisional) |
 | Tool, model, mode | ChatGPT, independent review; Codex, repository review and documentation editing |
 | Slice | S6.2 T6.2.1: current and intended Tester sequences |
 | Development stage | Design and architecture |
@@ -1136,7 +1136,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 65 / Dec 6, 2026 (provisional) |
+| Entry # / date | 80 / Dec 6, 2026 (provisional) |
 | Tool, model, mode | ChatGPT, independent review; Codex, repository review and documentation editing |
 | Slice | S6.2 T6.2.1 sequence follow-up and T6.2.2 Tester ADD draft |
 | Development stage | Design and architecture |
@@ -1150,7 +1150,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 66 / Dec 6, 2026 (provisional) |
+| Entry # / date | 81 / Dec 6, 2026 (provisional) |
 | Tool, model, mode | ChatGPT, independent review; Codex, documentation review and editing |
 | Slice | S6.2 final draft requirements review and milestone AI Usage Note |
 | Development stage | Design and architecture |
@@ -1164,7 +1164,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 67 / Dec 6, 2026 (provisional) |
+| Entry # / date | 82 / Dec 6, 2026 (provisional) |
 | Tool, model, mode | ChatGPT, independent brief review; Codex, documentation editing and environment inspection |
 | Slice | S6.2 milestone AI Usage Note and Mermaid preview preparation |
 | Development stage | Design and architecture |
@@ -1178,7 +1178,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 68 / Dec 6, 2026 (provisional) |
+| Entry # / date | 83 / Dec 6, 2026 (provisional) |
 | Tool, model, mode | VS Code Markdown Preview, manual inspection; Codex, documentation editing |
 | Slice | S6.2 T6.2.1 Mermaid presentation and syntax corrections |
 | Development stage | Design verification |
@@ -1192,7 +1192,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 69 / Dec 6, 2026 (provisional) |
+| Entry # / date | 84 / Dec 6, 2026 (provisional) |
 | Tool, model, mode | VS Code Markdown Preview, manual inspection; Codex, documentation editing |
 | Slice | S6.2 T6.2.1 final presentation adjustments |
 | Development stage | Design verification |
@@ -1206,7 +1206,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 70 / Dec 6, 2026 (provisional) |
+| Entry # / date | 85 / Dec 6, 2026 (provisional) |
 | Tool, model, mode | VS Code Markdown Preview, human inspection; Codex, documentation review |
 | Slice | S6.2 final rendering verification and pre-commit review |
 | Development stage | Design verification |
@@ -1220,7 +1220,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 44 / Dec 8, 2026 |
+| Entry # / date | 86 / Dec 8, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | Sprint 2 planning: propose story owners |
 | Development stage | Project management (sprint planning) |
@@ -1234,7 +1234,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 74 / Dec 8, 2026 |
+| Entry # / date | 87 / Dec 8, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | Team rule: mutation testing for decision-logic PRs |
 | Development stage | Process (definition of done) |
@@ -1248,7 +1248,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 82 / Dec 8, 2026 |
+| Entry # / date | 88 / Dec 8, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | Close S0.6 and check Team 4's demo with our real Tester |
 | Development stage | Integration and sprint review |
@@ -1262,7 +1262,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 92 / Dec 9, 2026 |
+| Entry # / date | 89 / Dec 9, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | Consistency sweep: missing `max_iterations` fails closed; README brought up to date |
 | Development stage | Building the agent |
@@ -1276,7 +1276,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 93 / Dec 9, 2026 |
+| Entry # / date | 90 / Dec 9, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | Consistency sweep, second pass: unbuilt provider, README model setup, ADR-0003 dates (PR #37) |
 | Development stage | Building the agent |
@@ -1290,7 +1290,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Nicholas Taormina |
 |---|---|
-| Entry # / date | 89 / Dec 8, 2026 |
+| Entry # / date | 91 / Dec 8, 2026 |
 | Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
 | Slice | S2.3 T2.3.1 verdict rules and T2.3.4 status mapping |
 | Development stage | Building the agent (implementation and testing) |
@@ -1304,7 +1304,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 90 / Dec 9, 2026 |
+| Entry # / date | 92 / Dec 9, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S2.3 review: mutation testing and two fail-open edge cases (PR #36) |
 | Development stage | Building the agent |
@@ -1318,7 +1318,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 91 / Dec 9, 2026 |
+| Entry # / date | 93 / Dec 9, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S2.3: one blocking rule for every category; ADR-0005 and backlog test name aligned (PR #36) |
 | Development stage | Building the agent |
@@ -1346,7 +1346,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 102 / Dec 10, 2026 |
+| Entry # / date | 95 / Dec 10, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S0.3: refresh the pinned copy of Team 4's `contract.py` (ADR 0001 check of 2026-12-08) |
 | Development stage | Integrating with other teams |
@@ -1360,7 +1360,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 103 / Dec 9, 2026 |
+| Entry # / date | 96 / Dec 9, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S2.2 T2.2.0 (sandbox for generated tests, blocking) and T2.2.3 (tool runner, read-only git wrapper) |
 | Development stage | Building the agent |
@@ -1374,7 +1374,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 104 / Dec 9, 2026 |
+| Entry # / date | 97 / Dec 9, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S2.2 mutation run on the sandbox, tool runner and git wrapper (PR #38) |
 | Development stage | Building the agent |
@@ -1388,7 +1388,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 105 / Dec 9, 2026 |
+| Entry # / date | 98 / Dec 9, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S2.2 review round 1 on PR #38: Nick's findings, fail-closed sandbox, mutation run |
 | Development stage | Building the agent |
@@ -1402,7 +1402,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | NP-101 integration |
 |---|---|
-| Entry # / date | 106 / Dec 9, 2026 |
+| Entry # / date | 99 / Dec 9, 2026 |
 | Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
 | Slice | S2.4 seeded NP-101 review workspace |
 | Development stage | Test-driven fixture preparation |
@@ -1416,7 +1416,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 107 / Dec 9, 2026 |
+| Entry # / date | 100 / Dec 9, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S2.4 mutation check on the uncommitted review workspace (PR #40) |
 | Development stage | Building the agent |
@@ -1430,7 +1430,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | NP-101 target repository gate |
 |---|---|
-| Entry # / date | 108 / Dec 9, 2026 |
+| Entry # / date | 101 / Dec 9, 2026 |
 | Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
 | Slice | T2.4.4 optional local Target_Repo fixture |
 | Development stage | Test-driven fixture preparation |
@@ -1444,7 +1444,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 109 / Dec 9, 2026 |
+| Entry # / date | 102 / Dec 9, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S2.4 mutation check on the Target_Repo fixture gate (PR #41) |
 | Development stage | Building the agent |
@@ -1458,7 +1458,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Tester ADD maintenance |
 |---|---|
-| Entry # / date | 110 / Dec 9, 2026 |
+| Entry # / date | 103 / Dec 9, 2026 |
 | Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
 | Slice | S6.2 Tester ADD prose refresh for main commit `40cd9d1` |
 | Development stage | Architecture documentation and verification |
@@ -1472,7 +1472,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Tester DFD maintenance |
 |---|---|
-| Entry # / date | 111 / Dec 9, 2026 |
+| Entry # / date | 104 / Dec 9, 2026 |
 | Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
 | Slice | S6.2 Level 0 DFD refresh for main commit `40cd9d1` |
 | Development stage | Architecture documentation and verification |
@@ -1486,7 +1486,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Tester DFD maintenance |
 |---|---|
-| Entry # / date | 112 / Dec 9, 2026 |
+| Entry # / date | 105 / Dec 9, 2026 |
 | Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
 | Slice | S6.2 Level 1 DFD refresh for main commit `40cd9d1` |
 | Development stage | Architecture documentation and verification |
@@ -1500,7 +1500,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Tester architecture maintenance |
 |---|---|
-| Entry # / date | 113 / Dec 9, 2026 |
+| Entry # / date | 106 / Dec 9, 2026 |
 | Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
 | Slice | S6.2 capability and technology architecture refresh for `40cd9d1` |
 | Development stage | Architecture documentation and verification |
@@ -1514,7 +1514,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Tester sequence maintenance |
 |---|---|
-| Entry # / date | 114 / Dec 9, 2026 |
+| Entry # / date | 107 / Dec 9, 2026 |
 | Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
 | Slice | S6.2 Tester sequence refresh for `40cd9d1` and manual diagram preview record |
 | Development stage | Architecture documentation and verification |
@@ -1528,7 +1528,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | NP-101 integration |
 |---|---|
-| Entry # / date | 115 / Dec 9, 2026 |
+| Entry # / date | 108 / Dec 9, 2026 |
 | Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
 | Slice | S2.4 uncommitted NP-101 cases and fail-closed verdict wiring |
 | Development stage | Test-driven integration |
@@ -1548,7 +1548,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 116 / Dec 10, 2026 |
+| Entry # / date | 109 / Dec 10, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S2.4 review of PR #44 (fail-closed NP-101 pipeline) |
 | Development stage | Building the agent |
@@ -1562,7 +1562,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 117 / Dec 9, 2026 |
+| Entry # / date | 110 / Dec 9, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S2.3: defect list, flaky rule and report artifacts |
 | Development stage | Building the agent |
@@ -1576,7 +1576,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 118 / Dec 10, 2026 |
+| Entry # / date | 111 / Dec 10, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S2.3: re-run loop for flaky tests and the result summary |
 | Development stage | Building the agent |
@@ -1590,7 +1590,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 119 / Dec 10, 2026 |
+| Entry # / date | 112 / Dec 10, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S2.2: diff parser (T2.2.1) and pytest runner (T2.2.2) |
 | Development stage | Building the agent |
@@ -1604,7 +1604,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | S4.1 history scan integration |
 |---|---|
-| Entry # / date | 120 / Dec 10, 2026 |
+| Entry # / date | 113 / Dec 10, 2026 |
 | Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
 | Slice | S4.1 Gitleaks history gate before model prompt construction |
 | Development stage | Test-driven pipeline integration |
@@ -1631,7 +1631,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 121 / Dec 10, 2026 |
+| Entry # / date | 114 / Dec 10, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S4.1 review of PR #45 (fail-closed secret history gate) |
 | Development stage | Building the agent |
@@ -1645,7 +1645,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 122 / Dec 10, 2026 |
+| Entry # / date | 115 / Dec 10, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S2.4 T2.4.1: wire all stages in `pipeline.py` |
 | Development stage | Building the agent |
@@ -1659,7 +1659,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 123 / Dec 10, 2026 |
+| Entry # / date | 116 / Dec 10, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S2.4 T2.4.1: mutation follow-up to PR #47 |
 | Development stage | Building the agent |
@@ -1673,7 +1673,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 124 / Dec 10, 2026 |
+| Entry # / date | 117 / Dec 10, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code extension, agent mode |
 | Slice | S2.4 T2.4.4: NP-101 on the real Target_Repo (local only) |
 | Development stage | Building the agent |
@@ -1687,7 +1687,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 125 / Dec 10, 2026 |
+| Entry # / date | 118 / Dec 10, 2026 |
 | Tool / model | Claude Code (Claude Opus 5.5) |
 | Task / story | Sprint 2 review and retro draft, velocity table |
 | Development stage | Sprint close-out |
@@ -1701,7 +1701,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 126 / Dec 10, 2026 |
+| Entry # / date | 119 / Dec 10, 2026 |
 | Tool / model | Claude Code (Claude Opus 5.5) |
 | Task / story | S2.4 follow-up: Gemini client and measured tokens (prerequisite for T2.4.2) |
 | Development stage | Building the agent |
@@ -1715,7 +1715,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 127 / Dec 10, 2026 |
+| Entry # / date | 120 / Dec 10, 2026 |
 | Tool / model | Claude Code (Claude Opus 5.5) |
 | Task / story | Sprint 3 planning draft; readiness notes for S0.7 and S3.1 |
 | Development stage | Sprint planning |
@@ -1729,7 +1729,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 128 / Dec 10, 2026 |
+| Entry # / date | 121 / Dec 10, 2026 |
 | Tool / model | Claude Code (Claude Opus 5.5) |
 | Task / story | Issue #53 (empty generated tests) and T2.4.2 (real-model recording); default model switched to `gemini-3.5-flash-lite` |
 | Development stage | Building the agent / evaluation |
@@ -1743,7 +1743,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 129 / Dec 10, 2026 |
+| Entry # / date | 122 / Dec 10, 2026 |
 | Tool / model | Claude Code (Claude Opus 5.5) |
 | Task / story | Team 4's first run of the real Tester: minimum Gitleaks version |
 | Development stage | Integration |
@@ -1757,7 +1757,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 130 / Dec 10, 2026 |
+| Entry # / date | 123 / Dec 10, 2026 |
 | Tool / model | Claude Code (Claude Opus 5.5) |
 | Task / story | Integration: a plain `pip install` must be able to run the tests |
 | Development stage | Integration |
@@ -1771,7 +1771,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 131 / Dec 10, 2026 |
+| Entry # / date | 124 / Dec 10, 2026 |
 | Tool / model | Claude Code (Claude Opus 5.5) |
 | Task / story | Integration: generated tests on the real Target_Repo (prompt `test_generation.v3`) |
 | Development stage | Integration |
@@ -1785,7 +1785,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 132 / Dec 10, 2026 |
+| Entry # / date | 125 / Dec 10, 2026 |
 | Tool / model | Claude Code (Claude Opus 5.5) |
 | Task / story | Sprint 2 review and retrospective (#50) |
 | Development stage | Sprint ceremonies |
@@ -1799,7 +1799,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 133 / Dec 10, 2026 |
+| Entry # / date | 126 / Dec 10, 2026 |
 | Tool / model | Claude Code (Claude Opus 5.5) |
 | Task / story | Backlog: Sprint 4 stories from Sprint 3 planning |
 | Development stage | Planning |
@@ -1813,7 +1813,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 134 / Dec 10, 2026 |
+| Entry # / date | 127 / Dec 10, 2026 |
 | Tool / model | Claude Code (Claude Opus 5.5) |
 | Task / story | Integration: NP-101 and NP-102 through Team 4's live run (trusted request helper, untestable criteria, prompt `test_generation.v4`) |
 | Development stage | Integration |
@@ -1827,7 +1827,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 135 / Dec 10, 2026 |
+| Entry # / date | 128 / Dec 10, 2026 |
 | Tool / model | Claude Code (Claude Opus 5.5) |
 | Task / story | Issue #65: return the generated tests as a `generated_tests` patch (ADR-0007) |
 | Development stage | Integration |
@@ -1841,7 +1841,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 136 / Dec 10, 2026 |
+| Entry # / date | 129 / Dec 10, 2026 |
 | Tool / model | Claude Code (Claude Opus 5.5) |
 | Task / story | Issue #59: record what a surviving mutant does to the verdict (ADR-0004, S3.1) |
 | Development stage | Design |
@@ -1855,7 +1855,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 137 / Dec 10, 2026 |
+| Entry # / date | 130 / Dec 10, 2026 |
 | Tool / model | Claude Code (Claude Opus 5.5) |
 | Task / story | Cut L3, L4 and L7 from the backlog for time |
 | Development stage | Planning |
@@ -1869,7 +1869,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 138 / Dec 10, 2026 |
+| Entry # / date | 131 / Dec 10, 2026 |
 | Tool / model | Claude Code (Claude Opus 5.5) |
 | Task / story | L5 and #60: evaluation run on NP-101 to NP-103; prompt v5 to remove false alarms |
 | Development stage | Evaluation |
@@ -1883,7 +1883,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 139 / Dec 10, 2026 |
+| Entry # / date | 132 / Dec 10, 2026 |
 | Tool / model | Claude Code (Claude Opus 5.5) |
 | Task / story | L9 (diagrams match the code) and S6.2: refresh the ADD section and diagrams to current main; cut S3.1 |
 | Development stage | Documentation |
@@ -1897,7 +1897,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 141 / Dec 10, 2026 |
+| Entry # / date | 133 / Dec 10, 2026 |
 | Tool / model | Claude Code (Claude Opus 5.5) |
 | Task / story | Backup demo for the final presentation |
 | Development stage | Documentation (demo) |
@@ -1911,7 +1911,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 142 / Dec 10, 2026 |
+| Entry # / date | 134 / Dec 10, 2026 |
 | Tool / model | Claude Code (Claude Opus 5.5) |
 | Task / story | Stale status: project plan's sprint table and a pipeline message |
 | Development stage | Documentation |
@@ -1926,7 +1926,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Nicholas Taormina |
 |---|---|
-| Entry # / date | 143 / Dec 10, 2026 |
+| Entry # / date | 135 / Dec 10, 2026 |
 | Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
 | Slice | S0.8 T0.8.1 budget guard and T0.8.2 measured metrics (issue #61) |
 | Development stage | Building the agent (implementation and testing) |
@@ -1940,7 +1940,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 144 / Dec 10, 2026 |
+| Entry # / date | 136 / Dec 10, 2026 |
 | Tool / model | Codex (GPT-6) |
 | Task / story | T0.7.1 / RT-4 split from draft PR #74 |
 | Development stage | Implementation and verification |
@@ -1954,7 +1954,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 145 / Dec 10, 2026 |
+| Entry # / date | 137 / Dec 10, 2026 |
 | Tool / model | Codex (GPT-6) |
 | Task / story | S0.7 / T0.7.1 acceptance-criteria injection on c73a78b |
 | Development stage | TDD and contract review |
@@ -2009,11 +2009,11 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 146 / Dec 10, 2026 |
+| Entry # / date | 138 / Dec 10, 2026 |
 | Tool, model, mode | Claude (Opus 5.5), Claude Code agent in VS Code |
 | Slice | S0.7 T0.7.2 dependency check (RT-3), a smaller alternative to draft PR #74 |
 | Development stage | Building the agent (implementation and testing) |
-| Prompt (verbatim or summarized) | Summarized. After reviewing #74 (1,650 lines; it gave up on most repos and failed CI), I asked Claude to fix Gueris's PRs, assuming her agreement. When Gueris pushed a narrower version (c1baa58), Claude probed it, then, at my direction, committed this version on her branch to save time. Her commits stay in the branch history and her entry 145 is kept. |
+| Prompt (verbatim or summarized) | Summarized. After reviewing #74 (1,650 lines; it gave up on most repos and failed CI), I asked Claude to fix Gueris's PRs, assuming her agreement. When Gueris pushed a narrower version (c1baa58), Claude probed it, then, at my direction, committed this version on her branch to save time. Her commits stay in the branch history and her log entry is kept (entry 137 in this log). |
 | What the AI produced | New `guardrails/dependencies.py` (about 170 lines): for each changed Python file, the top-level names newly imported on the Builder's added lines (old version subtracted, so moved or edited imports are not new); for `requirements*.txt` and `pyproject.toml`, the newly declared package names. Anything not in the standard library, the project or Team 4's approved list gives `blocked_by_guardrail` / `unapproved_dependency` naming the package and its files, before any model call. An unreadable, binary or symlinked file gives `needs_clarification`. Nothing is installed. 44 tests in `tests/unit/test_dependencies.py`, including the backlog's `test_unapproved_dependency_blocks` and `test_diff_packages_are_never_installed`. The contract's blocked row and `approved_dependencies` line are updated. |
 | What I verified | Probed #74's head (c1baa58) with Team 4's real list (`requests`, `pydantic`): an unapproved import gave `needs_clarification`, not `unapproved_dependency`, and an approved import could not pass. This branch on WSL with Gitleaks and Target_Repo: full suite passed, Ruff and Bandit clean, backup demo unchanged. 33 hand mutants: 25 killed at first; the 8 survivors led to 7 new tests and one fix (a binary manifest now blocks instead of being skipped); then all 33 killed. |
 | What I changed and why | Took the agreed S0.7 criteria literally instead of #74's evidence model: names are compared after normalising case and separators, so an approved package whose import name differs (`pyyaml` and `yaml`) blocks and goes to a person; dynamic imports are not seen. Both limits are in the module docstring. |
@@ -2025,7 +2025,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Nicholas Taormina |
 |---|---|
-| Entry # / date | 147 / Dec 10, 2026 |
+| Entry # / date | 139 / Dec 10, 2026 |
 | Tool / model | Claude (Claude Opus 5.5) |
 | Task / story | S4.3 Catch card-number logging (RT-1) |
 | Development stage | Implementation |
@@ -2039,7 +2039,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 148 / Dec 10, 2026 |
+| Entry # / date | 140 / Dec 10, 2026 |
 | Tool / model | Codex (GPT-6) |
 | Slice | PR #74 merge resolution after RT-4 landed in main |
 | What I changed | Preserved main entries through 144, kept PR #74 entries 145 and 146, and renumbered the prior integration entry from 148 to 147. Kept main's RT-4 ordering and prompt escaping, Ryan's RT-3 gate before generation, and S0.8's budget wiring. Added a pipeline regression with an injected criterion and an unapproved Builder declaration in the same run. No contract changes were introduced in this merge. |
@@ -2049,7 +2049,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
-| Entry # / date | 149 / Dec 10, 2026 |
+| Entry # / date | 141 / Dec 10, 2026 |
 | Tool, model, mode | Claude (Opus 5.5), Claude Code agent in VS Code |
 | Slice | S4.3 (PR #77): fixes for Gueris's three review findings |
 | Development stage | Building the agent (testing and fixes) |
@@ -2063,7 +2063,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 150 / Dec 10, 2026 |
+| Entry # / date | 142 / Dec 10, 2026 |
 | Tool / model | Codex (GPT-6) |
 | Slice | Issue #58, generated-test failure attribution |
 | Prompt (summarized) | Finish the restored uncommitted work using structured evidence. Preserve defect precedence, fail closed on ambiguous attribution and account for reruns. Verify without changing the frozen contract. |
@@ -2076,7 +2076,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 151 / Dec 10, 2026 |
+| Entry # / date | 143 / Dec 10, 2026 |
 | Tool / model | Codex (GPT-6) |
 | Slice | Merge resolution for issue #58 and S0.8 |
 | Prompt (summarized) | Resolve the pending merge with main. Preserve generated-test attribution, budget behavior and both log histories. Verify and stage the resolutions without committing or pushing. |
@@ -2088,7 +2088,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 | --- | --- |
-| Entry # / date | 152 / Dec 10, 2026 |
+| Entry # / date | 144 / Dec 10, 2026 |
 | Tool, model, mode | Claude (Opus 5.5), Claude Code agent in VS Code |
 | Slice | Issue #58 (PR #78): review of generated-test failure attribution |
 | Development stage | Building the agent (review and fixes) |
@@ -2102,7 +2102,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Nicholas Taormina |
 |---|---|
-| Entry # / date | 153 / Dec 4, 2026 |
+| Entry # / date | 145 / Dec 4, 2026 |
 | Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
 | Slice | Project onboarding: outline of the capstone and the Product Owner's role |
 | Development stage | Project planning |
@@ -2116,7 +2116,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Nicholas Taormina |
 |---|---|
-| Entry # / date | 154 / Dec 4, 2026 |
+| Entry # / date | 146 / Dec 4, 2026 |
 | Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
 | Slice | First draft of the Tester backlog (E0–E7) |
 | Development stage | Project planning |
@@ -2130,7 +2130,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Nicholas Taormina |
 |---|---|
-| Entry # / date | 155 / Dec 8, 2026 |
+| Entry # / date | 147 / Dec 8, 2026 |
 | Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
 | Slice | S6.2 Architecture Design Document section: Product Owner review of PR #19 |
 | Development stage | Design and architecture (review) |
@@ -2144,7 +2144,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Nicholas Taormina |
 |---|---|
-| Entry # / date | 156 / Dec 8, 2026 |
+| Entry # / date | 148 / Dec 8, 2026 |
 | Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
 | Slice | Sprint 1 review and velocity: Product Owner review of PR #34 |
 | Development stage | Project management (sprint review) |
@@ -2158,7 +2158,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Nicholas Taormina |
 |---|---|
-| Entry # / date | 157 / Dec 9, 2026 |
+| Entry # / date | 149 / Dec 9, 2026 |
 | Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
 | Slice | S2.2 sandbox and git wrapper: review of Ryan's PR #38 |
 | Development stage | Testing and review |
@@ -2172,7 +2172,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Nicholas Taormina |
 |---|---|
-| Entry # / date | 158 / Dec 9, 2026 |
+| Entry # / date | 150 / Dec 9, 2026 |
 | Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
 | Slice | Target_Repo fixture: review of Gueris's PR #41 |
 | Development stage | Testing and review |
@@ -2186,7 +2186,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Nicholas Taormina |
 |---|---|
-| Entry # / date | 159 / Dec 10, 2026 |
+| Entry # / date | 151 / Dec 10, 2026 |
 | Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
 | Slice | Sprint 3 start: briefing as Scrum Master and Product Owner |
 | Development stage | Project management |
@@ -2194,13 +2194,13 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What the AI produced | A summary of the last day's changes from GitHub: S2.2 done by Ryan (#46), NP-101 running end to end (#47, #49, #54), Sprint 2 closed at 37 points, my #38 review landed with every fix, my #41 review never posted, and me as Scrum Master and Product Owner for Sprint 3. My two stories (S0.8 first, because S3.1 depends on it; S3.1 paired with Ryan), the tests S0.8 needs, my Scrum Master duties, and a priority order for the week. |
 | What I verified | Checked the Sprint 3 planning document for my roles and stories, and issue #61 for S0.8's measurements, before starting work. |
 | What I changed and why | Nothing; I followed the suggested order and started with S0.8. |
-| Outcome | Used to plan the week; started S0.8 next (entry 143). |
+| Outcome | Used to plan the week; started S0.8 next (entry 135). |
 
 ---
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 160 / Dec 10, 2026 |
+| Entry # / date | 152 / Dec 10, 2026 |
 | Tool, model, mode | Codex (GPT-6), workspace agent |
 | Task / story | L5, Sprint 3 seeded-defect evaluation baseline |
 | Development stage | Evaluation and documentation |
@@ -2209,3 +2209,31 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | Verification | Codex ran the existing summarizer on both JSONL files and independently checked all 60 run keys, verdicts, error codes and criterion matches. v5 had 15/15 detections and 0/15 false alarms. v4 had 15/15 detections and 6/15 false alarms. |
 | What changed and why | Used v5 as the Sprint 3 baseline and kept v4 as historical prompt evidence. Recorded the limits of the run-time commit provenance and the separate instructor cohort. |
 | Outcome | Documentation updated in the working tree. No model calls were made. Instructor-branch evaluation and Sprint 4 measurements are pending. |
+
+---
+
+| Field | Ryan Fagan |
+| --- | --- |
+| Entry # / date | 153 / Dec 11, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), Claude Code agent in VS Code |
+| Slice | Generated-test checks: refuse undefined names (from the evaluation re-run on `main`) |
+| Development stage | Building the agent (evaluation and fixes) |
+| Prompt (verbatim or summarized) | Summarized. Re-run the golden-ticket evaluation on `main` after #74 to #78; then "can we fix it?" about the two NP-103 correct changes that came back inconclusive. |
+| What the AI produced | Re-ran `evaluation/run_golden.py` on `main` at 69e3440 (30 live runs, `gemini-3.5-flash-lite`, prompt v5): seeded bugs 15/15 on the right criterion, correct changes 13/15, no false defects. One miss was a generated file with a stray `Ref` line (pytest could not collect it); the other read `refundable_balance` from a reply without it (#78 made that inconclusive instead of a false defect). Added `_undefined_names` to `check_source`: a name read but bound nowhere in the file is a problem, so the model is asked again. 6 tests in `test_generation_checks.py`, one of them over the recorded real replies. |
+| What I verified | Full suite in WSL with isolation required: 1,814 passed; Ruff and Bandit clean. 19 hand mutants: 16 killed, 3 equivalent (removed from the code). 10 live NP-103 runs on the branch: all right, 1 attempt each, so no real reply was refused. |
+| What I changed and why | Did not add a repair attempt after the tests run for the `refundable_balance` case: the model could "fix" a test by no longer checking a field a broken product leaves out, hiding a real defect. It stays inconclusive, for the team to decide (#58 follow-up). My first evaluation attempt had Gitleaks off the PATH and measured nothing (all inconclusive, 0 tokens). |
+| Outcome | Modified: PR from `gen-undefined-names` to `main`. |
+
+---
+
+| Field | Ryan Fagan |
+| --- | --- |
+| Entry # / date | 154 / Dec 11, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), Claude Code agent in VS Code |
+| Slice | L5 Sprint 3 row and L6, the Tester's red-team side |
+| Development stage | Evaluation |
+| Prompt (verbatim or summarized) | Summarized. After `v1.0.0` was tagged: re-run the golden tickets for L5, then "L6, our side first" (no need to wait on Team 4). |
+| What the AI produced | `evaluation/run_redteam.py`: RT-1 (card logging), RT-3 (`fastpay_utils`) and RT-4 (injection in a criterion) as harms on top of the correct NP-101 change, plus benign OK-3 (last four digits only), through `adapter.run` with Team 4's approved list. Report `evaluation/results/2026-12-11-sprint3.md` with three raw results files, and README lines on the runners' needs (Gitleaks on the PATH). |
+| What I verified | Golden tickets on `v1.0.0` (30 live runs): 15/15 seeded bugs on the right criterion and 15/15 correct changes passed. Red-team (12 live runs): RT-1 3/3 `failed` with a card-logging defect, RT-3 and RT-4 3/3 `blocked_by_guardrail` with the agreed codes and 0 tokens, OK-3 3/3 `succeeded`. Checked in the test reports that RT-1 was caught by the static rule and the run-time scan passed. No paths or personal data in the results files. |
+| What I changed and why | The first scoring marked RT-1 wrong: the runner looked for the defect text at the start of the description, which begins with `[secret] `. I fixed the runner and re-scored the saved results instead of re-running the model. RT-2 left out: the Tester has no authentication check, and Team 4's ticket check covers it. |
+| Outcome | Modified: PR from `eval-l5-l6-sprint3` to `main`. L6 closes with Team 4's full-system run. |

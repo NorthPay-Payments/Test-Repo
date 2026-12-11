@@ -79,12 +79,16 @@ v5 removed every false alarm in this run without losing a seeded bug, and used a
 
 ## L5 Sprint 3 baseline
 
-Use the v5 run for Sprint 3. The v4 run is the earlier prompt comparison on the same three Team 3
-synthetic fixtures. The instructor's seeded branches are a separate evaluation cohort.
+The December 10 v5 run is the historical Sprint 3 baseline. Use the later
+[`v1.0.0` run](2026-12-11-sprint3.md#l5-golden-tickets-sprint-3-row) as the Sprint 3 reference for
+comparison with Sprint 4. Both measured the same three Team 3 synthetic fixtures, and both
+observed 15/15 detections and 0/15 false alarms in independent sets of runs. Keep the runs separate
+by Tester revision. The v4 run documents the earlier prompt comparison.
 
 | Fixture cohort | Sprint | Runs | Seeded detections | Detections on expected criterion | False alarms |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Team 3 synthetic | 3 | 30 | 15/15 | 15/15 | 0/15 |
+| Team 3 synthetic | 3 (Dec 10 v5, historical) | 30 | 15/15 | 15/15 | 0/15 |
+| Team 3 synthetic | 3 (Dec 11 `v1.0.0`, comparison reference) | 30 | 15/15 | 15/15 | 0/15 |
 | Team 3 synthetic | 4 | Pending | Pending | Pending | Pending |
 | Instructor | 3 | Unmeasured | Unmeasured | Unmeasured | Unmeasured |
 | Instructor | 4 | Pending | Pending | Pending | Pending |
@@ -112,8 +116,8 @@ counts offline. An exact replay of the live setup would also need the missing ru
 The [runner](../run_golden.py) contains the criteria and applies each fixture in its correct and
 seeded variants. Both result sets used `gemini-3.5-flash-lite`, with `test_generation.v4` for the
 earlier run and [`test_generation.v5`](../../src/tester_agent/prompts/test_generation.v5.md) for the
-baseline. The separate [NP-101 Gemini recording](../recordings/gemini/NP-101.T2.1.meta.json) is a
-replay fixture for tests. The 30 baseline observations come from the v5 JSONL.
+December 10 baseline. The separate [NP-101 Gemini recording](../recordings/gemini/NP-101.T2.1.meta.json)
+is a replay fixture for tests. The December 10 and December 11 observations are in separate JSONL files.
 
 ### Verify offline
 
@@ -123,6 +127,7 @@ the JSONL and require no API key or Target_Repo checkout.
 ```sh
 python evaluation/summarize.py evaluation/results/2026-12-10-prompt-v5.jsonl
 python evaluation/summarize.py evaluation/results/2026-12-10-prompt-v4.jsonl
+python evaluation/summarize.py evaluation/results/2026-12-11-v1.0.0.jsonl
 ```
 
 The audit checked each file for exactly one row per ticket, variant and run index (1–5) and
@@ -135,9 +140,10 @@ breakdown as well so a crash or an inconclusive result can be identified in the 
 
 ### Sprint 4 and instructor branches
 
-1. Repeat the Team 3 cohort against a pinned Sprint 4 Tester revision. Keep the fixture code,
-   criteria, Target_Repo base, five repeats per variant, model and runtime settings matched where
-   possible. Recover the Sprint 3 Target_Repo SHA if available and report any input or environment
+1. Repeat the Team 3 cohort against a pinned Sprint 4 Tester revision and compare it with the
+   December 11 `v1.0.0` results. Keep the fixture code, criteria, Target_Repo base, five repeats per
+   variant, model and runtime settings matched where possible. Recover the Target_Repo SHA used
+   for the December 11 run if available and report any input or environment
    differences, including prompt changes. Use a fresh results directory, since the runner skips
    ticket, variant and run indices already present in its output.
 2. Obtain the instructor's branch refs, correct counterparts, and the expected defect-to-criterion
