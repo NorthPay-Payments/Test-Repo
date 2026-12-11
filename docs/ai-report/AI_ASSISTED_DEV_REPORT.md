@@ -2,7 +2,7 @@
 
 **CSCI-665 capstone, Section 9.** Team 3: Ryan Fagan (Tech Lead), Nicholas Taormina (Product Owner; Scrum Master, Sprint 3), Gueris Arriaza (Quality Lead; Scrum Master, Sprint 2).
 
-**Status: draft for team review.** Drafted on 2026-12-10 with Claude Code from [`AI_LOG.md`](../../AI_LOG.md) (160 entries, numbered 1–168 at the last update, 2026-12-11). Every number below comes from the log, the repository or GitHub, and says where it comes from. Lines marked **[TEAM]** need a teammate's own words or numbers before submission.
+**Status: draft for team review.** Drafted on 2026-12-10 with Claude Code from [`AI_LOG.md`](../../AI_LOG.md) (161 entries, numbered 1–168 at the last update, 2026-12-11). Every number below comes from the log, the repository or GitHub, and says where it comes from. Lines marked **[TEAM]** need a teammate's own words or numbers before submission.
 
 This report is about AI as our **tool**: how we used assistants to plan, design, build, test and document. The model inside the Tester at run time (Gemini) is part of the architecture and is covered in [the Tester's ADD section](../design/TESTER_ADD.md#runtime-ai-design); it appears here only where it taught us something about using AI.
 
@@ -134,6 +134,6 @@ Also worth recording: the AI is not only a source of defects. Claude Code found 
 
 ## Appendix: AI log facts
 
-- 160 entries, numbered 1–168 (95–101 unused after a renumbering; 165 is in PR #86), 2026-12-04 to 2026-12-11, across Sprints 1–3 [`AI_LOG.md`].
-- By student: Ryan 92, Gueris 53, Nicholas 15: entries 1–3, 32, 89, 143 (S0.8), 147 (S4.3), 153–159 (onboarding, the first backlog draft, reviews of PRs #19, #34, #38 and #41, and the Sprint 3 briefing) and 163 (this report). Every entry names its author in its first row: entries 106, 108, 110–115 and 120 named the task instead, and now name Gueris (who committed them), with the task in a "Task / story" row.
+- 161 entries, numbered 1–168 (95–101 unused after a renumbering), 2026-12-04 to 2026-12-11, across Sprints 1–3 [`AI_LOG.md`].
+- By student: Ryan 93, Gueris 53, Nicholas 15: entries 1–3, 32, 89, 143 (S0.8), 147 (S4.3), 153–159 (onboarding, the first backlog draft, reviews of PRs #19, #34, #38 and #41, and the Sprint 3 briefing) and 163 (this report). Every entry names its author in its first row: entries 106, 108, 110–115 and 120 named the task instead, and now name Gueris (who committed them), with the task in a "Task / story" row.
 - Outcomes include accepted, modified and rejected (entry 1 was rejected outright and replaced by entry 2).
