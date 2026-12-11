@@ -2251,3 +2251,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | Verification | Checked all 12 historical result rows. The mock-model suite with warnings treated as errors passed 321 tests, with two POSIX-only filename cases and the isolated RT-1 contract case skipped on Windows. |
 | What changed and why | Documented the existing static and captured-output evidence for RT-1 and the pre-model guardrails for RT-3 and RT-4. No Tester code or tests changed because the executed checks passed. |
 | Outcome | Local evidence recorded; the Linux-only checks were then confirmed on WSL2 (324 passed, see the report). Team 4's full workflow remains pending. No paid model calls were made. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 166 / Dec 11, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code agent |
+| Task / story | L9, architecture views updated to `v1.0.0` |
+| Development stage | Documentation |
+| Prompt (verbatim or summarized) | The brief asks for two aligned architecture views, capabilities and technology. Update `docs/diagrams/architecture.md` so both views match the `v1.0.0` code. |
+| What the AI produced | Updated capability and technology diagrams and status table: injection screening (C3), failure attribution (C5), card logging and captured output (C6), undefined-name check (C10), the enforced budget (C12), and a new C14 dependency check. New measured line from the 2026-12-11 evaluation. Then, for the brief's diagram rule (page 11: every arrow labelled, a legend for line styles), labels on the 21 unlabelled arrows and a legend section. |
+| Verification | Checked each module named in the doc exists in `src/tester_agent` at `b360e5e` and that no source file changed since the tag. Script checks: every node used in an edge is defined, every arrow has a label, and neither Mermaid block has a semicolon. Checked the trusted helper's role in `pipeline.py` before labelling its arrow. Numbers checked against `evaluation/results/2026-12-11-sprint3.md`. |
+| What changed and why | The doc described `a153704`, before Sprint 3, so it still listed injection as in progress and the budget as partly built. Kept the existing IDs and added C14 rather than renumbering. Most unlabelled arrows predate this change; the brief says inconsistent diagrams lose points. |
+| Outcome | Doc updated in a PR. The DFDs and the tester sequence diagram are still at `a153704` and are next. |
