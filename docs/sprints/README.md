@@ -8,6 +8,12 @@ Keep one folder per sprint (`sprint-0/`, `sprint-1/`, …), each containing:
 - `review.md`: what was demoed to the other teams and the client, and the feedback
 - `retro.md`: start / stop / continue, plus **one** improvement to track next sprint
 
+## Board
+
+[Test-Agent board](https://github.com/orgs/NorthPay-Payments/projects/8) (GitHub Projects, linked to this repository): every epic, story and task with its status, owner, sprint and points. Fields: Level (epic, story, task, or an epic-level item L1–L9), Epic, Sprint #, Status, Owner, Parent and Estimate (story points).
+
+**Created late, and said so.** Until 2026-12-11 the board held only epics E1–E4; stories and tasks were tracked in [BACKLOG.md](../backlog/BACKLOG.md) and the sprint plans. On 2026-12-11 the remaining items were added from those files: owners from the sprint plans, status from the sprint reviews. Task owners were not recorded separately, so each task shows its story's owner. There are no board snapshots from Sprints 1 and 2.
+
 ## Velocity
 
 | Sprint | Committed pts | Completed pts | Notes |
