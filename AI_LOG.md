@@ -2195,3 +2195,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Checked the Sprint 3 planning document for my roles and stories, and issue #61 for S0.8's measurements, before starting work. |
 | What I changed and why | Nothing; I followed the suggested order and started with S0.8. |
 | Outcome | Used to plan the week; started S0.8 next (entry 143). |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 160 / Dec 10, 2026 |
+| Tool, model, mode | Codex (GPT-6), workspace agent |
+| Task / story | L5, Sprint 3 seeded-defect evaluation baseline |
+| Development stage | Evaluation and documentation |
+| Prompt (verbatim or summarized) | Build the Sprint 3 baseline from the merged NP-101 to NP-103 results, verify the counts offline, and document what remains for instructor branches and Sprint 4. |
+| What the AI produced | A baseline table, fixture and prompt provenance, offline verification commands, and a procedure for the Sprint 4 comparison. |
+| Verification | Codex ran the existing summarizer on both JSONL files and independently checked all 60 run keys, verdicts, error codes and criterion matches. v5 had 15/15 detections and 0/15 false alarms. v4 had 15/15 detections and 6/15 false alarms. |
+| What changed and why | Used v5 as the Sprint 3 baseline and kept v4 as historical prompt evidence. Recorded the limits of the run-time commit provenance and the separate instructor cohort. |
+| Outcome | Documentation updated in the working tree. No model calls were made. Instructor-branch evaluation and Sprint 4 measurements are pending. |
