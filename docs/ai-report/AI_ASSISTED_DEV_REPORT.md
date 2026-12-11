@@ -11,7 +11,7 @@ This report is about AI as our **tool**: how we used assistants to plan, design,
 | Tool and model | Mode | Who | Used for | Why we chose it |
 | --- | --- | --- | --- | --- |
 | Claude Code (Claude Opus 5.5) | VS Code extension, agent mode: reads the repo, runs commands, edits files, uses `gh` | Ryan | Most implementation, reviews of teammates' PRs, mutation runs, integration with Team 4, planning drafts, these documents | Works inside the repository, so it can run the tests and tools it writes against, not just suggest code. **[TEAM: plan or tier]** |
-| Claude (Opus 5.5) | Chat assistant with a code workspace | Nicholas | Repository skeleton, project plan, S2.3 verdict rules (walked through step by step) | **[TEAM: Nicholas — why, plan or tier]** |
+| Claude (Opus 5.5) | Chat assistant with a code workspace | Nicholas | Repository skeleton, project plan, S2.3 verdict rules (walked through step by step), S0.8 budget guard, S4.3 card-number logging, PR descriptions | Pro plan. It is the model I currently use, and I personally believe it is the best model on the market. As Product Owner, I worked mostly in chat: I could attach the brief and teammates' drafts, get Markdown ready to paste into GitHub, and have a story walked through step by step. Its workspace clones our public repository and runs the suite, Ruff, Bandit and cosmic-ray itself, then hands back a patch that I apply, check and push. |
 | ChatGPT (GPT-6.2) | Chat assistant | Gueris | Step-by-step TDD guidance (S0.5), Scrum planning, independent reviews of finished code and diagrams | **[TEAM: Gueris — why, plan or tier]** |
 | Codex (GPT-6) | Coding assistant and workspace agent | Gueris | Secret scanner (S4.1), Bandit wrapper (S4.2), S1.1 criteria parsing, diagram refreshes, NP-101 fixtures | **[TEAM: Gueris — why]** |
 
@@ -25,7 +25,7 @@ Setup rules we followed: the Gemini key lives only in an environment variable an
 | --- | --- | --- |
 | Project planning | Draft the backlog with EARS criteria, technical risks, sprint plans and owners; list what is unclear in a story before building it | Entries 6, 31, 39, 44, 127 |
 | Design and architecture | Read the other teams' repositories and propose the contract shape; ADRs; Mermaid DFDs, architecture and sequence views; DFD balance checks | Entries 9, 11, 21, 59–70, 110–114, 139 |
-| Building the agent | Implement stories test-first, fix review findings, write the model client and the prompt | Entries 13–14, 34, 50–57, 83–88, 103, 119, 122, 126 |
+| Building the agent | Implement stories test-first, fix review findings, write the model client and the prompt | Entries 13–14, 34, 50–57, 83–89, 103, 119, 122, 126, 143, 147 |
 | Integration with Team 4 | Package for `pip install`, reproduce Team 4's runs, fix what they found | Entries 43, 82, 129–131, 134–135 |
 | Testing and evaluation | Tests ahead of stories, mutation testing of every decision-logic PR, live evaluation on golden tickets | Entries 41, 74–76, 88, 90, 104, 138 |
 | Documentation | README, ADD, diagrams, sprint reviews, this report | Entries 3, 66, 125, 132, 139 |
@@ -40,7 +40,7 @@ Setup rules we followed: the Gemini key lives only in an environment variable an
 
 **Testing and evaluation: one worked example (entry 138).** We asked for "one evaluation run": NP-101 to NP-103, each with a correct and a seeded change, 5 runs each on live Gemini. It caught 15/15 seeded bugs, but 6 of 15 correct changes failed. Claude Code read every failing test and traced all 6 to one prompt rule that demanded a "rejected case" test for every criterion, even when no criterion said what that case returns, so the model invented outcomes. After fixing the rule (prompt v5), the same 30 runs gave 15/15 and 15/15. The [report](../../evaluation/results/2026-12-10-golden-tickets.md) states its limits.
 
-**Documentation: what we wrote versus accepted.** Claude Code drafted most documents, including this one; we treated every draft as a proposal. Where the repository did not record something (committed points, demo feedback, retrospective answers), the drafts left it blank for the team rather than inventing it (entries 36, 125). **[TEAM: list what each of you wrote yourselves, for example Nicholas's backlog priorities and Gueris's Sprint 2 plan.]**
+**Documentation: what we wrote versus accepted.** Claude Code drafted most documents, including this one; we treated every draft as a proposal. Where the repository did not record something (committed points, demo feedback, retrospective answers), the drafts left it blank for the team rather than inventing it (entries 36, 125). Nicholas wrote the Product Owner decisions himself: the backlog priorities; his five review comments on PR #6 (changed-line coverage below 80 % is inconclusive, not fail; a Bandit Medium or High on an added line blocks; Sprint 2 cut from 41 to 32 committed points plus 5 stretch; new stories S6.1, S6.2, S0.7, S0.8 and S4.3; see the Sprint 1 review); and the rule that a required check with nothing in scope is inconclusive, which he changed in the AI's S2.3 code (entry 89). For S0.8 and S4.3 the AI listed the open rules as decisions for him to confirm instead of choosing them. **[TEAM: Ryan and Gueris, list what you wrote yourselves, for example Gueris's Sprint 2 plan.]**
 
 ## 3. Prompt gallery
 
@@ -84,7 +84,7 @@ How we checked AI output, from strongest to weakest:
 - **Independent review.** Teammates reviewed each other's AI-assisted PRs; Gueris also had ChatGPT review Codex's output independently (entries 56, 58).
 - **Running the real thing.** Team 4's setup, the real Target_Repo, live Gemini, GitHub's diagram rendering.
 
-Seven defects in AI output, how we found each, and the fix:
+Eight defects in AI output, how we found each, and the fix:
 
 | # | Defect | How we found it | Fix |
 | --- | --- | --- | --- |
@@ -95,6 +95,7 @@ Seven defects in AI output, how we found each, and the fix:
 | 5 | pytest and pytest-cov were development-only dependencies, so a plain `pip install` ran 0 tests (entry 130) | Running Team 4's exact setup | Made runtime dependencies; the release check became our retro improvement |
 | 6 | A check for a "reserved path" that could never trigger, because the write scope already refused that path (entry 134) | Review of the PR before merge | Removed |
 | 7 | The rewritten sequence diagram did not render: semicolons end a Mermaid statement (entry 139 follow-up) | Opening the file on GitHub | Semicolons removed from every Mermaid block |
+| 8 | S0.8 and S4.3 were built in parallel, and each passed its own suite. Together, S4.3's positional `PytestRun(..., captured)` would have filled S0.8's new `extra_reruns_skipped` field instead, so the runtime log scan would read "not run" and no change could ever pass (entries 143 and 147) | Reading PR #75's changes against S4.3 before merging both | `captured` passed by keyword everywhere; a test that S0.8's skipped re-runs keep the first run's output. Running the two together also showed 6 of S0.8's tests building fake runs with no captured output; those fakes were fixed |
 
 Also worth recording: the AI is not only a source of defects. Claude Code found the S1.2 rule that later caused the false alarms (entry 92), found that the secret scanner's Git scrubbing broke Windows line endings (entry 72), and narrowed an over-broad claim in our own ADD to what Team 4's run actually showed (entry 139).
 
@@ -103,9 +104,10 @@ Also worth recording: the AI is not only a source of defects. Claude Code found 
 **Measured** (source in brackets):
 
 - **Pace.** From an empty skeleton on 2026-12-04 to an agent that Team 4's manager runs live on 2026-12-10: 56 merged pull requests and 293 commits on `main` [GitHub, `git rev-list`]. About 1,400 automated tests at the end [pytest, 1,395 passed in the last full run].
-- **What mutation testing caught in AI-written code.** On `generator.py`, cosmic-ray killed 184 of 206 mutants; the survivors were reviewed (entry 83). On the trusted request helper PR, 46 hand mutants were all killed after fixes (entry 134). On the `generated_tests` patch PR, 18 of 19 were killed; the survivor guarded a case that cannot happen, so the check was simplified (entry 135). On the diff parser, a mutation run found a real bug (table above, row 4).
+- **What mutation testing caught in AI-written code.** On `generator.py`, cosmic-ray killed 184 of 206 mutants; the survivors were reviewed (entry 83). On the trusted request helper PR, 46 hand mutants were all killed after fixes (entry 134). On the `generated_tests` patch PR, 18 of 19 were killed; the survivor guarded a case that cannot happen, so the check was simplified (entry 135). On the diff parser, a mutation run found a real bug (table above, row 4). On S0.8's modules, 482 mutants left 14 real gaps, each killed with a test (entry 143); on S4.3's `card_logging.py`, 523 mutants left 6 real gaps (slice boundaries, a call reached through a path, a non-string `.get` default), each killed with a test (entry 147).
 - **Review rounds on one AI-written security check.** `check_source` needed four review rounds and 19 fixes before we stopped (entries 84–87).
 - **Problems that only showed up in Team 4's environment.** Five, none caught by our CI: missing packaged config and a too-old Gitleaks (reported by Team 4; entries 43, 129), tests refunding payments that did not exist (Team 4's run failed, we found the cause; entry 131), and the pytest dependency and the `generated_tests` patch never written (found by us when reproducing Team 4's setup; entry 130, issue #65).
+- **Red-team ticket RT-1 before and after S4.3.** On a change that logs the full card number, with no card number in its diff, the Tester returned `succeeded` before S4.3 and `failed` / `defects_found` after, with the number masked in every output [`test_rt1_change_fails`, entry 147].
 - **Effect of one prompt fix.** False alarms on correct changes: 6 of 15 with prompt v4, 0 of 15 with v5; seeded bugs caught: 15/15 both times [evaluation report].
 
 **Estimates** (labelled as such):
@@ -124,10 +126,12 @@ Also worth recording: the AI is not only a source of defects. Claude Code found 
 7. **Keep the AI log as you go, one entry per change, naming the student.** Ours has 132; reconstructing them afterwards would have been impossible. We also learned to keep entry numbers unique across branches: merge conflicts in the log cost us time more than once, and numbers 95–101 ended up unused after a renumbering.
 8. **Treat AI drafts of team decisions as proposals.** Owners, points, retro answers and demo feedback were left blank for the team, never invented.
 
-**[TEAM: Nicholas and Gueris, add one lesson each from your own use of Claude chat, ChatGPT and Codex.]**
+**Nicholas:** Before merging a story, run it together with the other open PRs that touch the same code. S0.8 and S4.3 each passed their own tests, written by the same assistant in separate chats; only checking one against the other showed that, merged, S4.3 would have made every result inconclusive (defect 8). An assistant only sees the branch it is given, so checking stories against each other is the team's job.
+
+**[TEAM: Gueris, add one lesson from your own use of ChatGPT and Codex.]**
 
 ## Appendix: AI log facts
 
 - 132 entries, numbered 1–139 (95–101 unused after a renumbering), 2026-12-04 to 2026-12-10, across Sprints 1–3 [`AI_LOG.md`].
-- By student: Ryan 82, Gueris 36, Nicholas 5. **9 entries name the task instead of the student in their first row** (entries 106, 108, 110–115, 120); the brief requires each entry to name its author. **[TEAM: fix those rows before submission.]**
+- By student: Ryan 82, Gueris 36 (both counted to entry 139), Nicholas 15: entries 1–3, 32, 89, 143 (S0.8), 147 (S4.3), 153–159 (onboarding, the first backlog draft, reviews of PRs #19, #34, #38 and #41, and the Sprint 3 briefing) and 160 (this report). **[TEAM: Ryan and Gueris, update your counts with your entries from 140 onwards, and renumber any duplicates, at submission.]** **9 entries name the task instead of the student in their first row** (entries 106, 108, 110–115, 120); the brief requires each entry to name its author. **[TEAM: fix those rows before submission.]**
 - Outcomes include accepted, modified and rejected (entry 1 was rejected outright and replaced by entry 2).

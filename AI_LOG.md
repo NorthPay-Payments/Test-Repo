@@ -2112,3 +2112,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Full suite in WSL with network isolation required, Ruff and Bandit. 8 hand mutants on the fix: 6 killed at first, the 2 survivors (a chained crash in a non-generated test helper; a record without `chained`) killed by 2 added tests. |
 | What I changed and why | Left the `assert` inside `except` case unattributed: Gueris's tests show it is deliberate, since a test can hide its own crash behind an assertion. |
 | Outcome | Modified: pushed to Gueris's `fix-58-generated-test-crashes` (PR #78). Pending her review. |
+
+---
+
+| Field | Nicholas Taormina |
+|---|---|
+| Entry # / date | 160 / Dec 10, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
+| Slice | L8: AI-Assisted Development Report, Nicholas's parts (PR #71) |
+| Development stage | Documentation |
+| Prompt (verbatim or summarized) | Linked PR #71 and said "I want to work on this now"; answered that I used the Pro plan and that the report should also cover S0.8 and S4.3. |
+| What the AI produced | Filled my [TEAM] lines in `AI_ASSISTED_DEV_REPORT.md` from my AI log entries (1–3, 32, 89, 143, 147) and the Sprint 1 review: my tool row (Pro plan, why I chose it, S0.8 and S4.3 added), the Product Owner decisions I wrote myself, and one lesson. Added an eighth defect (S4.3's positional `PytestRun` argument, which merged with S0.8 would have made every result inconclusive), the S0.8 and S4.3 mutation results, and RT-1's result before and after S4.3. Left Ryan's and Gueris's [TEAM] lines and the final log counts for them. |
+| What I verified | Read every line the AI filled in against my own AI log entries (1–3, 32, 89, 143 and 147) and the Sprint 1 review: the five PR #6 decisions match the review, the not_applicable rule matches entry 89, and the S0.8 and S4.3 numbers (mutation gaps, RT-1 before and after, the field-order defect) match entries 143 and 147. Checked that the patch applied cleanly to `ai-report-draft` and that the tables render on GitHub. |
+| What I changed and why | Rewrote the "Why we chose it" cell: it now says the Pro plan is the model I currently use and that I personally believe it is the best model on the market, in first person, because that cell is my own reason for choosing the tool. Kept the practical reasons after it, because they show how I actually used it. |
+| Outcome | Pushed to PR #71 for the team. |
