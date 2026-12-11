@@ -1,6 +1,6 @@
 # Tester Agent: Architecture Design Document section
 
-**Status:** Team 3's section for the integrated ADD, describing `v1.0.0` (`b360e5e`, 2026-12-11), the code on `main` since. Each capability is marked implemented, partly built or not built. Team 4 owns the integrated document and the whole-system views.
+**Status:** Team 3's section for the integrated ADD, describing `v1.0.0` (`b360e5e`, 2026-12-11). `main` differs from the tag only by #93, which names the criterion of each flaky test in the report. Each capability is marked implemented, partly built or not built. Team 4 owns the integrated document and the whole-system views.
 
 ## 1. Purpose, responsibilities and boundaries
 
