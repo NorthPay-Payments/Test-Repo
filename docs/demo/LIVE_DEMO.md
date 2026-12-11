@@ -6,45 +6,37 @@ About 6 minutes. Ryan drives the terminal; the presenter of each slide talks. Ev
 
 It shows the Tester on its own, called through `adapter.run` the same way Team 4's manager calls it. It does **not** show the full pipeline (Planner, Builder, Tester, Governor): that run (L1, #24) did not finish by the team's cut-off (2026-12-11). Say so if asked; do not imply it.
 
+## The demo laptop
+
+Ryan's Dell laptop (Ubuntu 24.04 on WSL2), set up and rehearsed on 2026-12-11. Everything below runs in the **Ubuntu** window (Start menu: *Ubuntu 24.04*).
+
+| What | Where |
+| --- | --- |
+| Gemini key | `GEMINI_API_KEY` in `~/.bashrc`, so every Ubuntu window has it. Not set in Windows |
+| Gitleaks | 8.24.2 in `~/.local/bin` (checksum-verified, the version CI uses) |
+| Tester for the live runs | `~/demo-venv`: a fresh install of the `v1.0.0` tag |
+| Repository (runner scripts, backup demo) | `~/l5eval/tester`, a clone of `main`, with its own venv `~/l5eval/venv` |
+| Target_Repo | `~/l5eval/target`, at `5ab3bdd` |
+| Network isolation | Works as installed: no `sysctl` step is needed on this laptop |
+
 ## The day before
 
-On the demo laptop, in WSL2:
+1. **Update the repository clone:** `git -C ~/l5eval/tester pull --ff-only`.
+2. **Full rehearsal**, start to finish, with the timings written down, including the backup below.
 
-1. **Gitleaks on the path.** It is not on the WSL path today; the evaluation runs used a copy in a temporary folder that can be cleared. Install 8.19.1 or newer once:
-
-   ```bash
-   mkdir -p ~/.local/bin
-   # put the gitleaks binary (8.24.2 was used for the measured runs) in ~/.local/bin
-   gitleaks version
-   ```
-
-2. **The Tester at the tag.** Use the fresh install from v1.0.0 (already made: `~/fresh-v1-1796966790`), or make a new one:
-
-   ```bash
-   python3 -m venv ~/demo-venv && . ~/demo-venv/bin/activate
-   pip install "git+https://github.com/NorthPay-Payments/Test-Repo@v1.0.0"
-   ```
-
-3. **Full rehearsal**, start to finish, with the timings written down. Then a dry run of the backup: `python scripts/backup_demo.py` from the repository root.
+Rehearsal on 2026-12-11 (this laptop, Tester `v1.0.0`, scripts from `main` at `d8bb844`): every result as in the tables below. Run 1 and 2 took 17 s (3,584 and 3,470 tokens), run 3 took 20 s (RT-1 3,312 tokens, OK-3 3,717, RT-3 and RT-4 0), and the backup's scenarios 1, 2 and 5 took 12 s offline.
 
 ## Before the talk (5 minutes)
 
-In PowerShell, pass the key to WSL without showing it, then open WSL:
-
-```powershell
-$env:WSLENV = "GEMINI_API_KEY"
-wsl
-```
-
-In WSL:
+Open the Ubuntu window, then:
 
 ```bash
-. ~/fresh-v1-1796966790/bin/activate
+. ~/demo-venv/bin/activate
 export TESTER_LLM=gemini
 [ -n "$GEMINI_API_KEY" ] && echo "key present" || echo "KEY MISSING"
 gitleaks version
-REPO="/mnt/c/Users/rfaga/Documents/test repo/Test-Repo"
-TARGET="/mnt/c/Users/rfaga/Documents/test repo/Target-Repo"
+REPO="$HOME/l5eval/tester"
+TARGET="$HOME/l5eval/target"
 cd ~
 ```
 
@@ -87,12 +79,14 @@ Four cases, one run each. About 20 to 30 seconds (two of them call the model).
 - **Gemini error, rate limit or no network:** say "the live model is not answering, so here is the same pipeline with a recorded model reply", then run from the repository root:
 
   ```bash
-  cd "$REPO" && python scripts/backup_demo.py 1 2 5
+  . ~/l5eval/venv/bin/activate && cd "$REPO" && python scripts/backup_demo.py 1 2 5
   ```
+
+  Activate `~/l5eval/venv` first: the backup needs the repository's own install, because it reads the test fixtures from the checkout. With `~/demo-venv` (the plain `v1.0.0` install) it stops with `FileNotFoundError: ... tests/fixtures/sandbox_base`. It needs no key and no network.
 
   Scenarios 1 and 2 are NP-101 correct and seeded; 5 is a secret blocked before the model. The backup has no RT-4 scenario: show RT-4's three logged runs in `evaluation/results/2026-12-11-redteam.jsonl` instead.
 - **A run gives an unexpected result:** read it out as it is. Do not rerun until it passes. Then show the 3/3 log on slide 6.
-- **`KEY MISSING`:** close WSL, check `GEMINI_API_KEY` is set in Windows, set `WSLENV` again, reopen.
+- **`KEY MISSING`:** the key line is missing from `~/.bashrc`. Check with `grep -c GEMINI_API_KEY ~/.bashrc` (it should print 1, without showing the key), then open a new Ubuntu window. If there is no time, use the backup: it needs no key.
 
 ## The three-agent run (L1)
 
