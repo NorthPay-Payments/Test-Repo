@@ -180,6 +180,17 @@ def test_the_prediction_is_the_largest_attempt_so_far_not_the_last():
     assert "the largest attempt took 8000" in gate()
 
 
+def test_the_time_prediction_is_the_longest_attempt_so_far_not_the_last():
+    """Seconds follow the same rule as tokens: a short attempt after a long one still
+    predicts the long one."""
+    client, clock = Counting(), Clock(100.0)
+    gate = repair_gate(budget(clock=clock), client, clock)  # 115 s for work
+    clock.now = 150.0  # the first attempt took 50 s: 65 s left
+    assert gate() is None
+    clock.now = 170.0  # the second took 20 s: 45 s left, but the next may take 50 again
+    assert gate() == "another attempt would not finish in time (45.0 s left; the longest attempt took 50.0 s)"
+
+
 # --------------------------------------------------------------------------- generation
 
 
