@@ -2,7 +2,7 @@
 
 Draft prepared 2026-12-11 by Ryan Fagan (Scrum Master, Sprint 4) for the team to agree at planning. Lines marked **[TEAM]** need a decision only the team can make.
 
-**Proposed commitment:** 22 points, of which 11 are already done (L6 and L8, finished early in Sprint 3, and L2, finished on 2026-12-11; counted here, as S2.4 was in Sprint 3). That leaves 11 points of new work, 5 under the average of 27, because of end-of-term exams (risk R14).
+**Commitment (decided 2026-12-11 by the Scrum Master):** 22 points, of which 11 are already done (L6 and L8, finished early in Sprint 3, and L2, finished on 2026-12-11; counted here, as S2.4 was in Sprint 3). The other 11 are mostly waiting, not work: L1 waits on Team 2's Builder, L5 on the instructor's seeded branches, and L9 needs a few hours. No cut for exams: cutting would only drop graded items.
 
 **Sprint goal (project plan §4):** ship. A final demo in Week 14 that runs on a fresh `v1.0.0` install, the Sprint 4 row of the seeded-defect comparison, and final documents that match the code.
 
@@ -16,7 +16,7 @@ Draft prepared 2026-12-11 by Ryan Fagan (Scrum Master, Sprint 4) for the team to
 | 3 | 17 |
 | **Average** | **27** |
 
-The plan (§5) commits the average of the last two sprints. R14 asks for reduced capacity in Sprint 4, so the proposal is 22, with features frozen at the end of Week 13 and the demo rehearsed the week before.
+The plan (§5) commits the average of the last two sprints. R14 asks for reduced capacity in Sprint 4; at 22 points, with half already done, the sprint is limited by other teams, not by our time. Features are frozen at the end of Week 13 and the demo is rehearsed the week before.
 
 ## Proposed items, in order
 
@@ -25,9 +25,9 @@ The plan (§5) commits the average of the last two sprints. R14 asks for reduced
 | — | ~~L6 Red-team tickets through the full system~~ | ~~4~~ | **Done early** (#85, #86) | Nothing. Counts in Sprint 4 |
 | — | ~~L8 AI-Assisted Development Report~~ | ~~4~~ | **Done early** (#71) | Recount `AI_LOG.md` entries and names at the final submission |
 | — | ~~L2 NP-102 and NP-103~~ | ~~3~~ | **Done** (#64, #66, #69, #80, #83, #93) | Nothing. An intermittent duplicate payment on NP-102 is a flaky test: the verdict is inconclusive and Team 4 asks a human, with the criterion named. Known gap: it needs a generated test that sends concurrent retries |
-| 1 | L5 Seeded-defect detection, Sprint 3 vs Sprint 4 | 4 | Sprint 3 row done (#82, #83) | Get the instructor's seeded branches, run them on `v1.0.0` and on the final version, and fill in the Sprint 4 row (#25) |
-| 2 | L9 Final README, diagrams and resume pack | 4 | Mostly done (#87, #88, #89) | Remove "pending" wording once L1 is settled; Gueris confirms his resume wording; capture the Gitleaks result for the submitted revision; update the resume pack's "pending artifacts" (the board export now exists) |
-| 3 | L1 Integrate with Team 4's orchestrator | 3 | Tester side done; Team 4's manager calls it live | A full three-agent run of a golden ticket. It waits on Team 2's Builder: in Team 4's latest real run (Govern-Repo `c5cdb65`) the Builder blocked NP-101 to NP-103 itself, so nothing reached the Tester. Close #24 when it runs, or record why it did not |
+| 1 | L5 Seeded-defect detection, Sprint 3 vs Sprint 4 | 4 | Sprint 3 row done (#82, #83) | Get the instructor's seeded branches, run them on `v1.0.0` and on the final version, and fill in the Sprint 4 row (#25). If they have not arrived by the Week 13 date, report the Sprint 4 row on our own seeded fixtures and say so |
+| 2 | L9 Final README, diagrams and resume pack | 4 | Mostly done (#87, #88, #89) | **Ours, now:** Gueris confirms his resume wording; capture the Gitleaks result for the submitted revision; update the resume pack's "pending artifacts" (the board export now exists). **After L1:** replace the "three-agent run pending" wording with the result |
+| 3 | L1 Integrate with Team 4's orchestrator | 3 | Tester side done; Team 4's manager calls it live | A full three-agent run of a golden ticket. It waits on Team 2's Builder: in Team 4's latest real run (Govern-Repo `c5cdb65`) the Builder blocked NP-101 to NP-103 itself, so nothing reached the Tester. Close #24 when it runs. If it has not run by the Week 13 date, the demo is our own (see below) and #24 records why |
 | | **Total** | **22** | 11 done | 11 left |
 
 **Not proposed:**
@@ -35,20 +35,19 @@ The plan (§5) commits the average of the last two sprints. R14 asks for reduced
 - **S0.9 Flag injection in the Builder's diff (3 pts).** Stretch only: take it if L5 and L9 finish early. Risk R4 stays open otherwise.
 - **S3.2 Send surviving mutants back to the model (3 pts).** Drop: it needs S3.1, which was cut.
 
-**If capacity is short, cut from the bottom:** L1 first (it depends on other teams). Keep L5 and L9: both are graded.
+**If another team does not deliver:** L1 and the Sprint 4 row of L5 are the only items that can miss, and each has a fallback above. Nothing we own is at risk.
 
 ## The final demo (Week 14)
 
-- **Script:** `docs/demo/LIVE_DEMO.md` (#91, open). NP-101 correct and seeded, then the red-team tickets, on a fresh `v1.0.0` install.
-- **Fallback:** the offline backup demo (#72), if the live model or Team 4's system is unavailable.
+- **Our demo:** `docs/demo/LIVE_DEMO.md` (#91). NP-101 correct and seeded, then the red-team tickets, on a fresh `v1.0.0` install.
+- **If the other teams do not finish (decided 2026-12-11):** our demo above is the final demo. If the three-agent run works by the Week 13 date, it is shown first and our demo follows.
+- **If the live model is unavailable:** the offline backup demo (#72).
 - **Rehearsal:** in Week 13, on the machine used for the demo, including the setup #91 lists (Gitleaks on the WSL path).
-- **Full system:** if Team 2's Builder still cannot finish NP-101, ask Team 4 whether its fake Builder can apply our NP-101 patches, so the Tester can still be shown inside the orchestrator. Label it as a stand-in.
 
 ## Open questions for the team
 
 1. **[TEAM] The instructor's seeded branches (L5).** Do we have them? If not, the Product Owner asks the instructor this week: the exact revisions and the expected defect for each, so detection and false alarms can be scored per criterion.
-2. **[TEAM] L1 deadline.** Agree a date in Week 13 after which the demo uses the stand-in Builder and the documents say the three-agent run did not finish.
-3. **[TEAM] Commitment.** 22 points as proposed, or fewer for exams?
+2. **[TEAM] The Week 13 date.** After it, the final demo is our own, the documents say the three-agent run did not finish, and L5's Sprint 4 row uses our own fixtures if the instructor's branches have not arrived.
 
 ## Improvement from the Sprint 3 retro
 
@@ -57,7 +56,7 @@ Keep the Test-Agent board current: each item moves when its pull request opens a
 ## Risks this sprint
 
 - **R14 Exams and fixed dates:** the Week 14 demo cannot move. Mitigation: features frozen at the end of Week 13, rehearsal the week before.
-- **R15 Integration depends on Teams 2 and 4:** the three-agent run may not finish. Mitigation: the standalone demo, the backup demo (#72) and the stand-in Builder.
+- **R15 Integration depends on Teams 2 and 4:** the three-agent run may not finish. Mitigation: our own demo (`LIVE_DEMO.md`) is the final demo if they do not finish, and the backup demo (#72) covers a failed live model.
 - **L5 inputs:** without the instructor's branches, the Sprint 4 row stays empty. Mitigation: ask now; if they do not arrive, report the Sprint 4 row on our own seeded catalogue and say so.
 
 ## Owners
