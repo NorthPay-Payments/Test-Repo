@@ -56,6 +56,8 @@ class PytestRun:
     result: CommandResult
     cases: list[TestCase]
     coverage: dict | None
+    # Re-run rounds beyond the first that were skipped to stay within the time budget (S0.8).
+    extra_reruns_skipped: int = 0
 
 
 def settle_outcome(first: str, reruns: Sequence[str]) -> str:
@@ -71,7 +73,16 @@ def settle_outcome(first: str, reruns: Sequence[str]) -> str:
     return FLAKY if any(outcome != first for outcome in reruns) else first
 
 
-def rerun_failures(run: PytestRun, rerun: Callable[[list[str]], Iterable[TestCase]], times: int) -> PytestRun:
+@dataclass(frozen=True)
+class RerunRound:
+    """Evidence from completed batches and targets skipped under the S0.8 budget."""
+
+    cases: Sequence[TestCase] = ()
+    budget_skipped: Sequence[str] = ()
+
+
+def rerun_failures(run: PytestRun, rerun: Callable[[list[str]], Iterable[TestCase] | RerunRound],
+                   times: int) -> PytestRun:
     """Re-run each failed or errored test up to ``times`` times (config ``checks.flaky_reruns``)
     and settle its outcome: ``flaky`` once a re-run ends differently, unchanged if every re-run
     ends the same way (S2.3 acceptance criteria).
@@ -79,8 +90,9 @@ def rerun_failures(run: PytestRun, rerun: Callable[[list[str]], Iterable[TestCas
     ``rerun`` runs the given node ids once, in the sandbox, and returns what pytest reported;
     S2.2's runner provides it. A test stops being re-run as soon as it is flaky. A test missing
     from a re-run's results (the run timed out, or collection broke) gains no re-run for that
-    round. Missing evidence leaves a generated failure unattributed. A change in a known
-    failure origin is also flaky, even when pytest reports failed in both runs."""
+    round. Missing evidence leaves a generated failure unattributed unless the budget skipped
+    that target. A change in a known failure origin is also flaky, even when pytest reports
+    failed in both runs."""
     if isinstance(times, bool) or not isinstance(times, int) or times < 0:
         raise ValueError(f"times must be a whole number of re-runs, 0 or more, got {times!r}")
     first = {case.nodeid: case for case in run.cases if case.outcome in _RERUN}
@@ -92,13 +104,15 @@ def rerun_failures(run: PytestRun, rerun: Callable[[list[str]], Iterable[TestCas
     for _ in range(times):
         if not pending:
             break
+        result = rerun(list(pending))
+        budget_skipped = set(result.budget_skipped) if isinstance(result, RerunRound) else set()
         seen: dict[str, TestCase] = {}
-        for case in rerun(list(pending)):
+        for case in result.cases if isinstance(result, RerunRound) else result:
             seen.setdefault(case.nodeid, case)
         for nodeid in pending:
             if nodeid in seen:
                 history[nodeid].append(seen[nodeid])
-            elif first[nodeid].attribution is not None:
+            elif nodeid not in budget_skipped and first[nodeid].attribution is not None:
                 incomplete.add(nodeid)
         pending = [nodeid for nodeid in pending if _settle_case(first[nodeid], history[nodeid]).outcome != FLAKY]
     cases = [_settle_case(case, history[case.nodeid], incomplete=case.nodeid in incomplete)

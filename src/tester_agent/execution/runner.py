@@ -27,6 +27,7 @@ from pathlib import Path, PurePosixPath
 # Bandit B405/B314: safe here because parse_junit refuses any DOCTYPE or ENTITY first.
 from xml.etree import ElementTree  # nosec B405
 
+from tester_agent.budget import Budget, BudgetExceeded
 from tester_agent.reporting import CheckRecord
 from tester_agent.tools import Sandbox
 
@@ -42,6 +43,7 @@ from .results import (
     TEST_CODE,
     UNATTRIBUTED,
     PytestRun,
+    RerunRound,
     TestCase,
     rerun_failures,
 )
@@ -160,25 +162,61 @@ def run_pytest(sandbox: Sandbox, *, targets: Sequence[str] | None = None, covera
 
 
 def run_tests(sandbox: Sandbox, *, flaky_reruns: int, timeout: float = DEFAULT_TIMEOUT,
-              generated: Mapping[str, str] | None = None) -> PytestRun:
+              budget: Budget | None = None, generated: Mapping[str, str] | None = None) -> PytestRun:
     """The whole suite with coverage, then each failing test re-run up to ``flaky_reruns`` times
-    and settled (flaky only if a re-run ended differently). Coverage is from the first run."""
+    and settled by outcome and failure attribution. Coverage is from the first run.
+
+    With a ``budget`` (S0.8, ADR-0007), each run's timeout is cut to the time left. The first
+    run and the first re-run of each failure are required: if either cannot run, or is cut
+    short by the budget, ``BudgetExceeded`` is raised. Later re-runs are best-effort: a round
+    starts only if the slowest round so far still fits, and the skipped rounds are counted in
+    ``extra_reruns_skipped``."""
     options = {"generated_assertions": {
         path: {(node.lineno, node.col_offset) for node in ast.walk(ast.parse(source))
                if isinstance(node, ast.Assert)}
         for path, source in generated.items()
     }} if generated else {}
-    first = run_pytest(sandbox, coverage=True, timeout=timeout, **options)
+    first = _required_run(sandbox, budget, timeout, "the test run", coverage=True, **options)
+    rounds, slowest, skipped = 0, 0.0, 0
 
-    def rerun(nodeids: list[str]) -> list[TestCase]:
+    def rerun(nodeids: list[str]) -> RerunRound:
+        nonlocal rounds, slowest, skipped
+        rounds += 1
+        if rounds > 1 and budget is not None and not budget.has_time(slowest):
+            skipped += 1
+            return RerunRound(budget_skipped=nodeids)
+        began = budget.elapsed() if budget is not None else 0.0
         usable = [n for n in nodeids if _inside(sandbox.root, n)]
         cases: list[TestCase] = []
         for start in range(0, len(usable), _RERUN_BATCH):
             batch = usable[start:start + _RERUN_BATCH]
-            cases += run_pytest(sandbox, targets=batch, coverage=False, timeout=timeout, **options).cases
-        return cases
+            if rounds == 1:
+                run = _required_run(sandbox, budget, timeout, "re-running the failed tests", targets=batch, **options)
+            else:
+                limit = timeout if budget is None else min(timeout, budget.seconds_left())
+                run = run_pytest(sandbox, targets=batch, coverage=False, timeout=limit, **options)
+                if run.result.timed_out and limit < timeout:
+                    skipped += 1  # cut short by the budget: this round gives no evidence
+                    return RerunRound(cases, budget_skipped=usable[start:])
+            cases += run.cases
+        if budget is not None:
+            slowest = max(slowest, budget.elapsed() - began)  # measured on the budget's clock
+        return RerunRound(cases)
 
-    return rerun_failures(first, rerun, flaky_reruns)
+    return replace(rerun_failures(first, rerun, flaky_reruns), extra_reruns_skipped=skipped)
+
+
+def _required_run(sandbox: Sandbox, budget: Budget | None, timeout: float, what: str, *,
+                  targets: Sequence[str] | None = None, coverage: bool = False,
+                  generated_assertions: _AssertionSites | None = None) -> PytestRun:
+    """A pytest run the verdict needs. Raises ``BudgetExceeded`` when there is no time left for
+    it, or when it timed out because the budget cut its timeout."""
+    limit = timeout if budget is None else budget.timeout(timeout, what)
+    options = {"generated_assertions": generated_assertions} if generated_assertions else {}
+    run = run_pytest(sandbox, targets=targets, coverage=coverage, timeout=limit, **options)
+    if run.result.timed_out and limit < timeout:
+        raise BudgetExceeded(f"{what} did not finish within the {budget.max_seconds:g} s budget")
+    return run
 
 
 def pytest_checks(run: PytestRun | None, *, isolated: bool) -> list[CheckRecord]:

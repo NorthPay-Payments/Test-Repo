@@ -124,9 +124,10 @@ def fake_test_run(monkeypatch):
         code = (1 if failing else 0) if returncode is None else returncode
         run = PytestRun(["pytest"], CommandResult(["pytest"], code, "", "", 0.1), made, coverage)
 
-        def fake(repo, files, write_roots, config, support=None):
+        def fake(repo, files, write_roots, config, support=None, *, budget=None):
             given.extend(files)
             install.support = support
+            install.budget = budget
             return run, isolated
 
         monkeypatch.setattr(pipeline, "_run_in_sandbox", fake)
