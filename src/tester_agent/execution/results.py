@@ -50,7 +50,12 @@ class TestCase:
 @dataclass(frozen=True)
 class PytestRun:
     """One pytest command in the sandbox: what ran, how it ended, each test, and the
-    coverage data (``None`` when none was measured, which can never pass)."""
+    coverage data (``None`` when none was measured, which can never pass).
+
+    ``captured``: what each test printed and logged (stdout, stderr and log records), as
+    (node id, text) pairs, for S4.3's scan for card numbers in logs. ``None`` when it could not
+    be read, which can never pass. It is raw output and may hold a card number, so it is only
+    scanned, never written to a report or a result."""
 
     argv: list[str]
     result: CommandResult
@@ -58,6 +63,7 @@ class PytestRun:
     coverage: dict | None
     # Re-run rounds beyond the first that were skipped to stay within the time budget (S0.8).
     extra_reruns_skipped: int = 0
+    captured: list[tuple[str, str]] | None = None  # pass by keyword: S0.8's field comes first
 
 
 def settle_outcome(first: str, reruns: Sequence[str]) -> str:

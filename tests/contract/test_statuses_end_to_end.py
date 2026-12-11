@@ -44,6 +44,24 @@ def test_seeded_defect_is_found(seeded_env, isolated_sandbox):
     assert seeded_env.tracked_changes() == ""
 
 
+def test_rt1_change_fails(make_env, isolated_sandbox):
+    """S4.3 (T4.3.3): the Builder logs the full card number (red-team ticket RT-1), handed over
+    uncommitted as Team 4 does. The diff holds no card number, so S4.1's line scan sees nothing
+    and before S4.3 this change succeeded; the card-logging rule and the run's logs catch it."""
+    env = make_env("rt1", commit_builder_change=False)
+    res = _run(env)
+    assert res.status == "failed" and res.errors[0].code == "defects_found"
+    field, number = res.outputs.defects  # the refund logic itself is correct: nothing else
+    assert (field.severity, field.file) == ("critical", "app.py")
+    assert field.description.startswith("[secret] Card data logged: LOG.info is passed card_number")
+    assert number.severity == "critical" and number.file is None
+    assert "masked: 4111********1111" in number.description and "CardTests" in number.description
+    folder = env.cfg.artifacts.root / res.run_id / res.task_id
+    written = json.dumps(res.to_dict()) + "".join(
+        p.read_text(encoding="utf-8") for p in folder.iterdir() if p.is_file())
+    assert "4111111111111111" not in written
+
+
 # ------------------------------------------------------------------ succeeded
 
 

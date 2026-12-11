@@ -25,7 +25,8 @@ def _assert_no_verification_summary(result):
     summary = result.outputs.summary
     assert "Zero tests ran (executed: 0, passed: 0, failed: 0, flaky: 0)." in summary
     assert "Test verification was not performed." in summary
-    assert "Pytest, Bandit and changed-line secret scanning did not run." in summary
+    assert ("Pytest, Bandit, changed-line secret scanning and the card-logging checks did not run."
+            in summary)
     assert "Changed-line coverage was not measured." in summary
 
 

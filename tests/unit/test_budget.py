@@ -402,7 +402,7 @@ def runs(monkeypatch, project):
             cases.insert(0, TestCase(OK, "passed", "", "tests/test_app.py", 5))
         code = 1 if outcome == "failed" else 0
         return PytestRun(["pytest"], CommandResult(["pytest"], code, "", "", seconds), cases,
-                         {"files": {}} if coverage else None)
+                         {"files": {}} if coverage else None, captured=[(cases[0].nodeid, f"run {len(calls)}")])
 
     def install(*steps):
         script.extend(steps)
@@ -459,6 +459,15 @@ def test_a_best_effort_round_cut_short_by_the_budget_is_skipped(runs):
     assert calls[2]["timeout"] == 53 and run.extra_reruns_skipped == 1
     assert (_bad(run).outcome, _bad(run).reruns) == ("failed", ["failed"])
     assert _bad(run).attribution == "behavior_assertion"
+
+
+def test_skipped_rounds_keep_the_first_runs_captured_output(runs):
+    """S4.3 scans what the tests printed and logged in the first run and in each re-run that
+    ran (review of #77); S0.8's skipped re-runs never replace it or lose it."""
+    clock, box, _ = runs((1, "failed"), (1, "failed"), (1, None))
+    run = run_tests(box, flaky_reruns=2, timeout=120, budget=_budget_on(clock))
+    assert run.extra_reruns_skipped == 1
+    assert run.captured == [(OK, "run 1"), ("tests/test_app.py::test_bad", "run 2")]
 
 
 def test_a_best_effort_round_that_times_out_on_its_own_limit_is_not_a_skip(runs):
@@ -533,7 +542,7 @@ def _sandbox_returns(monkeypatch, cases, *, skipped=0, then=None):
     made = [TestCase(n, o, "AssertionError: boom" if o != "passed" else "", n.split("::")[0], 3) for n, o in cases]
     code = 1 if any(c.outcome != "passed" for c in made) else 0
     run = PytestRun(["pytest"], CommandResult(["pytest"], code, "", "", 0.1), made, ALL_LINES,
-                    extra_reruns_skipped=skipped)
+                    extra_reruns_skipped=skipped, captured=[])
     seen = {}
 
     def fake(repo, files, write_roots, config, support=None, *, budget=None):
@@ -647,7 +656,7 @@ def test_a_test_run_the_budget_cuts_short_is_budget_exceeded(env, monkeypatch):
     assert result.status == "failed" and [(e.code, e.message) for e in result.errors] == [
         ("budget_exceeded", "the test run did not finish within the 120 s budget")]
     assert result.outputs.tests_run == 0 and result.metrics.iterations == 1
-    assert "Bandit and changed-line secret scanning ran" in result.outputs.summary
+    assert "Bandit, changed-line secret scanning and the card-logging rule ran" in result.outputs.summary
 
 
 def test_a_repair_that_would_pass_the_token_budget_is_not_made(env, model, monkeypatch):
