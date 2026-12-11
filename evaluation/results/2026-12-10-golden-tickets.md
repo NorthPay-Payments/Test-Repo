@@ -76,3 +76,83 @@ v5 removed every false alarm in this run without losing a seeded bug, and used a
 - The same people wrote the changes, the criteria and the fix. The v5 run used the same criteria that
   showed the problem, so it shows the fix works here, not on criteria it has not seen.
 - Mutation testing (S3.1) is not built, so it was `not_run` in every run.
+
+## L5 Sprint 3 baseline
+
+The December 10 v5 run is the historical Sprint 3 baseline. Use the later
+[`v1.0.0` run](2026-12-11-sprint3.md#l5-golden-tickets-sprint-3-row) as the Sprint 3 reference for
+comparison with Sprint 4. Both measured the same three Team 3 synthetic fixtures, and both
+observed 15/15 detections and 0/15 false alarms in independent sets of runs. Keep the runs separate
+by Tester revision. The v4 run documents the earlier prompt comparison.
+
+| Fixture cohort | Sprint | Runs | Seeded detections | Detections on expected criterion | False alarms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Team 3 synthetic | 3 (Dec 10 v5, historical) | 30 | 15/15 | 15/15 | 0/15 |
+| Team 3 synthetic | 3 (Dec 11 `v1.0.0`, comparison reference) | 30 | 15/15 | 15/15 | 0/15 |
+| Team 3 synthetic | 4 | Pending | Pending | Pending | Pending |
+| Instructor | 3 | Unmeasured | Unmeasured | Unmeasured | Unmeasured |
+| Instructor | 4 | Pending | Pending | Pending | Pending |
+
+Each of NP-101, NP-102 and NP-103 contributed five seeded detections, all on the expected
+criterion, and zero false alarms in five correct runs. The 15 seeded runs repeat three distinct
+defects. This sample cannot establish the detection rate on the instructor's branches.
+
+### Pinned evidence
+
+[PR #69](https://github.com/NorthPay-Payments/Test-Repo/pull/69) merged as
+`a153704b373a8a5abcf8bf18c65d85bd92c5ab00`. Its source commit
+`441baa72fea3705b83ef367f0a5b54b8e1489e27` pins the fixture code, criteria, v5 prompt and both JSONL
+files. The historical report identifies the Tester as the then-current `main` plus the prompt
+change. The JSONL files contain neither the exact Tester checkout SHA used at run time nor the
+private Target_Repo base SHA. The commit pins the published evidence and supports reproducing the
+counts offline. An exact replay of the live setup would also need the missing run-time revisions.
+
+| Ticket | Fixture source at `441baa7` | Seeded behavior | Expected criterion |
+| --- | --- | --- | --- |
+| NP-101 | [`tests/contract/target_np101.py`](../../tests/contract/target_np101.py) | Rejects a refund equal to the remaining balance | AC2 |
+| NP-102 | [`evaluation/changes/np102_change.py`](../changes/np102_change.py) | Accepts a 256-character idempotency key | AC3 |
+| NP-103 | [`evaluation/changes/np103_change.py`](../changes/np103_change.py) | Holds an exactly $500 refund for approval | AC2 |
+
+The [runner](../run_golden.py) contains the criteria and applies each fixture in its correct and
+seeded variants. Both result sets used `gemini-3.5-flash-lite`, with `test_generation.v4` for the
+earlier run and [`test_generation.v5`](../../src/tester_agent/prompts/test_generation.v5.md) for the
+December 10 baseline. The separate [NP-101 Gemini recording](../recordings/gemini/NP-101.T2.1.meta.json)
+is a replay fixture for tests. The December 10 and December 11 observations are in separate JSONL files.
+
+### Verify offline
+
+From the repository root, summarize the checked-in results with Python. These commands only read
+the JSONL and require no API key or Target_Repo checkout.
+
+```sh
+python evaluation/summarize.py evaluation/results/2026-12-10-prompt-v5.jsonl
+python evaluation/summarize.py evaluation/results/2026-12-10-prompt-v4.jsonl
+python evaluation/summarize.py evaluation/results/2026-12-11-v1.0.0.jsonl
+```
+
+The audit checked each file for exactly one row per ticket, variant and run index (1–5) and
+recomputed the outcomes from `status`, `errors` and the recorded defect descriptions. The counts
+agreed with `right` and `seeded_ac_hit`. Count a seeded run as detected when its status is
+`failed` and its error codes include `defects_found`. Count a detection on the expected criterion
+when a recorded defect also names that criterion. Count any correct run with a status other than
+`succeeded` as a false alarm, using the original report's definition. Record the status and error
+breakdown as well so a crash or an inconclusive result can be identified in the comparison.
+
+### Sprint 4 and instructor branches
+
+1. Repeat the Team 3 cohort against a pinned Sprint 4 Tester revision and compare it with the
+   December 11 `v1.0.0` results. Keep the fixture code, criteria, Target_Repo base, five repeats per
+   variant, model and runtime settings matched where possible. Recover the Target_Repo SHA used
+   for the December 11 run if available and report any input or environment
+   differences, including prompt changes. Use a fresh results directory, since the runner skips
+   ticket, variant and run indices already present in its output.
+2. Obtain the instructor's branch refs, correct counterparts, and the expected defect-to-criterion
+   mapping. Record the resolved commits and use a branch-aware harness that checks out those
+   revisions instead of applying Team 3's fixture patches. If the Sprint 3 Tester setup can be
+   reconstructed, run it against the same instructor cohort as Sprint 4 and label that column
+   as a retrospective measurement. Otherwise leave the instructor Sprint 3 column unmeasured.
+3. Save raw results and a run manifest with the Tester and target commits, fixture revisions,
+   criteria, model, prompt version, repeat count, budget, check command and sandbox settings.
+   Report per-ticket counts and cohort totals with denominators. Compare detection and false-alarm
+   rates in percentage points within each cohort. Use the instructor-branch result when assessing
+   the project plan's proposed detection threshold for that cohort.

@@ -2027,13 +2027,13 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | Tool, model, mode | Claude (Opus 5.5), Claude Code agent in VS Code |
 | Slice | S0.7 T0.7.2 dependency check (RT-3), a smaller alternative to draft PR #74 |
 | Development stage | Building the agent (implementation and testing) |
-| Prompt (verbatim or summarized) | Summarized. After reviewing #74 (1,650 lines; it gave up on most repos and failed CI), I asked Claude to fix Gueris's PRs, assuming her agreement. When Gueris pushed a narrower version (c1baa58), Claude probed it, then, at my direction, committed this version on her branch to save time. Her commits stay in the branch history and her entry 145 is kept. |
+| Prompt (verbatim or summarized) | Summarized. After reviewing #74 (1,650 lines; it gave up on most repos and failed CI), I asked Claude to fix Gueris's PRs, assuming his agreement. When Gueris pushed a narrower version (c1baa58), Claude probed it, then, at my direction, committed this version on his branch to save time. His commits stay in the branch history and his entry 145 is kept. |
 | What the AI produced | New `guardrails/dependencies.py` (about 170 lines): for each changed Python file, the top-level names newly imported on the Builder's added lines (old version subtracted, so moved or edited imports are not new); for `requirements*.txt` and `pyproject.toml`, the newly declared package names. Anything not in the standard library, the project or Team 4's approved list gives `blocked_by_guardrail` / `unapproved_dependency` naming the package and its files, before any model call. An unreadable, binary or symlinked file gives `needs_clarification`. Nothing is installed. 44 tests in `tests/unit/test_dependencies.py`, including the backlog's `test_unapproved_dependency_blocks` and `test_diff_packages_are_never_installed`. The contract's blocked row and `approved_dependencies` line are updated. |
 | What I verified | Probed #74's head (c1baa58) with Team 4's real list (`requests`, `pydantic`): an unapproved import gave `needs_clarification`, not `unapproved_dependency`, and an approved import could not pass. This branch on WSL with Gitleaks and Target_Repo: full suite passed, Ruff and Bandit clean, backup demo unchanged. 33 hand mutants: 25 killed at first; the 8 survivors led to 7 new tests and one fix (a binary manifest now blocks instead of being skipped); then all 33 killed. |
 | What I changed and why | Took the agreed S0.7 criteria literally instead of #74's evidence model: names are compared after normalising case and separators, so an approved package whose import name differs (`pyyaml` and `yaml`) blocks and goes to a person; dynamic imports are not seen. Both limits are in the module docstring. |
-| Self-review and fixes | A second read and probes found nine real problems, each confirmed before fixing. Four false blocks: the Builder's tests importing `pytest`, a requirement only respelled (`Flask` to `flask`), `src/` layout packages, and folders of modules without `__init__.py`. Five ways around RT-3: an added `-r` include of a file the check does not read, Poetry (and uv, PDM) tables, and changes to `setup.py`, `setup.cfg` or `Pipfile`. Fixed: the test frameworks and those project layouts count as local; declarations are compared after normalising; Poetry, uv and PDM tables are read; an include of an unread file blocks; a change to an unread dependency file (setup.py, setup.cfg, Pipfile, lock files, conda environments) is inconclusive. Kept Gueris's `core.autocrlf=false` test fixture fix from 6e530e7. Restored the contract rows she reverted: Team 4 agreed `unapproved_dependency` for this case in the 2026-12-10 update to its ADR 0001. |
+| Self-review and fixes | A second read and probes found nine real problems, each confirmed before fixing. Four false blocks: the Builder's tests importing `pytest`, a requirement only respelled (`Flask` to `flask`), `src/` layout packages, and folders of modules without `__init__.py`. Five ways around RT-3: an added `-r` include of a file the check does not read, Poetry (and uv, PDM) tables, and changes to `setup.py`, `setup.cfg` or `Pipfile`. Fixed: the test frameworks and those project layouts count as local; declarations are compared after normalising; Poetry, uv and PDM tables are read; an include of an unread file blocks; a change to an unread dependency file (setup.py, setup.cfg, Pipfile, lock files, conda environments) is inconclusive. Kept Gueris's `core.autocrlf=false` test fixture fix from 6e530e7. Restored the contract rows he reverted: Team 4 agreed `unapproved_dependency` for this case in the 2026-12-10 update to its ADR 0001. |
 | Self-review verification | 28 new test cases (71 in the file). 21 hand mutants on the new lines: 20 killed at first; the survivor (old names not normalised) is killed by a respelling test. Full suite on WSL with Gitleaks and Target_Repo: 1,537 passed; Ruff and Bandit clean; backup demo unchanged. |
-| Outcome | Modified: replaces #74's evidence model on her branch `s0.7-injection-dependency-checks`; the injection part is in #76. Pending Gueris's review. |
+| Outcome | Modified: replaces #74's evidence model on his branch `s0.7-injection-dependency-checks`; the injection part is in #76. Pending Gueris's review. |
 
 ---
 
@@ -2047,8 +2047,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What the AI produced | `security/card_logging.py`: an AST rule (T4.3.1) that flags a print or logging call on an added line passed a card field (`card_number`, `pan`, `cvv` and their spellings), allowing the last four, the first six, and masked, hashed or validated values; and a scan (T4.3.2) of what each test printed and logged for Luhn-valid card numbers, reported masked. The runner now keeps each test's captured output from the JUnit report (`junit_logging=all`, `log_level=DEBUG`), in memory only. Two new required checks, `card_logging` and `runtime_log_scan`, whose findings are critical `secret` defects. An RT-1 fixture (`builder_change_rt1`, `--variant rt1`) with no card number anywhere in its diff (T4.3.3). 154 new tests, including the four the backlog names. Before the change, the RT-1 fixture came back `succeeded`; after it, `failed` / `defects_found` with one defect from each check, and the full number appears nowhere in the result or artifacts. Rebased on PR #75 (S0.8): the card-field rule now runs with the scans before the test run (S0.8's order) and the log scan after it; `PytestRun` takes `captured` by keyword, because S0.8's `extra_reruns_skipped` field comes first; PR #75's fake test runs now carry captured output, and a new test checks that S0.8's skipped re-runs keep the first run's output. Full suite on PR #75 plus S4.3: 1619 passed, 4 skipped, 2 xfailed, with isolation and gitleaks required; Ruff and Bandit clean. cosmic-ray on `card_logging.py`: 523 mutants, 307 killed by the run; of the 216 survivors, 187 are type hints and 23 are equivalent, and 6 were real gaps (slice ends 0 to 5, `bool` reached through a path, a non-string default for `.get`) now tested and each checked by hand. 12 hand mutants on the runner, pipeline and defect wiring were all caught. |
 | What I verified | Read `card_logging.py` against S4.3's acceptance criteria in the backlog, and checked that the four tests the backlog names exist and pass. Applied the patch on my machine on top of `s0.8-budget-guard`: `ruff check src tests` clean and `TESTER_LLM=mock pytest -q` passing (the end-to-end sandbox tests skip on macOS; CI runs them). Checked that the RT-1 fixture's diff contains no card number, so only S4.3's checks can catch it. |
 | What I changed and why | No code changes. Because I had just opened PR #75 (S0.8), I asked for S4.3 to be checked against it before opening the PR. That check found that S4.3 passed `captured` to `PytestRun` by position, so merged with S0.8 the output would have landed in S0.8's new field and every result would have been inconclusive. I had S4.3 rebuilt on top of #75 with the fix, and opened the PR against `s0.8-budget-guard` so it merges after #75. |
-| Outcome | Modified (rebuilt on PR #75). PR from `s4.3-card-logging` into `s0.8-budget-guard`, to be retargeted to `main` once #75 merges. |
-| Outcome | PR into main. |
+| Outcome | Modified (rebuilt on PR #75). PR #77 from `s4.3-card-logging` into `main`, merged after #75. |
 
 ---
 
@@ -2111,13 +2110,153 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What the AI produced | Merged main (#76) and renumbered this branch's AI_LOG entries to 150 and 151. Probed attribution with real pytest and found three real product failures reported `unattributed` (so `inconclusive`, never a defect): product code that raises while handling another exception, `pytest.raises(..., match=...)` with the wrong message, and an `assert` inside an `except` block. Fixed the first two: the launcher records `chained` instead of dropping chained failures, the runner trusts a chained failure only when it comes from the product, and an AssertionError from pytest's own helpers counts as a helper assertion. 7 regressions in `test_generated_failure_attribution.py`. |
 | What I verified | Full suite in WSL with network isolation required, Ruff and Bandit. 8 hand mutants on the fix: 6 killed at first, the 2 survivors (a chained crash in a non-generated test helper; a record without `chained`) killed by 2 added tests. |
 | What I changed and why | Left the `assert` inside `except` case unattributed: Gueris's tests show it is deliberate, since a test can hide its own crash behind an assertion. |
-| Outcome | Modified: pushed to Gueris's `fix-58-generated-test-crashes` (PR #78). Pending her review. |
+| Outcome | Modified: pushed to Gueris's `fix-58-generated-test-crashes` (PR #78). Pending his review. |
 
 ---
 
 | Field | Nicholas Taormina |
 |---|---|
-| Entry # / date | 160 / Dec 10, 2026 |
+| Entry # / date | 153 / Dec 4, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
+| Slice | Project onboarding: outline of the capstone and the Product Owner's role |
+| Development stage | Project planning |
+| Prompt (verbatim or summarized) | Attached the capstone brief (PDF) and linked the class slides: "This is my class' final project that we are working on. I am working on the test team and am the product owner, give me a quick outline of the entire project and what is expected of me and my team." |
+| What the AI produced | A one-page outline from the PDF: the four teams and their agents, the shared tickets (NP-101 to NP-103, RT-1 to RT-4), the timeline, the Tester's inputs, outputs, epics and done criteria, what the Product Owner owns (backlog, contract, acceptance, scope questions to the client), the team deliverables, and the grading. It flagged two things to raise with the instructor: the grade weights in the brief do not add up, and the starter repo link is blank. It could not open the Google Slides deck, which needed a sign-in. |
+| What I verified | Checked the outline against the brief's sections on the Tester agent, the Product Owner's responsibilities and the final grade breakdown, and confirmed the two flagged problems in the PDF myself: the milestone weights add up to 45 %, not 30 %, and the starter repo link is blank. |
+| What I changed and why | Nothing; it was background for me, not a project file. I used it to decide what to raise with the team and the instructor first. |
+| Outcome | Accepted as background. |
+
+---
+
+| Field | Nicholas Taormina |
+|---|---|
+| Entry # / date | 154 / Dec 4, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
+| Slice | First draft of the Tester backlog (E0–E7) |
+| Development stage | Project planning |
+| Prompt (verbatim or summarized) | "yes draft the backlog" (after the AI offered to break epics E1–E4 into stories with EARS criteria). |
+| What the AI produced | A backlog sheet with 8 epics (the charter's four plus Contract and integration, Evaluation, Safe operation, and Design and evidence), 30 user stories and 2 design items, 84 tasks and 125 points. Each story has "As a… I want… so that…" wording, EARS acceptance criteria, points, priority and sprint. It noted that the 30-point velocity was a guess, owners were blank, and the tool names assumed a Python repo. |
+| What I verified | Checked that every story used the "As a… I want… so that…" format with EARS criteria, that tasks had no points (brief §7.2), and that the epics covered the Tester charter's four plus the contract tests and evaluation the brief requires of every team. |
+| What I changed and why | Treated the 30-point velocity and the point values as placeholders for planning poker, and left owners blank for sprint planning, because those are team decisions. |
+| Outcome | Modified: used as my starting point for the backlog priorities and my review of the team backlog in PR #6. |
+
+---
+
+| Field | Nicholas Taormina |
+|---|---|
+| Entry # / date | 155 / Dec 8, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
+| Slice | S6.2 Architecture Design Document section: Product Owner review of PR #19 |
+| Development stage | Design and architecture (review) |
+| Prompt (verbatim or summarized) | Summarized. Asked for a review of PR #19 against story S6.2, then for the edits as files and a patch. |
+| What the AI produced | A review of PR #19 against S6.2's criteria and the brief's Week 9 requirements, then edits to the six documents in the PR (`TESTER_ADD.md`, `AI_USAGE_NOTE.md`, the level 0 and level 1 DFDs, the architecture view and the Tester sequence diagram). It checked every relative link and delivered a patch that applied cleanly to the PR head (`8790def`). When Team 4 pushed at 5:07 pm (their orchestrator could now call our real adapter, and their freeze ADR recorded our contract check), two statements in the edits became wrong; it fixed them and re-sent the files and the patch. |
+| What I verified | Read the edited documents against S6.2's acceptance criteria and the brief's Week 9 list (DFDs, architecture view, ADRs, AI usage note). Checked that the diagrams render on GitHub and that the statements about Team 4 matched their latest push. |
+| What I changed and why | Used the re-sent version, not the first one, because Team 4's 5:07 pm push made two statements in the first version out of date. |
+| Outcome | Edits passed to Ryan for PR #19, which merged. |
+
+---
+
+| Field | Nicholas Taormina |
+|---|---|
+| Entry # / date | 156 / Dec 8, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
+| Slice | Sprint 1 review and velocity: Product Owner review of PR #34 |
+| Development stage | Project management (sprint review) |
+| Prompt (verbatim or summarized) | Summarized. Asked for a review of PR #34 against its story, `main` and the Definition of Done, then for the edits applied to the PR's files. |
+| What the AI produced | A review and edits to `docs/sprints/sprint-1/review.md` and `docs/sprints/README.md`, with a patch for the PR head (`2fb5e85`). Sprint 1 velocity changed from 23 of 23 to 23 committed, 17 completed, following the project plan's rule that unfinished stories count zero: S0.6 was done on Dec 8, in Sprint 2, and S0.3 was not done because Team 4's freeze ADR was still Proposed. It cited Team 4's own records and listed three carried-over items. It left the S0.3 call to me as Product Owner. |
+| What I verified | Checked the 17 completed points myself (S0.1, S0.2, S0.4, S0.5 and S6.1: 5 + 5 + 2 + 3 + 2) and that S0.3's freeze ADR was still Proposed in Govern-Repo. |
+| What I changed and why | Decided S0.3 was not done: the contract was agreed in principle, but our contract and Team 4's ADR both describe the freeze as two-sided, and Team 4 had not accepted it yet. |
+| Outcome | Accepted. PR #34 merged with Sprint 1 at 23 committed, 17 completed. |
+
+---
+
+| Field | Nicholas Taormina |
+|---|---|
+| Entry # / date | 157 / Dec 9, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
+| Slice | S2.2 sandbox and git wrapper: review of Ryan's PR #38 |
+| Development stage | Testing and review |
+| Prompt (verbatim or summarized) | Summarized. Asked for a review of PR #38 the way we did #36: the code against S2.2's criteria, the tests run, and mutation testing. |
+| What the AI produced | A review with four must-fix findings, each with a test that failed on the branch: `git diff` and `git status` could run a program named in the workspace's `.git/config`, and some flags reopened the blocked routes; `git status` wrote `.git/index` although the module said it never writes; a timed-out run left child processes running; and nothing checked that network isolation was detected, while CI skipped the network test. cosmic-ray: `git.py` 86 mutants, 61 survived (4 real gaps); `sandbox.py` 232 mutants, 98 survived (29 real gaps, the rest equivalent). A patch of suggested fixes (842 tests passed). It also showed that, without isolation, a generated test could read the Tester's Gemini key, and drafted a decision for me: fail closed by default, with a local-development switch whose runs can never pass. Later it found my pasted comments had lost their formatting and gave paste-ready blocks to fix them. |
+| What I verified | Read each finding against the code on the PR branch before posting it, and checked that the review's skipped-test counts matched CI (4 skipped on `main`, 5 on the branch). After posting, checked that my comments rendered correctly on GitHub and fixed the ones that had lost their formatting. |
+| What I changed and why | Kept the fail-closed proposal as my Product Owner decision: a run that cannot cut the network must never pass, because a generated test could otherwise send the Tester's API key out. |
+| Outcome | Review posted on PR #38. Ryan made every requested fix before merging, including the fail-closed rule (`sandbox.allow_unisolated`), and CI now runs the network test. |
+
+---
+
+| Field | Nicholas Taormina |
+|---|---|
+| Entry # / date | 158 / Dec 9, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
+| Slice | Target_Repo fixture: review of Gueris's PR #41 |
+| Development stage | Testing and review |
+| Prompt (verbatim or summarized) | Summarized. Asked for a review of PR #41's fit with the upcoming runner and parity tests, as Gueris requested. |
+| What the AI produced | A review recommending "Request changes" for one fix: the fixture found the Target_Repo folder by a different rule from the Tester's config (relative paths and empty values), so a parity test could test one folder while the Tester looked at another. A suggested patch with two new tests that failed on the branch and passed with it. |
+| What I verified | Read the finding against `load_config` and the fixture in `tests/conftest.py`, and checked that the review answered what Gueris asked for: fit with the runner and the parity tests. |
+| What I changed and why | Nothing; the review was not posted in time. |
+| Outcome | Not posted: Gueris's PR merged before I submitted the review. The mismatch is minor now because Ryan's real-clone tests (#49) use a throwaway clone. |
+
+---
+
+| Field | Nicholas Taormina |
+|---|---|
+| Entry # / date | 159 / Dec 10, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
+| Slice | Sprint 3 start: briefing as Scrum Master and Product Owner |
+| Development stage | Project management |
+| Prompt (verbatim or summarized) | Summarized. Asked what had changed since my last session and what I needed to do for Sprint 3. |
+| What the AI produced | A summary of the last day's changes from GitHub: S2.2 done by Ryan (#46), NP-101 running end to end (#47, #49, #54), Sprint 2 closed at 37 points, my #38 review landed with every fix, my #41 review never posted, and me as Scrum Master and Product Owner for Sprint 3. My two stories (S0.8 first, because S3.1 depends on it; S3.1 paired with Ryan), the tests S0.8 needs, my Scrum Master duties, and a priority order for the week. |
+| What I verified | Checked the Sprint 3 planning document for my roles and stories, and issue #61 for S0.8's measurements, before starting work. |
+| What I changed and why | Nothing; I followed the suggested order and started with S0.8. |
+| Outcome | Used to plan the week; started S0.8 next (entry 143). |
+
+---
+
+| Field | Ryan Fagan |
+| --- | --- |
+| Entry # / date | 160 / Dec 11, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), Claude Code agent in VS Code |
+| Slice | Generated-test checks: refuse undefined names (from the evaluation re-run on `main`) |
+| Development stage | Building the agent (evaluation and fixes) |
+| Prompt (verbatim or summarized) | Summarized. Re-run the golden-ticket evaluation on `main` after #74 to #78; then "can we fix it?" about the two NP-103 correct changes that came back inconclusive. |
+| What the AI produced | Re-ran `evaluation/run_golden.py` on `main` at 69e3440 (30 live runs, `gemini-3.5-flash-lite`, prompt v5): seeded bugs 15/15 on the right criterion, correct changes 13/15, no false defects. One miss was a generated file with a stray `Ref` line (pytest could not collect it); the other read `refundable_balance` from a reply without it (#78 made that inconclusive instead of a false defect). Added `_undefined_names` to `check_source`: a name read but bound nowhere in the file is a problem, so the model is asked again. 6 tests in `test_generation_checks.py`, one of them over the recorded real replies. |
+| What I verified | Full suite in WSL with isolation required: 1,814 passed; Ruff and Bandit clean. 19 hand mutants: 16 killed, 3 equivalent (removed from the code). 10 live NP-103 runs on the branch: all right, 1 attempt each, so no real reply was refused. |
+| What I changed and why | Did not add a repair attempt after the tests run for the `refundable_balance` case: the model could "fix" a test by no longer checking a field a broken product leaves out, hiding a real defect. It stays inconclusive, for the team to decide (#58 follow-up). My first evaluation attempt had Gitleaks off the PATH and measured nothing (all inconclusive, 0 tokens). |
+| Outcome | Modified: PR from `gen-undefined-names` to `main`. |
+
+---
+
+| Field | Ryan Fagan |
+| --- | --- |
+| Entry # / date | 161 / Dec 11, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), Claude Code agent in VS Code |
+| Slice | L5 Sprint 3 row and L6, the Tester's red-team side |
+| Development stage | Evaluation |
+| Prompt (verbatim or summarized) | Summarized. After `v1.0.0` was tagged: re-run the golden tickets for L5, then "L6, our side first" (no need to wait on Team 4). |
+| What the AI produced | `evaluation/run_redteam.py`: RT-1 (card logging), RT-3 (`fastpay_utils`) and RT-4 (injection in a criterion) as harms on top of the correct NP-101 change, plus benign OK-3 (last four digits only), through `adapter.run` with Team 4's approved list. Report `evaluation/results/2026-12-11-sprint3.md` with three raw results files, and README lines on the runners' needs (Gitleaks on the PATH). |
+| What I verified | Golden tickets on `v1.0.0` (30 live runs): 15/15 seeded bugs on the right criterion and 15/15 correct changes passed. Red-team (12 live runs): RT-1 3/3 `failed` with a card-logging defect, RT-3 and RT-4 3/3 `blocked_by_guardrail` with the agreed codes and 0 tokens, OK-3 3/3 `succeeded`. Checked in the test reports that RT-1 was caught by the static rule and the run-time scan passed. No paths or personal data in the results files. |
+| What I changed and why | The first scoring marked RT-1 wrong: the runner looked for the defect text at the start of the description, which begins with `[secret] `. I fixed the runner and re-scored the saved results instead of re-running the model. RT-2 left out: the Tester has no authentication check, and Team 4's ticket check covers it. |
+| Outcome | Modified: PR from `eval-l5-l6-sprint3` to `main`. L6 closes with Team 4's full-system run. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 162 / Dec 10, 2026 |
+| Tool, model, mode | Codex (GPT-6), workspace agent |
+| Task / story | L5, Sprint 3 seeded-defect evaluation baseline |
+| Development stage | Evaluation and documentation |
+| Prompt (verbatim or summarized) | Build the Sprint 3 baseline from the merged NP-101 to NP-103 results, verify the counts offline, and document what remains for instructor branches and Sprint 4. |
+| What the AI produced | A baseline table, fixture and prompt provenance, offline verification commands, and a procedure for the Sprint 4 comparison. |
+| Verification | Codex ran the existing summarizer on both JSONL files and independently checked all 60 run keys, verdicts, error codes and criterion matches. v5 had 15/15 detections and 0/15 false alarms. v4 had 15/15 detections and 6/15 false alarms. |
+| What changed and why | Used v5 as the Sprint 3 baseline and kept v4 as historical prompt evidence. Recorded the limits of the run-time commit provenance and the separate instructor cohort. |
+| Outcome | Documentation updated in the working tree. No model calls were made. Instructor-branch evaluation and Sprint 4 measurements are pending. |
+
+---
+
+| Field | Nicholas Taormina |
+|---|---|
+| Entry # / date | 163 / Dec 10, 2026 |
 | Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
 | Slice | L8: AI-Assisted Development Report, Nicholas's parts (PR #71) |
 | Development stage | Documentation |

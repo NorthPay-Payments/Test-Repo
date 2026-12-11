@@ -88,7 +88,7 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 | --- | --- | --- |
 | T0.3.1 | ~~Write `TESTER_CONTRACT.md` v0.1~~ Done 2026-12-04, aligned with Team 4's `contract.py` | Review by Team 4 |
 | T0.3.2 | ~~Take the 5 open questions in `TESTER_CONTRACT.md` §6 to Team 4 at the Scrum of Scrums; record the answers~~ Done 2026-12-05: all 5 answered, and the contract frozen as v1.0 with Team 4 | Contract and ADR-0005 updated |
-| T0.3.3 | Publish sample inputs and outputs for Team 4's mock Tester | Samples pass `test_output_samples_are_valid` |
+| T0.3.3 | ~~Publish sample inputs and outputs for Team 4's mock Tester~~ Done 2026-12-08: `contracts/samples/`. ADR 0001 accepted 2026-12-10; tagged `v1.0.0` | Samples pass `test_output_samples_are_valid` |
 
 ### S0.4 Load trusted configuration (2 pts) · E0
 
@@ -515,6 +515,7 @@ Added 2026-12-10 from decisions at Sprint 3 planning (`docs/sprints/sprint-3/pla
 - **L4, Gemini vs Ollama:** Gemini already works end to end through Team 4's manager. ADR-0003's Ollama columns stay unmeasured, and the ADR says so.
 - **L7, NP-104 webhooks:** a stretch goal from the start. The time goes to measuring NP-101 to NP-103 instead (L5, #60).
 - **S3.1, changed-line mutation testing (8 pts):** not in the Tester's "Done when" (seeded defects caught, and failures, flaky results and coverage gaps reported apart), which the evaluation run now meets (15/15). Under #59's rule a surviving mutant would turn a correct change into `needs_clarification`, a demo risk built this late. The time goes to the graded documents instead. The check stays in the report as optional and `not_run`, and its pre-written tests stay skipped.
+- **Retrying after a generated test crashes in its own code (cut 2026-12-11, #58 follow-up):** in the evaluation re-run on `main` (#80), one correct NP-103 change came back `inconclusive` because a generated test read `refundable_balance` from a reply that does not carry it. #78 already reports this as `inconclusive`, never as a defect, and it happened in 1 of 15 correct runs. A retry fed with the traceback could let the model drop a check that a broken product fails, and it is in no grading item. The crash stays `inconclusive`.
 
 ## Open questions for the Product Owner
 1. ~~Should the changed-line coverage threshold be 80 % or 90 %? (S2.3)~~ **Answered (Nicholas, Dec 4):** 80 %, and falling below it is `inconclusive`, not `fail`.
