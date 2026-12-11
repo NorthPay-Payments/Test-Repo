@@ -1,30 +1,35 @@
 # Sprint 3 retrospective
 
-Template prepared 2026-12-11 by Ryan Fagan. **The answers are the team's to write**; the suggested topics below are facts from the repository to start the discussion. Facilitator: Nicholas Taormina (Scrum Master, Sprint 3).
+Draft written 2026-12-11 by Ryan Fagan from the suggested topics below, for the team to confirm or change. Facilitator: Nicholas Taormina (Scrum Master, Sprint 3).
 
 ## Start
 
-- **[TEAM]**
+- **Merge each story when it is done,** not at the end of the sprint. Small pull requests merged the same day surface integration problems while there is still time to fix them.
+- **Keep the board current as work happens:** move an item when its pull request opens and again when it merges. Until 2026-12-11 the board held only the four epics.
+- **Say who is editing a shared document before starting.** #87 and #88 both rewrote the diagrams and the ADD and both took AI_LOG entry 166.
 
 ## Stop
 
-- **[TEAM]**
+- **Merging everything in one burst.** Sprint 2's retro said this too, and it happened again: 25 pull requests in one night.
+- **Rebuilding sprint records after the fact.** The board, this review and this retro were all filled in at the end from pull requests.
 
 ## Continue
 
-- **[TEAM]**
+- **Mutation testing on decision-logic pull requests.** It found 14 real gaps in S0.8 and 6 in S4.3, each killed with a test.
+- **Cutting early.** Cutting S3.1 on the first day let every other committed story finish.
+- **Claiming only what we measured.** The 15/15 result is stated as Team 3's own fixtures, and the full three-agent run as not finished.
 
 ## One improvement for the next sprint
 
-- **Improvement:** **[TEAM]**
-- **Owner:** **[TEAM]**
-- **Measure:** **[TEAM]**
+- **Improvement:** keep the Test-Agent board current: each item moves when its pull request opens and when it merges.
+- **Owner:** Ryan Fagan (Scrum Master, Sprint 4)
+- **Measure:** at the Sprint 4 review, every merged story is Done on the board with no catch-up edits that day.
 
 ## Follow-up on Sprint 2's improvement
 
 Sprint 2's improvement: before telling another team to install or reinstall, run NP-101 (correct and seeded change) through a fresh `pip install` and `adapter.run` on a copy of Target_Repo. Measure: in Sprint 3, no bug reported by another team that this run would have caught.
 
-- **Did it work? [TEAM]**
+- **Did it work? Partly.** No other team reported a Tester bug in Sprint 3 that this run would have caught. But we did not run the fresh `pip install` before tagging `v1.0.0`: the evaluation ran from the source tree. Before the final demo, run it once from a fresh install.
 
 ## Suggested topics
 
