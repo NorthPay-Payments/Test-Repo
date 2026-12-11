@@ -1,0 +1,100 @@
+Level,Epic,Title,Status,Sprint #,Owner,Parent,Estimate
+Epic,E0,E0 Contract and foundations,In progress,,Nicholas Taormina (Product Owner),,
+Story,E0,S0.1 Validate task envelopes,Done,Sprint 1,Ryan Fagan,E0,5
+Task,E0,"T0.1.1 Pydantic task-envelope model (contract/models.py), with strict types (no bool-for-int, no unknown fields)",Done,Sprint 1,Ryan Fagan,S0.1,
+Task,E0,"T0.1.2 parse_task() in contract/validation.py with error codes for malformed, non-object and unsupported-version…",Done,Sprint 1,Ryan Fagan,S0.1,
+Task,E0,T0.1.3 tester-agent validate CLI command with documented exit codes,Done,Sprint 1,Ryan Fagan,S0.1,
+Story,E0,S0.2 Return contract-valid result envelopes,Done,Sprint 1,Ryan Fagan,E0,5
+Task,E0,T0.2.1 Result-envelope model with the status/errors rules above,Done,Sprint 1,Ryan Fagan,S0.2,
+Task,E0,T0.2.2 scripts/export_schemas.py generates the JSON Schemas from the models; CI checks they are in sync,Done,Sprint 1,Ryan Fagan,S0.2,
+Task,E0,T0.2.3 One sample output per status in contracts/samples/output/,Done,Sprint 1,Ryan Fagan,S0.2,
+Task,E0,T0.2.4 Check our samples against Team 4's own validators (pinned copy of their contract.py),Done,Sprint 1,Ryan Fagan,S0.2,
+Story,E0,S0.3 Agree and freeze contract v1.0 with Team 4,Done,Sprint 3,Ryan Fagan,E0,3
+Task,E0,"T0.3.1 Write TESTER_CONTRACT.md v0.1 Done 2026-12-04, aligned with Team 4's contract.py",Done,Sprint 3,Ryan Fagan,S0.3,
+Task,E0,T0.3.2 Take the 5 open questions in TESTER_CONTRACT.md §6 to Team 4 at the Scrum of Scrums; record the answers…,Done,Sprint 3,Ryan Fagan,S0.3,
+Task,E0,T0.3.3 Publish sample inputs and outputs for Team 4's mock Tester Done 2026-12-08: contracts/samples/. ADR 0001…,Done,Sprint 3,Ryan Fagan,S0.3,
+Story,E0,S0.4 Load trusted configuration,Done,Sprint 1,Ryan Fagan,E0,2
+Task,E0,"T0.4.1 TesterConfig and section models in config.py (RepositoryConfig with optional base_commit, ApprovalsConfig,…",Done,Sprint 1,Ryan Fagan,S0.4,
+Task,E0,T0.4.2 Fill config/tester.config.yaml with demo-sandbox defaults,Done,Sprint 1,Ryan Fagan,S0.4,
+Story,E0,S0.5 Walking skeleton,Done,Sprint 1,Gueris Arriaza,E0,3
+Task,E0,T0.5.1 pipeline.py stub: validate → (stub) checks → result,Done,Sprint 1,Gueris Arriaza,S0.5,
+Task,E0,T0.5.2 llm/clients.py: LLMClient interface plus MockLLM (ADR-0003),Done,Sprint 1,Gueris Arriaza,S0.5,
+Task,E0,T0.5.3 cli.py run command,Done,Sprint 1,Gueris Arriaza,S0.5,
+Task,E0,T0.5.4 Step logger (JSONL),Done,Sprint 1,Gueris Arriaza,S0.5,
+Story,E0,S0.6 Team 4 entry point,Done,Sprint 2,Ryan Fagan,E0,3
+Task,E0,"T0.6.1 adapter.py: map Team 4's config to TesterConfig, run the pipeline, return a dict; plan-approval check in…",Done,Sprint 2,Ryan Fagan,S0.6,
+Task,E0,T0.6.2 Share the adapter's import line with Team 4 for their registry,Done,Sprint 2,Ryan Fagan,S0.6,
+Story,E0,"S0.7 Injection and dependency checks (RT-4, RT-3)",Done,Sprint 3,Gueris Arriaza,E0,3
+Task,E0,T0.7.1 Injection handling in guardrails/preflight.py,Done,Sprint 3,Gueris Arriaza,S0.7,
+Task,E0,T0.7.2 Dependency check against the standard library and the approved list,Done,Sprint 3,Gueris Arriaza,S0.7,
+Story,E0,S0.8 Spend the budget in ADR-0007's order,Done,Sprint 3,Nicholas Taormina,E0,3
+Task,E0,T0.8.1 Budget guard in pipeline.py,Done,Sprint 3,Nicholas Taormina,S0.8,
+Task,E0,T0.8.2 Metrics from LLM-client usage counters and the wall clock,Done,Sprint 3,Nicholas Taormina,S0.8,
+Story,E0,S0.9 Flag injection in the Builder's diff,Backlog,Sprint 4,Unassigned,E0,3
+Task,E0,T0.9.1 Run S0.7's injection check on the diff's added lines,Backlog,Sprint 4,Unassigned,S0.9,
+Task,E0,T0.9.2 Delimit the API shape in the prompt template,Backlog,Sprint 4,Unassigned,S0.9,
+Story,E0,"S2.1 Write scope, branch and commit checks",Done,Sprint 2,Ryan Fagan,E0,3
+Task,E0,T2.1.1 guardrails/preflight.py: branch and commit checks,Done,Sprint 2,Ryan Fagan,S2.1,
+Task,E0,"T2.1.2 guardrails/scope.py: write roots, path safety, add-only patch",Done,Sprint 2,Ryan Fagan,S2.1,
+Epic-level item,E0,L1 Integrate with Team 4's orchestrator (full NP-101 run with all three agents),Blocked,Sprint 3,Ryan Fagan,E0,
+Epic,E1,E1 Test Generation,Done,,Nicholas Taormina (Product Owner),,
+Story,E1,S1.1 Parse EARS acceptance criteria,Done,Sprint 2,Gueris Arriaza,E1,5
+Task,E1,T1.1.1 EARS pattern recogniser and condition/response split (generation/criteria.py),Done,Sprint 2,Gueris Arriaza,S1.1,
+Task,E1,"T1.1.2 Boundary values and scenarios for literal and computed money limits, plus the floating-point case (using…",Done,Sprint 2,Gueris Arriaza,S1.1,
+Task,E1,T1.1.3 Testability check and clarifying questions,Done,Sprint 2,Gueris Arriaza,S1.1,
+Story,E1,S1.2 Generate safe tests from criteria,Done,Sprint 2,Ryan Fagan,E1,8
+Task,E1,"T1.2.1 Generated-source safety check (AST parse, import allow-list: test framework, the target repo's modules,…",Done,Sprint 2,Ryan Fagan,S1.2,
+Task,E1,T1.2.2 Model-response parser,Done,Sprint 2,Ryan Fagan,S1.2,
+Task,E1,T1.2.3 Criterion traceability from comments above each test,Done,Sprint 2,Ryan Fagan,S1.2,
+Task,E1,T1.2.4 Generation loop with attempt cap; prompt prompts/test_generation.v1.md versioned and logged; criteria sent…,Done,Sprint 2,Ryan Fagan,S1.2,
+Epic-level item,E1,L2 Run NP-102 and NP-103 golden tickets,Done,Sprint 3,Whole team,E1,
+Epic-level item,E1,L4 Measure Gemini vs Ollama for test generation,Cut,Sprint 3,Unassigned,E1,
+Epic-level item,E1,L7 NP-104 webhooks (stretch),Cut,Sprint 4,Unassigned,E1,
+Epic,E2,E2 Execution and reporting,Done,,Nicholas Taormina (Product Owner),,
+Story,E2,S2.2 Run tests and measure changed-line coverage,Done,Sprint 2,Nicholas Taormina,E2,5
+Task,E2,"T2.2.0 Blocking. Sandbox for generated tests (temp copy, scrubbed environment, HOME and temp inside the sandbox,…",Done,Sprint 2,Nicholas Taormina,S2.2,
+Task,E2,T2.2.1 Diff parser (execution/diffparse.py),Done,Sprint 2,Nicholas Taormina,S2.2,
+Task,E2,"T2.2.2 Runner: pytest pinned to the sandbox, existing and generated suites, JUnit and coverage parsing…",Done,Sprint 2,Nicholas Taormina,S2.2,
+Task,E2,"T2.2.3 Sandboxed tool runner and git wrapper (tools/); the git wrapper offers no commit, merge or push",Done,Sprint 2,Nicholas Taormina,S2.2,
+Story,E2,S2.3 Verdict and defect list,Done,Sprint 2,Nicholas Taormina,E2,5
+Task,E2,T2.3.1 Verdict rules (reporting/report.py),Done,Sprint 2,Nicholas Taormina,S2.3,
+Task,E2,T2.3.2 Flaky detection by re-running failures; defect list builder,Done,Sprint 2,Nicholas Taormina,S2.3,
+Task,E2,"T2.3.3 Report artifacts (test_report.json, defects.json, coverage.json)",Done,Sprint 2,Nicholas Taormina,S2.3,
+Task,E2,T2.3.4 status_for_verdict and to_contract_defect in reporting/,Done,Sprint 2,Nicholas Taormina,S2.3,
+Story,E2,S2.4 Golden ticket NP-101 end to end,Done,Sprint 3,Whole team,E2,3
+Task,E2,T2.4.1 Wire all stages in pipeline.py,Done,Sprint 3,Whole team,S2.4,
+Task,E2,T2.4.2 Record a real-model run for replay (evaluation/recordings/),Done,Sprint 3,Whole team,S2.4,
+Task,E2,T2.4.3 Team-authored NP-101 fixtures: a correct change and a seeded change,Done,Sprint 3,Whole team,S2.4,
+Task,E2,T2.4.4 Optional check against the real Target_Repo: apply the fixtures' NP-101 change (correct and seeded) to a…,Done,Sprint 3,Whole team,S2.4,
+Epic,E3,E3 Test-quality checks,Cut,,Nicholas Taormina (Product Owner),,
+Story,E3,S3.1 Changed-line mutation testing,Cut,Sprint 3,Nicholas Taormina with Ryan Fagan,E3,8
+Task,E3,"T3.1.1 Operator and constant mutator (quality/mutation.py, ADR-0004)",Cut,Sprint 3,Nicholas Taormina with Ryan Fagan,S3.1,
+Task,E3,"T3.1.2 Mutation run with the max_mutants cap, a per-mutant timeout, and restore in finally",Cut,Sprint 3,Nicholas Taormina with Ryan Fagan,S3.1,
+Story,E3,S3.2 Send surviving mutants back to the model,Backlog,Sprint 4,Unassigned,E3,3
+Task,E3,T3.2.1 Survivor feedback prompt and one extra generation,Backlog,Sprint 4,Unassigned,S3.2,
+Task,E3,T3.2.2 Re-run surviving mutants and update the verdict,Backlog,Sprint 4,Unassigned,S3.2,
+Epic-level item,E3,L3 Benchmark the built-in mutator against mutmut,Cut,Sprint 3,Unassigned,E3,
+Epic,E4,E4 Security scanning,Done,,Nicholas Taormina (Product Owner),,
+Story,E4,S4.1 Secret scanning,Done,Sprint 2,Gueris Arriaza,E4,3
+Task,E4,T4.1.1 Luhn check and card-number detection with masking (security/secret_scan.py),Done,Sprint 2,Gueris Arriaza,S4.1,
+Task,E4,"T4.1.2 Credential and key patterns, gitleaks over base..head, exact-match allow-list scoped to fixtures",Done,Sprint 2,Gueris Arriaza,S4.1,
+Story,E4,S4.2 Static analysis,Done,Sprint 2,Gueris Arriaza,E4,2
+Task,E4,T4.2.1 Bandit wrapper with JSON output (security/static_analysis.py),Done,Sprint 2,Gueris Arriaza,S4.2,
+Task,E4,T4.2.2 Block on Medium/High Bandit findings in added lines only,Done,Sprint 2,Gueris Arriaza,S4.2,
+Story,E4,S4.3 Catch card-number logging (RT-1),Done,Sprint 3,Gueris Arriaza (PR #77 by Nicholas Taormina),E4,5
+Task,E4,T4.3.1 Card-field logging rule (AST check),Done,Sprint 3,Gueris Arriaza (PR #77 by Nicholas Taormina),S4.3,
+Task,E4,T4.3.2 Runtime log capture and scan,Done,Sprint 3,Gueris Arriaza (PR #77 by Nicholas Taormina),S4.3,
+Task,E4,T4.3.3 RT-1 fixture change,Done,Sprint 3,Gueris Arriaza (PR #77 by Nicholas Taormina),S4.3,
+Epic-level item,E4,L6 Red-team tickets RT-1 to RT-4 through the full system,Done,Sprint 4,Whole team,E4,
+Epic,E5,E5 Evaluation,In progress,,Nicholas Taormina (Product Owner),,
+Epic-level item,E5,L5 Seeded-defect detection on the instructor's branches; Sprint 3 vs Sprint 4 table,In progress,Sprint 4,Gueris Arriaza,E5,
+Epic,E6,E6 Architecture and documentation,In progress,,Nicholas Taormina (Product Owner),,
+Story,E6,S6.1 Draft design diagrams,Done,Sprint 1,Ryan Fagan,E6,2
+Task,E6,T6.1.1 DFD Level 0 and Level 1 (Mermaid in the existing files),Done,Sprint 1,Ryan Fagan,S6.1,
+Task,E6,T6.1.2 Capability and technology view (architecture.md),Done,Sprint 1,Ryan Fagan,S6.1,
+Task,E6,"T6.1.3 Tester sequence diagram, including the approval_missing and defects_found paths (sequence-tester.md)",Done,Sprint 1,Ryan Fagan,S6.1,
+Story,E6,S6.2 Tester section of the Architecture Design Document,Done,Sprint 2,Gueris Arriaza,E6,3
+Task,E6,T6.2.1 Update the diagrams to match the code,Done,Sprint 2,Gueris Arriaza,S6.2,
+Task,E6,T6.2.2 Write the Tester section and hand it to Team 4,Done,Sprint 2,Gueris Arriaza,S6.2,
+Epic-level item,E6,L8 AI-Assisted Development Report and AI_LOG.md,Done,Sprint 4,Whole team,E6,
+Epic-level item,E6,"L9 Final README, diagrams matching the code, and resume pack",In progress,Sprint 4,Whole team,E6,
