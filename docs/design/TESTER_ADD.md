@@ -78,7 +78,7 @@ Team 4 records the plan approval and passes it in trusted config; the Tester che
 
 ## 10. Verdict and contract
 
-The [Tester contract](../../contracts/TESTER_CONTRACT.md) is v1.0 as a document; envelopes keep `contract_version` "0.1". Team 4's ADR 0001 is still Proposed, pending the freeze agreement (S0.3). Under ADR-0005:
+The [Tester contract](../../contracts/TESTER_CONTRACT.md) is v1.0 as a document; envelopes keep `contract_version` "0.1". Team 4 accepted ADR 0001 on 2026-12-10, and the repository is tagged `v1.0.0` at the freeze (S0.3). Under ADR-0005:
 
 | Situation | Status / first error | Team 4 routing |
 | --- | --- | --- |
@@ -104,10 +104,9 @@ About 1,400 automated tests: unit, contract (schemas and samples, all four statu
 
 ## 14. Limitations and open items
 
-1. Contract freeze: Team 4 to accept ADR 0001; then tag `v1.0.0` (S0.3).
-2. A crash in a generated test's own code is still reported as a product defect (#58); prompt v5 made it rarer, but the code cannot yet tell the two apart.
-3. Evaluation used Team 3's own seeded changes, not the instructor's branches or Team 2's Builder (L5 stays open).
-4. The sandbox needs Linux or WSL2 for network isolation; elsewhere the Tester refuses to run generated tests.
+1. A crash in a generated test's own code is reported `inconclusive`, never as a product defect (#58, #78); the Tester does not ask the model to repair it after the run (cut, see the backlog).
+2. Evaluation used Team 3's own seeded changes, not the instructor's branches or Team 2's Builder (L5 stays open).
+3. The sandbox needs Linux or WSL2 for network isolation; elsewhere the Tester refuses to run generated tests.
 
 ## 15. References
 
