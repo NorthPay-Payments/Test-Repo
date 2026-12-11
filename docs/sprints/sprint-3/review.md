@@ -1,6 +1,6 @@
 # Sprint 3 review
 
-Draft prepared 2026-12-11 by Ryan Fagan for the Scrum Master (Nicholas Taormina) to edit. The points and pull requests come from the repository. Lines marked **[TEAM]** need what only the team knows: what was shown at the milestone demo and the feedback given there.
+Draft prepared 2026-12-11 by Ryan Fagan for the Scrum Master (Nicholas Taormina) to edit. The points and pull requests come from the repository. What was shown at the milestone demo and the feedback given there were not recorded at the time, and the review says so (updated 2026-12-11).
 
 ## Sprint goal
 
@@ -47,13 +47,13 @@ From the [Sprint 3 evaluation](../../../evaluation/results/2026-12-11-sprint3.md
 
 ## What we showed
 
-- **[TEAM: what was shown at the Week 12 milestone demo, and by whom.]**
+- Not recorded. Nobody wrote down at the time what was shown at the Week 12 milestone demo or who presented, and this review was written afterwards (2026-12-11), so it does not reconstruct it. What existed to show is listed under "Measured this sprint" above.
 
 ## Feedback received
 
 - **Team 4 (Kiefer), 2026-12-10:** ADR 0001 accepted, so the contract could be tagged `v1.0.0` (#81).
 - **Team 4 (Kiefer), 2026-12-10:** the full-system red-team run blocked all four tickets at intake, as expected, and he cannot yet get all three agents to `done` because of open issues with the other teams (#86).
-- **[TEAM: feedback from the instructor or other teams at the milestone demo.]**
+- Feedback given at the milestone demo itself was not recorded. The two items above are the only feedback with a written source.
 
 ## Carry forward to Sprint 4
 
