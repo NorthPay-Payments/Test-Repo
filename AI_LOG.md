@@ -2098,3 +2098,101 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Full suite in WSL with network isolation required, Ruff and Bandit. 8 hand mutants on the fix: 6 killed at first, the 2 survivors (a chained crash in a non-generated test helper; a record without `chained`) killed by 2 added tests. |
 | What I changed and why | Left the `assert` inside `except` case unattributed: Gueris's tests show it is deliberate, since a test can hide its own crash behind an assertion. |
 | Outcome | Modified: pushed to Gueris's `fix-58-generated-test-crashes` (PR #78). Pending her review. |
+
+---
+
+| Field | Nicholas Taormina |
+|---|---|
+| Entry # / date | 153 / Dec 4, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
+| Slice | Project onboarding: outline of the capstone and the Product Owner's role |
+| Development stage | Project planning |
+| Prompt (verbatim or summarized) | Attached the capstone brief (PDF) and linked the class slides: "This is my class' final project that we are working on. I am working on the test team and am the product owner, give me a quick outline of the entire project and what is expected of me and my team." |
+| What the AI produced | A one-page outline from the PDF: the four teams and their agents, the shared tickets (NP-101 to NP-103, RT-1 to RT-4), the timeline, the Tester's inputs, outputs, epics and done criteria, what the Product Owner owns (backlog, contract, acceptance, scope questions to the client), the team deliverables, and the grading. It flagged two things to raise with the instructor: the grade weights in the brief do not add up, and the starter repo link is blank. It could not open the Google Slides deck, which needed a sign-in. |
+| What I verified | Checked the outline against the brief's sections on the Tester agent, the Product Owner's responsibilities and the final grade breakdown, and confirmed the two flagged problems in the PDF myself: the milestone weights add up to 45 %, not 30 %, and the starter repo link is blank. |
+| What I changed and why | Nothing; it was background for me, not a project file. I used it to decide what to raise with the team and the instructor first. |
+| Outcome | Accepted as background. |
+
+---
+
+| Field | Nicholas Taormina |
+|---|---|
+| Entry # / date | 154 / Dec 4, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
+| Slice | First draft of the Tester backlog (E0–E7) |
+| Development stage | Project planning |
+| Prompt (verbatim or summarized) | "yes draft the backlog" (after the AI offered to break epics E1–E4 into stories with EARS criteria). |
+| What the AI produced | A backlog sheet with 8 epics (the charter's four plus Contract and integration, Evaluation, Safe operation, and Design and evidence), 30 user stories and 2 design items, 84 tasks and 125 points. Each story has "As a… I want… so that…" wording, EARS acceptance criteria, points, priority and sprint. It noted that the 30-point velocity was a guess, owners were blank, and the tool names assumed a Python repo. |
+| What I verified | Checked that every story used the "As a… I want… so that…" format with EARS criteria, that tasks had no points (brief §7.2), and that the epics covered the Tester charter's four plus the contract tests and evaluation the brief requires of every team. |
+| What I changed and why | Treated the 30-point velocity and the point values as placeholders for planning poker, and left owners blank for sprint planning, because those are team decisions. |
+| Outcome | Modified: used as my starting point for the backlog priorities and my review of the team backlog in PR #6. |
+
+---
+
+| Field | Nicholas Taormina |
+|---|---|
+| Entry # / date | 155 / Dec 8, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
+| Slice | S6.2 Architecture Design Document section: Product Owner review of PR #19 |
+| Development stage | Design and architecture (review) |
+| Prompt (verbatim or summarized) | Summarized. Asked for a review of PR #19 against story S6.2, then for the edits as files and a patch. |
+| What the AI produced | A review of PR #19 against S6.2's criteria and the brief's Week 9 requirements, then edits to the six documents in the PR (`TESTER_ADD.md`, `AI_USAGE_NOTE.md`, the level 0 and level 1 DFDs, the architecture view and the Tester sequence diagram). It checked every relative link and delivered a patch that applied cleanly to the PR head (`8790def`). When Team 4 pushed at 5:07 pm (their orchestrator could now call our real adapter, and their freeze ADR recorded our contract check), two statements in the edits became wrong; it fixed them and re-sent the files and the patch. |
+| What I verified | Read the edited documents against S6.2's acceptance criteria and the brief's Week 9 list (DFDs, architecture view, ADRs, AI usage note). Checked that the diagrams render on GitHub and that the statements about Team 4 matched their latest push. |
+| What I changed and why | Used the re-sent version, not the first one, because Team 4's 5:07 pm push made two statements in the first version out of date. |
+| Outcome | Edits passed to Ryan for PR #19, which merged. |
+
+---
+
+| Field | Nicholas Taormina |
+|---|---|
+| Entry # / date | 156 / Dec 8, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
+| Slice | Sprint 1 review and velocity: Product Owner review of PR #34 |
+| Development stage | Project management (sprint review) |
+| Prompt (verbatim or summarized) | Summarized. Asked for a review of PR #34 against its story, `main` and the Definition of Done, then for the edits applied to the PR's files. |
+| What the AI produced | A review and edits to `docs/sprints/sprint-1/review.md` and `docs/sprints/README.md`, with a patch for the PR head (`2fb5e85`). Sprint 1 velocity changed from 23 of 23 to 23 committed, 17 completed, following the project plan's rule that unfinished stories count zero: S0.6 was done on Dec 8, in Sprint 2, and S0.3 was not done because Team 4's freeze ADR was still Proposed. It cited Team 4's own records and listed three carried-over items. It left the S0.3 call to me as Product Owner. |
+| What I verified | Checked the 17 completed points myself (S0.1, S0.2, S0.4, S0.5 and S6.1: 5 + 5 + 2 + 3 + 2) and that S0.3's freeze ADR was still Proposed in Govern-Repo. |
+| What I changed and why | Decided S0.3 was not done: the contract was agreed in principle, but our contract and Team 4's ADR both describe the freeze as two-sided, and Team 4 had not accepted it yet. |
+| Outcome | Accepted. PR #34 merged with Sprint 1 at 23 committed, 17 completed. |
+
+---
+
+| Field | Nicholas Taormina |
+|---|---|
+| Entry # / date | 157 / Dec 9, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
+| Slice | S2.2 sandbox and git wrapper: review of Ryan's PR #38 |
+| Development stage | Testing and review |
+| Prompt (verbatim or summarized) | Summarized. Asked for a review of PR #38 the way we did #36: the code against S2.2's criteria, the tests run, and mutation testing. |
+| What the AI produced | A review with four must-fix findings, each with a test that failed on the branch: `git diff` and `git status` could run a program named in the workspace's `.git/config`, and some flags reopened the blocked routes; `git status` wrote `.git/index` although the module said it never writes; a timed-out run left child processes running; and nothing checked that network isolation was detected, while CI skipped the network test. cosmic-ray: `git.py` 86 mutants, 61 survived (4 real gaps); `sandbox.py` 232 mutants, 98 survived (29 real gaps, the rest equivalent). A patch of suggested fixes (842 tests passed). It also showed that, without isolation, a generated test could read the Tester's Gemini key, and drafted a decision for me: fail closed by default, with a local-development switch whose runs can never pass. Later it found my pasted comments had lost their formatting and gave paste-ready blocks to fix them. |
+| What I verified | Read each finding against the code on the PR branch before posting it, and checked that the review's skipped-test counts matched CI (4 skipped on `main`, 5 on the branch). After posting, checked that my comments rendered correctly on GitHub and fixed the ones that had lost their formatting. |
+| What I changed and why | Kept the fail-closed proposal as my Product Owner decision: a run that cannot cut the network must never pass, because a generated test could otherwise send the Tester's API key out. |
+| Outcome | Review posted on PR #38. Ryan made every requested fix before merging, including the fail-closed rule (`sandbox.allow_unisolated`), and CI now runs the network test. |
+
+---
+
+| Field | Nicholas Taormina |
+|---|---|
+| Entry # / date | 158 / Dec 9, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
+| Slice | Target_Repo fixture: review of Gueris's PR #41 |
+| Development stage | Testing and review |
+| Prompt (verbatim or summarized) | Summarized. Asked for a review of PR #41's fit with the upcoming runner and parity tests, as Gueris requested. |
+| What the AI produced | A review recommending "Request changes" for one fix: the fixture found the Target_Repo folder by a different rule from the Tester's config (relative paths and empty values), so a parity test could test one folder while the Tester looked at another. A suggested patch with two new tests that failed on the branch and passed with it. |
+| What I verified | Read the finding against `load_config` and the fixture in `tests/conftest.py`, and checked that the review answered what Gueris asked for: fit with the runner and the parity tests. |
+| What I changed and why | Nothing; the review was not posted in time. |
+| Outcome | Not posted: Gueris's PR merged before I submitted the review. The mismatch is minor now because Ryan's real-clone tests (#49) use a throwaway clone. |
+
+---
+
+| Field | Nicholas Taormina |
+|---|---|
+| Entry # / date | 159 / Dec 10, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
+| Slice | Sprint 3 start: briefing as Scrum Master and Product Owner |
+| Development stage | Project management |
+| Prompt (verbatim or summarized) | Summarized. Asked what had changed since my last session and what I needed to do for Sprint 3. |
+| What the AI produced | A summary of the last day's changes from GitHub: S2.2 done by Ryan (#46), NP-101 running end to end (#47, #49, #54), Sprint 2 closed at 37 points, my #38 review landed with every fix, my #41 review never posted, and me as Scrum Master and Product Owner for Sprint 3. My two stories (S0.8 first, because S3.1 depends on it; S3.1 paired with Ryan), the tests S0.8 needs, my Scrum Master duties, and a priority order for the week. |
+| What I verified | Checked the Sprint 3 planning document for my roles and stories, and issue #61 for S0.8's measurements, before starting work. |
+| What I changed and why | Nothing; I followed the suggested order and started with S0.8. |
+| Outcome | Used to plan the week; started S0.8 next (entry 143). |
