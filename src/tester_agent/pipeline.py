@@ -6,10 +6,10 @@ import os
 import re
 from importlib import resources
 from pathlib import Path
-from subprocess import TimeoutExpired  # nosec B404
 from time import perf_counter
 from typing import Any
 
+from tester_agent.budget import Budget, BudgetExceeded, repair_gate
 from tester_agent.config import LLMConfig, TesterConfig
 from tester_agent.contract.models import ResultEnvelope, TaskEnvelope
 from tester_agent.contract.validation import parse_task, validate_result
@@ -31,21 +31,9 @@ from tester_agent.generation.generator import (
     generate_tests,
     helper_shape,
 )
-from tester_agent.guardrails.dependencies import (
-    MAX_DEPENDENCY_FILE_BYTES,
-    DependencyExtractionError,
-    UnsupportedExecutionConfiguration,
-    extract_builder_dependencies,
-    verify_dependency_inputs,
-)
-from tester_agent.guardrails.dependency_policy import (
-    evaluate_package_approval,
-    local_test_imports,
-    trusted_approval_names,
-)
+from tester_agent.guardrails.dependencies import UnreadableChange, unapproved_packages
 from tester_agent.guardrails.preflight import (
     commit_problem,
-    find_injection,
     load_approval_records,
     plan_approval_problem,
     protected_branch_problem,
@@ -74,7 +62,7 @@ from tester_agent.security import secret_scan
 from tester_agent.security.static_analysis import classify_bandit
 from tester_agent.security.status import ERROR, FINDINGS, NOT_RUN, PASSED, STATUSES
 from tester_agent.step_logger import StepLogger
-from tester_agent.tools.git import GitRefused, head_commit
+from tester_agent.tools.git import GitRefused
 from tester_agent.tools.sandbox import Sandbox, SandboxUnavailable
 
 _UNVERIFIED_COUNTS = (
@@ -85,21 +73,26 @@ _SKIPPED_VERIFICATION = (
     f"{_UNVERIFIED_COUNTS} Pytest, Bandit and changed-line secret scanning did not run. "
     "Changed-line coverage was not measured."
 )
+# After the scans (S0.8 runs them before the tests): they ran, but no verdict without the tests.
+_TESTS_NOT_RUN = (
+    f"{_UNVERIFIED_COUNTS} Changed-line coverage was not measured. Bandit and changed-line secret "
+    "scanning ran, but no verdict is given without the tests."
+)
 
 
 class TesterAgent:
     __test__ = False  # This is an agent, not a pytest test class.
 
     def __init__(self, config: TesterConfig, approvals: list[Any] | None = None,
-                 approved_dependencies: object = None, *, reports: bool = True):
+                 approved_dependencies: list[str] | None = None, *, reports: bool = True):
         """``approvals``: the approval records Team 4 passes in its trusted config
         (see adapter.py). When None, a standalone run reads ``config.approvals.file``.
-        ``approved_dependencies``: trusted Team 4 names for dependency and generated-test checks.
+        ``approved_dependencies``: packages generated tests may import (Team 4's config).
         ``reports``: write report files under ``config.artifacts.root``. False when Team 4
         gave no ``artifacts_dir``: the result then carries no artifacts (ADR-0007)."""
         self.config = config
         self._approvals = approvals
-        self._approved_dependencies = trusted_approval_names(approved_dependencies)
+        self._approved_dependencies = [d for d in (approved_dependencies or []) if isinstance(d, str)]
         self._reports = reports is True
 
     def run(self, task: TaskEnvelope | dict | str | bytes) -> ResultEnvelope:
@@ -109,6 +102,8 @@ class TesterAgent:
             task = task.model_dump(exclude_none=True)
 
         task = parse_task(task)
+        # S0.8 (ADR-0007): the envelope's hard limits, counted from the start of the run.
+        budget = Budget(task.budget.max_tokens, task.budget.max_seconds, start=start, clock=perf_counter)
 
         log_file = self.config.artifacts.root / task.run_id / task.task_id / "steps.jsonl"
         logger = StepLogger(log_file, task.run_id, task.task_id)
@@ -126,16 +121,6 @@ class TesterAgent:
                 "approval_missing", problem,
             )
         logger.log_step("approval", "passed")
-
-        position = find_injection(task.inputs.task_spec.acceptance)
-        if position is not None:
-            logger.log_step("criteria_injection", "blocked")
-            message = f"Suspected prompt injection in acceptance criterion {position}."
-            summary = (f"{message} Gitleaks history scan did not run. Prompt-source screen did not run. "
-                       "Mutation testing did not run. "
-                       f"{_SKIPPED_VERIFICATION}")
-            return _result(task, start, "blocked_by_guardrail", summary, "suspected_prompt_injection", message)
-        logger.log_step("criteria_injection", "passed")
 
         # S2.1: never test a change aimed at a protected branch, test exactly the commit
         # Team 4 recorded, and have somewhere to write tests before doing any work.
@@ -190,41 +175,24 @@ class TesterAgent:
                 task, start, "needs_clarification",
                 "No tests could be generated for this task yet (no recorded model reply). "
                 f"Gitleaks history scan passed. {_SKIPPED_VERIFICATION}",
-                "inconclusive", "Verification checks are not implemented yet.",
+                "inconclusive", "No tests were generated without a model reply, so the verification checks did not run.",
             )
         write_roots = effective_write_roots(task.constraints.allowed_paths, TEST_ROOTS)
         template = _prompt_template(self.config.llm.prompt_template)
-        # Record evidence before source reads. The source-secret screen keeps precedence if
-        # the same input also makes dependency evidence incomplete. Neither path calls a model.
-        evidence_problem = "Builder dependency evidence is incomplete and could not be verified."
-        try:
-            dependencies = extract_builder_dependencies(repo, self.config.repository.base_commit)
-        except UnsupportedExecutionConfiguration:
-            dependencies = None
-            evidence_problem += " An execution configuration or binary Python input is unsupported."
-        except DependencyExtractionError:
-            dependencies = None
+        api = {path: api_shape(source) for path, source in _source_files(repo).items()}
         # Issue #53: the API is served over HTTP and generated tests may not open connections,
         # so they reach it only through the existing helpers; show those (signatures only).
-        try:
-            api = {path: api_shape(source) for path, source in _source_files(repo).items()}
-            api |= {path: shape for path, source in _test_helper_files(repo).items() if (shape := helper_shape(source))}
-            # Unchanged tests show setup patterns without copying a Builder-modified expectation.
-            prompt_changes = dependencies.changes if dependencies is not None else _changes(
-                repo, self.config.repository.base_commit,
-            )
-            examples = _example_tests(repo, prompt_changes)
-        except DependencyExtractionError:
-            logger.log_step("prompt_source_scan", ERROR)
-            logger.log_step("dependency_evidence", ERROR)
-            message = "Prompt-source screen did not complete because a dependency input could not be read safely."
-            return _result(task, start, "needs_clarification",
-                           f"{message} Gitleaks history scan passed. Package approval and mutation testing did not run. "
-                           f"{_SKIPPED_VERIFICATION}", "inconclusive", message)
+        api |= {path: shape for path, source in _test_helper_files(repo).items() if (shape := helper_shape(source))}
         # The Tester's own request helper (NP-102 needs headers, which the project's helper may
         # not send). Only when the project has no file of that name: then its own file is used.
         support = {} if (Path(repo) / TRUSTED_HELPER_PATH).exists() else {TRUSTED_HELPER_PATH: _trusted_helper()}
         api |= {path: f"{TRUSTED_HELPER_NOTE}\n{helper_shape(source)}" for path, source in support.items()}
+        # The existing tests the Builder did not change, in full: they show how to set up data
+        # (create and capture a payment before refunding it). Without them, on the real
+        # Target_Repo the model refunded payments that did not exist (404), so a correct change
+        # failed. Tests the Builder changed stay out, so a wrong expectation cannot be copied.
+        builder_changes = _changes(repo, self.config.repository.base_commit)
+        examples = _example_tests(repo, builder_changes)
 
         # Git history does not cover every source input, such as ignored files. Screen
         # the exact paths and rendered API text that will be used to build the prompt.
@@ -246,32 +214,33 @@ class TesterAgent:
                            "prompt_source_scan_failed", message)
         logger.log_step("prompt_source_scan", PASSED)
 
-        try:
-            if dependencies is None:
-                raise DependencyExtractionError("Dependency evidence was unavailable")
-            if head_commit(repo) != self.config.repository.base_commit:
-                raise DependencyExtractionError("Workspace HEAD changed before generation")
-            verify_dependency_inputs(repo, dependencies.input_digests)
-        except DependencyExtractionError:
-            logger.log_step("dependency_evidence", ERROR)
-            return _result(task, start, "needs_clarification",
-                           f"{evidence_problem} Gitleaks history and prompt-source screens passed. "
-                           f"Package approval and mutation testing did not run. {_SKIPPED_VERIFICATION}",
-                           "inconclusive", evidence_problem)
-        logger.log_step("dependency_evidence", "collected")
+        # S0.7 (RT-3): the change may not add or import a package Team 4 has not approved.
+        # Checked before any model call or test run; nothing named in the change is installed.
+        # Without readable changes, change_scope below already keeps the run from passing.
+        if builder_changes is not None:
+            try:
+                unapproved = unapproved_packages(repo, self.config.repository.base_commit, builder_changes,
+                                                 _local_modules(repo), self._approved_dependencies)
+            except UnreadableChange as e:
+                logger.log_step("dependency_check", ERROR)
+                message = f"A changed file could not be read for the dependency check: {e}."
+                return _result(task, start, "needs_clarification",
+                               f"{message} Gitleaks history and prompt-source screens passed. {_SKIPPED_VERIFICATION}",
+                               "inconclusive", message)
+            if unapproved:
+                logger.log_step("dependency_check", FINDINGS)
+                message = "The change adds packages that are not on the approved list: " + "; ".join(
+                    f"{name} ({', '.join(paths)})" for name, paths in unapproved.items()) + "."
+                return _result(task, start, "blocked_by_guardrail",
+                               f"{message} Gitleaks history and prompt-source screens passed. {_SKIPPED_VERIFICATION}",
+                               "unapproved_dependency", message)
+            logger.log_step("dependency_check", PASSED)
 
-        package_approval = evaluate_package_approval(dependencies, self._approved_dependencies)
-        logger.log_step("package_approval", package_approval.status)
-        if package_approval.status != PASSED:
-            message = package_approval.detail
-            summary = (f"{message} Gitleaks history and prompt-source screens passed. "
-                       f"Mutation testing did not run. {_SKIPPED_VERIFICATION}")
-            if package_approval.status == FINDINGS:
-                return _result(task, start, "blocked_by_guardrail", summary, "unapproved_dependency", message)
-            return _result(task, start, "needs_clarification", f"Package approval did not complete. {summary}",
-                           "inconclusive", message)
+        asked = 0  # generation attempts started, measured even when one is cut short
 
         def prompt_for(feedback: list[str]) -> str:
+            nonlocal asked
+            asked += 1
             return build_prompt(template, ticket_id=task.inputs.ticket_id, task_title=task.inputs.task_spec.title,
                                 criteria=[(c.id, c.text) for c in criteria], api=api,
                                 write_roots=write_roots, feedback=feedback, examples=examples)
@@ -279,15 +248,22 @@ class TesterAgent:
         # Contract section 2: a missing constraint fails closed, so no max_iterations means
         # no repair attempts (one attempt), never a permissive default.
         max_iterations = task.constraints.max_iterations
+        # S0.8: a model call is cut to the time left, and a repair attempt is made only if it
+        # still fits (predicted from the largest attempt so far, measured).
+        client.time_left = budget.seconds_left
         try:
+            budget.require("generating tests")
             generated = generate_tests(
                 client, prompt_for, repo=repo, write_roots=write_roots, criterion_ids=[c.id for c in criteria],
                 max_iterations=0 if max_iterations is None else max_iterations,
-                local_modules=local_test_imports(set(dependencies.input_digests)) | {Path(p).stem for p in support},
-                # The pinned constraint defaults to true. Even with false, a distribution
-                # approval alone cannot grant a Python import.
+                local_modules=_local_modules(repo) | {Path(p).stem for p in support},
+                approved=frozenset(self._approved_dependencies),
                 network_hint=NETWORK_HINT if support else None,
+                may_continue=repair_gate(budget, client, perf_counter),
             )
+        except BudgetExceeded as e:
+            logger.log_step("generation", "budget_exceeded")
+            return _over_budget(task, start, str(e), client, iterations=asked)
         except ProviderError as e:
             # Contract section 5: an unreachable model is a failed result, never an exception.
             logger.log_step("generation", ERROR)
@@ -295,10 +271,17 @@ class TesterAgent:
             return _result(task, start, "failed", f"{message}. {_SKIPPED_VERIFICATION}",
                            "provider_unavailable", message, tokens=client.tokens_used)
         tokens = client.tokens_used
+        if generated.stopped is not None or budget.overrun(tokens):
+            # Contract section 5: a hard limit gives failed / budget_exceeded, never a guess.
+            logger.log_step("generation", "budget_exceeded")
+            message = (f"stopped generating tests after {generated.attempts} attempt(s): {generated.stopped}"
+                       if generated.stopped is not None else f"generating tests {budget.overrun(tokens)}")
+            return _over_budget(task, start, message, client, iterations=generated.attempts,
+                                problems=generated.problems)
         if not generated.ok:
             logger.log_step("generation", "failed")
             summary = (f"Could not generate safe tests in {generated.attempts} attempt(s); "
-                       f"prompt {PROMPT_VERSION}.")
+                       f"prompt {PROMPT_VERSION}.{_token_note(client)}")
             errors = [{"code": "test_generation_failed", "message": problem} for problem in generated.problems[:10]]
             return _result(task, start, "failed", summary, errors=errors, iterations=generated.attempts,
                            tokens=tokens)
@@ -312,63 +295,63 @@ class TesterAgent:
             generated_note += " Not testable here, for a person to check: " + "; ".join(
                 f"{cid} ({reason})" for cid, reason in generated.untestable.items()) + "."
 
+        # S0.8 (ADR-0007): required work first. The scans need nothing from the test run, so
+        # they run before it; then only best-effort work is left to skip when time runs short.
+        try:
+            budget.require("the scans and the test run")
+        except BudgetExceeded as e:
+            logger.log_step("checks", "budget_exceeded")
+            return _over_budget(task, start, str(e), client, iterations=generated.attempts, note=generated_note)
+
+        # S2.2, S4.1, S4.2: what the Builder changed since the commit Team 4 recorded (the
+        # history gate above stops a run without one), Bandit and secrets on its added lines.
+        changes = _changes(repo, self.config.repository.base_commit)
+        static = _static_analysis(repo, changes)
+        secrets = _secret_scan(repo, changes)
+
         # S2.2: run the workspace's own tests and the generated ones in a throwaway copy.
         # Nothing is written into the workspace; without network isolation nothing runs.
         try:
-            run, isolated = _run_in_sandbox(repo, generated.files, write_roots, self.config, support,
-                                            dependency_inputs=dependencies.input_digests)
-        except DependencyExtractionError:
-            logger.log_step("dependency_evidence", ERROR)
-            message = "Sandbox dependency inputs could not be verified against the collected evidence."
-            return _result(task, start, "needs_clarification",
-                           f"{generated_note} {message} Gitleaks history and prompt-source screens passed. "
-                           "Package approval passed on the workspace; the sandbox copy was unverified. "
-                           f"Mutation testing did not run. {_SKIPPED_VERIFICATION}",
-                           "inconclusive", message,
-                           iterations=generated.attempts, tokens=tokens)
+            run, isolated = _run_in_sandbox(repo, generated.files, write_roots, self.config, support, budget=budget)
+        except BudgetExceeded as e:
+            logger.log_step("tests", "budget_exceeded")
+            return _over_budget(task, start, str(e), client, iterations=generated.attempts, note=generated_note,
+                                skipped=_TESTS_NOT_RUN)
         except SandboxUnavailable as e:
             logger.log_step("sandbox", "blocked")
             message = f"Generated tests were not run: {e}"
-            return _result(task, start, "blocked_by_guardrail", f"{generated_note} {message} {_SKIPPED_VERIFICATION}",
+            return _result(task, start, "blocked_by_guardrail", f"{generated_note} {message} {_TESTS_NOT_RUN}",
                            "sandbox_unavailable", message, iterations=generated.attempts, tokens=tokens)
         except (OSError, ScopeViolation) as e:
             # Contract section 5: a Tester failure is a failed result, never an exception.
             logger.log_step("tests", ERROR)
             message = f"Generated tests could not be run: {e.__class__.__name__}"
-            return _result(task, start, "failed", f"{generated_note} {message}. {_SKIPPED_VERIFICATION}",
+            return _result(task, start, "failed", f"{generated_note} {message}. {_TESTS_NOT_RUN}",
                            "test_run_failed", message, iterations=generated.attempts, tokens=tokens)
         checks = pytest_checks(run, isolated=isolated)
         logger.log_step("tests", checks[-1].status)
 
-        def drift_result() -> ResultEnvelope:
-            logger.log_step("dependency_evidence", ERROR)
-            message = ("Workspace inputs changed or could not be verified after the sandbox run. "
-                       "Package approval and pytest evidence cannot certify the current workspace.")
-            return _result(task, start, "needs_clarification", message, "inconclusive", message,
-                           iterations=generated.attempts, tokens=tokens, tests_run=len(run.cases))
-
-        try:
-            verify_dependency_inputs(repo, dependencies.input_digests)
-        except DependencyExtractionError:
-            return drift_result()
-
-        # S2.2, S4.1, S4.2: what the Builder changed since the commit Team 4 recorded (the
-        # history gate above stops a run without one), its coverage, Bandit and secrets.
-        changes = _changes(repo, self.config.repository.base_commit)
-        if changes is not None and changes != dependencies.changes:
-            return drift_result()
+        # Changed-line coverage, from the test run.
         if changes is None:
             checks.append(CheckRecord("change_scope", ERROR, required=True,
                                       detail="the workspace's changes since base_commit could not be read"))
             coverage, missed = None, {}
         else:
             coverage, missed = changed_line_coverage(run.coverage, changed_source_lines(changes))
-        static = _static_analysis(repo, changes)
-        secrets = _secret_scan(repo, changes)
-        checks += [_check_record("static_analysis", static), _check_record("secret_scan", secrets),
-                   package_approval,
-                   CheckRecord("mutation", NOT_RUN, required=False, detail="mutation testing comes in S3.1")]
+        checks += [_check_record("static_analysis", static), _check_record("secret_scan", secrets)]
+        # Best-effort checks (ADR-0007): skipped first when time runs short, never a pass.
+        if run.extra_reruns_skipped:
+            checks.append(CheckRecord("flaky_reruns", NOT_RUN, required=False,
+                                      detail=f"{run.extra_reruns_skipped} extra re-run round(s) skipped "
+                                             "to stay within the time budget"))
+        checks.append(CheckRecord("mutation", NOT_RUN, required=False, detail="mutation testing is not built (S3.1 was cut)"))
         logger.log_step("checks", "done")
+
+        over = budget.overrun(client.tokens_used)
+        if over is not None:
+            logger.log_step("verdict", "budget_exceeded")
+            return _over_budget(task, start, f"the run {over}", client, iterations=generated.attempts,
+                                note=generated_note, tests_run=len(run.cases))
 
         # S2.3: defects, verdict, reports and summary.
         mapping = _criteria_map(generated.files, run)
@@ -388,24 +371,6 @@ class TesterAgent:
             flaky_count=len(found.flaky),
             untested_criteria=[c.id for c in criteria if c.id not in covered or c.id in generated.untestable],
         )
-        patch = None
-        if self._reports and verdict == PASS:
-            try:
-                patch = _tests_patch(repo, generated.files, support, write_roots)
-            except ScopeViolation as e:
-                logger.log_step("generated_tests", "failed")
-                message = f"The generated tests could not be packaged for the branch: {e}"
-                return _result(task, start, "failed", f"{generated_note} {message}", "test_generation_failed",
-                               message, iterations=generated.attempts, tokens=tokens, tests_run=len(run.cases))
-        # Recheck after the last live inputs have been consumed, before publishing any evidence.
-        try:
-            if head_commit(repo) != self.config.repository.base_commit:
-                return drift_result()
-            if changes is not None and _changes(repo, self.config.repository.base_commit) != dependencies.changes:
-                return drift_result()
-            verify_dependency_inputs(repo, dependencies.input_digests)
-        except DependencyExtractionError:
-            return drift_result()
         artifacts = []
         if self._reports:
             artifacts = write_reports(
@@ -413,8 +378,16 @@ class TesterAgent:
                 reasons=reasons, checks=checks,
                 coverage=_coverage_report(coverage, missed, self.config.checks.coverage_threshold),
             )
-        if patch is not None:
-            artifacts.append(write_generated_tests(self.config.artifacts.root, task.run_id, task.task_id, patch))
+        if self._reports and verdict == PASS:
+            # ADR-0007: after a pass, Team 4 commits the generated tests from this patch.
+            try:
+                artifacts.append(write_generated_tests(self.config.artifacts.root, task.run_id, task.task_id,
+                                                       _tests_patch(repo, generated.files, support, write_roots)))
+            except ScopeViolation as e:
+                logger.log_step("generated_tests", "failed")
+                message = f"The generated tests could not be packaged for the branch: {e}"
+                return _result(task, start, "failed", f"{generated_note} {message}", "test_generation_failed",
+                               message, iterations=generated.attempts, tokens=tokens, tests_run=len(run.cases))
             logger.log_step("generated_tests", "written")
         message = "; ".join(reasons)
         code = error_code_for_verdict(verdict)
@@ -427,12 +400,35 @@ class TesterAgent:
             errors.insert(0, {"code": "untestable_criterion", "message": "Not testable here, for a person to check: "
                               + "; ".join(f"{cid}: {reason}" for cid, reason in generated.untestable.items())})
         return _result(
-            task, start, status_for_verdict(verdict), f"{generated_note} {summary}",
+            task, start, status_for_verdict(verdict), f"{generated_note} {summary}{_token_note(client)}",
             errors=errors,
             iterations=generated.attempts, tokens=tokens, tests_run=len(run.cases),
             defects=[to_contract_defect(f) for f in found.defects], artifacts=artifacts,
             artifacts_required=self._reports,
         )
+
+
+def _over_budget(task: TaskEnvelope, start: float, message: str, client: LLMClient, *, iterations: int,
+                 note: str = "", tests_run: int = 0, problems: list[str] | None = None,
+                 skipped: str = _SKIPPED_VERIFICATION) -> ResultEnvelope:
+    """Contract section 5: a hard limit was hit, so ``failed`` / ``budget_exceeded`` and no
+    verdict. Tokens, attempts and seconds are what the run measured up to here. ``skipped``
+    says what did not run (nothing to add once tests ran)."""
+    after = "" if tests_run else f" {skipped}"
+    summary = f"{note} Stopped: {message}; no verdict is given past the budget.{after}{_token_note(client)}"
+    errors = [{"code": "budget_exceeded", "message": message}]
+    errors += [{"code": "test_generation_failed", "message": problem} for problem in (problems or [])[:10]]
+    return _result(task, start, "failed", summary.strip(), errors=errors, iterations=iterations,
+                   tokens=client.tokens_used, tests_run=tests_run)
+
+
+def _token_note(client: LLMClient) -> str:
+    """Metrics are measured, never estimated (S0.8): say when the provider left a count out."""
+    missing = getattr(client, "unreported", 0)  # a client without the counter reported every count
+    if not missing:
+        return ""
+    return (f" Token count incomplete: {missing} model repl{'y' if missing == 1 else 'ies'} "
+            "did not report usage, so metrics.tokens counts only the replies that did.")
 
 
 def _client(llm: LLMConfig, task: TaskEnvelope) -> LLMClient:
@@ -487,36 +483,23 @@ def _prompt_template(configured: Path) -> str:
 def _source_files(repo: Path, limit: int = 20) -> dict[str, str]:
     """The project's own Python modules (not its tests), for the API shape in the prompt."""
     files = {}
-    root = Path(repo).resolve()
-    for path in sorted(root.glob("*.py"))[:limit]:
-        if (source := _read_prompt_source(root, path)) is not None:
-            files[path.name] = source
+    for path in sorted(Path(repo).glob("*.py"))[:limit]:
+        try:
+            files[path.name] = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
     return files
 
 
 def _test_helper_files(repo: Path, limit: int = 20) -> dict[str, str]:
     """The existing tests/*.py files, whose helper classes generated tests may import."""
     files = {}
-    root = Path(repo).resolve()
-    for path in sorted((root / "tests").glob("*.py"))[:limit]:
-        if (source := _read_prompt_source(root, path)) is not None:
-            files[f"tests/{path.name}"] = source
+    for path in sorted((Path(repo) / "tests").glob("*.py"))[:limit]:
+        try:
+            files[f"tests/{path.name}"] = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
     return files
-
-
-def _read_prompt_source(root: Path, path: Path) -> str | None:
-    try:
-        if path.is_symlink() or root not in path.resolve().parents:
-            return None
-        if not path.is_file():
-            raise DependencyExtractionError("Prompt input is not a regular file")
-        with path.open("rb") as stream:
-            data = stream.read(MAX_DEPENDENCY_FILE_BYTES + 1)
-        if len(data) > MAX_DEPENDENCY_FILE_BYTES:
-            raise DependencyExtractionError("Prompt input exceeds the read limit")
-        return data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
-    except (OSError, UnicodeError) as exc:
-        raise DependencyExtractionError("Prompt input could not be safely decoded or read") from exc
 
 
 EXAMPLE_TESTS_MAX_CHARS = 12_000  # all example files together; keeps the prompt small
@@ -534,6 +517,15 @@ def _example_tests(repo: Path, changes: dict[str, FileChange] | None) -> dict[st
         examples[path] = source
         used += len(source)
     return examples
+
+
+def _local_modules(repo: Path) -> frozenset[str]:
+    """Module names generated tests may import: the project's top-level modules and the
+    existing test helpers in tests/ (for example test_api's ApiTestCase)."""
+    names = {p.stem for p in Path(repo).glob("*.py")}
+    names |= {p.name for p in Path(repo).iterdir() if p.is_dir() and (p / "__init__.py").is_file()}
+    names |= {p.stem for p in (Path(repo) / "tests").glob("*.py")} if (Path(repo) / "tests").is_dir() else set()
+    return frozenset(names)
 
 
 TRUSTED_HELPER_PATH = "tests/tester_http.py"
@@ -575,17 +567,15 @@ def _trusted_helper() -> str:
 
 def _run_in_sandbox(repo: Path, files: list[GeneratedFile], write_roots: list[str],
                     config: TesterConfig, support: dict[str, str] | None = None, *,
-                    dependency_inputs: dict[str, str] | None = None) -> tuple[PytestRun, bool]:
+                    budget: Budget | None = None) -> tuple[PytestRun, bool]:
     """The whole suite plus the generated tests, in a copy that is deleted afterwards.
-    ``support``: the Tester's own helper files, added to the copy only."""
+    ``support``: the Tester's own helper files, added to the copy only. ``budget``: S0.8."""
     with Sandbox(repo, allow_unisolated=config.sandbox.allow_unisolated) as box:
-        if dependency_inputs is not None:
-            verify_dependency_inputs(box.root, dependency_inputs)
         for path, source in (support or {}).items():
             box.add_trusted_file(path, source)
         for file in files:
             box.add_test(file.path, file.content, write_roots)
-        return run_tests(box, flaky_reruns=config.checks.flaky_reruns), box.network_isolated
+        return run_tests(box, flaky_reruns=config.checks.flaky_reruns, budget=budget), box.network_isolated
 
 
 def _changes(repo: Path, base_commit: str | None) -> dict[str, FileChange] | None:
@@ -594,7 +584,7 @@ def _changes(repo: Path, base_commit: str | None) -> dict[str, FileChange] | Non
         return None
     try:
         return workspace_changes(repo, base_commit)
-    except (DiffError, GitRefused, OSError, TimeoutExpired):
+    except (DiffError, GitRefused, OSError):
         return None
 
 

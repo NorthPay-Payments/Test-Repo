@@ -39,17 +39,12 @@ class DiffError(ValueError):
 @dataclass(frozen=True)
 class FileChange:
     """One file in the change. ``added`` maps each added line number (1-based, in the new
-    file) to its text; a deleted or binary file adds none. ``base_path`` names the old
-    side when the diff provides it, including the original path of a rename.
-    Git mode headers are kept even when a file also has content changes."""
+    file) to its text; a deleted or binary file adds none."""
 
     path: str
     added: dict[int, str] = field(default_factory=dict)
     deleted: bool = False
     binary: bool = False
-    base_path: str | None = None
-    old_mode: str | None = None
-    new_mode: str | None = None
 
     @property
     def added_lines(self) -> set[int]:
@@ -69,7 +64,6 @@ def parse_unified_diff(text: str) -> dict[str, FileChange]:
         header = lines[i]
         i += 1
         old_path = new_path = None
-        old_mode = new_mode = None
         deleted = binary = False
         added: dict[int, str] = {}
         while i < len(lines) and not lines[i].startswith(("diff --git ", "@@ ")):
@@ -80,14 +74,7 @@ def parse_unified_diff(text: str) -> dict[str, FileChange]:
                 new_path = _side(line[4:], "b/")
             elif line.startswith("rename to "):
                 new_path = _unquote(line[len("rename to "):])
-            elif line.startswith("rename from "):
-                old_path = _unquote(line[len("rename from "):])
-            elif line.startswith("old mode "):
-                old_mode = line.rsplit(" ", 1)[1]
-            elif line.startswith(("new mode ", "new file mode ")):
-                new_mode = line.rsplit(" ", 1)[1]
-            elif line.startswith("deleted file mode "):
-                old_mode = line.rsplit(" ", 1)[1]
+            elif line.startswith("deleted file mode"):
                 deleted = True
             elif line.startswith("Binary files ") or line == "GIT binary patch":
                 binary = True
@@ -98,8 +85,7 @@ def parse_unified_diff(text: str) -> dict[str, FileChange]:
         path = (old_path if deleted else new_path) or _path_from_header(header)
         if path is None:
             raise DiffError(f"no file name in {header[:80]!r}")
-        files[path] = FileChange(path, {} if deleted else added, deleted=deleted, binary=binary,
-                                 base_path=old_path if not deleted else None, old_mode=old_mode, new_mode=new_mode)
+        files[path] = FileChange(path, {} if deleted else added, deleted=deleted, binary=binary)
     return files
 
 
@@ -227,8 +213,7 @@ def _untracked(root: Path, rel: str) -> FileChange:
     path = root / rel
     if path.is_symlink() or not path.is_file() or root not in path.resolve().parents:
         return FileChange(rel, {}, binary=True)
-    with path.open("rb") as stream:
-        data = stream.read(_MAX_UNTRACKED_BYTES + 1)
+    data = path.read_bytes()
     if len(data) > _MAX_UNTRACKED_BYTES or b"\0" in data:
         return FileChange(rel, {}, binary=True)
     text = data.decode("utf-8", errors="replace")

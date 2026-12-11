@@ -1921,6 +1921,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I changed and why | Updated only the status column of the plan, not its goals or exit criteria, because the plan is the Product Owner's; Nicholas is asked to check it on the PR. |
 | Outcome | PR into main. |
 
+
 ---
 
 | Field | Nicholas Taormina |
@@ -1937,7 +1938,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 ---
 
-| Field | Gueris |
+| Field | Gueris Arriaza |
 |---|---|
 | Entry # / date | 145 / Dec 10, 2026 |
 | Tool / model | Codex (GPT-6) |
@@ -1986,3 +1987,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | Remaining policy limits | Team 4 still needs to settle the outward unapproved_dependency code, trusted distribution-to-import mappings, and policy for listed new declarations or changed pins, sources, and scope. New imports that lack a verified target remain inconclusive unless the empty trusted list establishes a violation. Static observations do not resolve arbitrary runtime import behavior or provide an atomic workspace snapshot. |
 | Scope follow-up verification | The broader relevant suite with `-W error` on the dependency branch had 485 passes, nine skips, and one expected S3.1 failure. Six skips required Linux network isolation, two required a private Target_Repo clone, and one required POSIX file modes. The final focused adapter and direct policy runs passed seven and four tests respectively, with one POSIX skip in the adapter run. WSL had no installed Linux distribution. Repository-wide Ruff, CI-scoped Bandit, and `git diff --check` passed. Bandit emitted existing `nosec` warnings. The frozen contract and pinned validator are unchanged. |
 | Scope follow-up mutation verification | All 18 targeted hand mutants were killed in an isolated snapshot. Cosmic Ray ran 23 mutants on changed policy lines. After adding direct policy assertions, 21 were killed and two were equivalent. Symmetric difference equals subtraction because unresolved paths are a subset of external imports. Allowing two splits instead of one gives the same first component. The extractor and Git-mode verdict path were covered by targeted hand mutations. No module-wide sweep was run. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 146 / Dec 10, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), Claude Code agent in VS Code |
+| Slice | S0.7 T0.7.2 dependency check (RT-3), a smaller alternative to draft PR #74 |
+| Development stage | Building the agent (implementation and testing) |
+| Prompt (verbatim or summarized) | Summarized. After reviewing #74 (1,650 lines; it gave up on most repos and failed CI), I asked Claude to fix Gueris's PRs, assuming her agreement. When Gueris pushed a narrower version (c1baa58), Claude probed it, then, at my direction, committed this version on her branch to save time. Her commits stay in the branch history and her entry 145 is kept. |
+| What the AI produced | New `guardrails/dependencies.py` (about 170 lines): for each changed Python file, the top-level names newly imported on the Builder's added lines (old version subtracted, so moved or edited imports are not new); for `requirements*.txt` and `pyproject.toml`, the newly declared package names. Anything not in the standard library, the project or Team 4's approved list gives `blocked_by_guardrail` / `unapproved_dependency` naming the package and its files, before any model call. An unreadable, binary or symlinked file gives `needs_clarification`. Nothing is installed. 44 tests in `tests/unit/test_dependencies.py`, including the backlog's `test_unapproved_dependency_blocks` and `test_diff_packages_are_never_installed`. The contract's blocked row and `approved_dependencies` line are updated. |
+| What I verified | Probed #74's head (c1baa58) with Team 4's real list (`requests`, `pydantic`): an unapproved import gave `needs_clarification`, not `unapproved_dependency`, and an approved import could not pass. This branch on WSL with Gitleaks and Target_Repo: full suite passed, Ruff and Bandit clean, backup demo unchanged. 33 hand mutants: 25 killed at first; the 8 survivors led to 7 new tests and one fix (a binary manifest now blocks instead of being skipped); then all 33 killed. |
+| What I changed and why | Took the agreed S0.7 criteria literally instead of #74's evidence model: names are compared after normalising case and separators, so an approved package whose import name differs (`pyyaml` and `yaml`) blocks and goes to a person; dynamic imports are not seen. Both limits are in the module docstring. |
+| Outcome | Modified: replaces #74's evidence model on her branch `s0.7-injection-dependency-checks`; the injection part is in #76. Pending Gueris's review. |

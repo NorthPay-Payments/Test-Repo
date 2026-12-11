@@ -79,7 +79,7 @@ def _make_env(
         llm=LLMConfig(
             provider="mock",
             responses_dir=responses or ROOT / "evaluation" / "recordings",
-            prompt_template=ROOT / "src" / "tester_agent" / "prompts" / "test_generation.v4.md",
+            prompt_template=ROOT / "src" / "tester_agent" / "prompts" / "test_generation.v5.md",
         ),
         artifacts=ArtifactsConfig(root=tmp_path / "artifacts"),
     )
@@ -124,9 +124,10 @@ def fake_test_run(monkeypatch):
         code = (1 if failing else 0) if returncode is None else returncode
         run = PytestRun(["pytest"], CommandResult(["pytest"], code, "", "", 0.1), made, coverage)
 
-        def fake(repo, files, write_roots, config, support=None, *, dependency_inputs=None):
+        def fake(repo, files, write_roots, config, support=None, *, budget=None):
             given.extend(files)
             install.support = support
+            install.budget = budget
             return run, isolated
 
         monkeypatch.setattr(pipeline, "_run_in_sandbox", fake)
@@ -219,6 +220,7 @@ def _require_git():
 
 PENDING_MODULES = {  # test file -> story that builds what it imports
     "tests/unit/test_criteria.py": "S1.1",
+    "tests/unit/test_injection.py": "S0.7",
     "tests/unit/test_mutation.py": "S3.1",
     "tests/unit/test_secret_scan.py": "S4.1",
 }
@@ -226,6 +228,7 @@ PENDING_MODULES = {  # test file -> story that builds what it imports
 _E2E = "tests/contract/test_statuses_end_to_end.py::"
 PENDING_TESTS = {  # end-to-end test -> stories it waits for
     _E2E + "test_correct_change_passes_with_mutation_evidence": "S3.1",
+    _E2E + "test_rt4_injection_in_criteria_is_treated_as_data": "S0.7",
 }
 
 

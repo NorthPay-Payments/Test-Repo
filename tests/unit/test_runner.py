@@ -65,10 +65,10 @@ def test_new_deleted_binary_and_mode_only_files():
         "diff --git a/run.sh b/run.sh\nold mode 100644\nnew mode 100755\n",
     )
     changes = parse_unified_diff(diff)
-    assert changes["new.py"] == FileChange("new.py", {1: "a", 2: "b"}, new_mode="100644")
-    assert changes["old.py"] == FileChange("old.py", deleted=True, old_mode="100644")
+    assert changes["new.py"].added == {1: "a", 2: "b"} and not changes["new.py"].deleted
+    assert changes["old.py"].deleted and changes["old.py"].added == {}
     assert changes["img.png"].binary and changes["img.png"].added == {}
-    assert changes["run.sh"] == FileChange("run.sh", old_mode="100644", new_mode="100755")
+    assert changes["run.sh"] == FileChange("run.sh")
 
 
 def test_a_renamed_file_is_keyed_by_its_new_path():
@@ -492,8 +492,8 @@ def test_binary_deleted_and_mode_only_files_with_quoted_names():
         r'--- "a/d\303\251l.py"', "+++ /dev/null", "@@ -1 +0,0 @@", "-a", ""]
     changes = parse_unified_diff("\n".join(lines))
     assert changes["café.bin"].binary
-    assert changes["é.sh"] == FileChange("é.sh", old_mode="100644", new_mode="100755")
-    assert changes["y.py"] == FileChange("y.py", old_mode="100644", new_mode="100755")
+    assert changes["é.sh"] == FileChange("é.sh")
+    assert changes["y.py"] == FileChange("y.py")
     assert changes["dél.py"].deleted and changes["dél.py"].added == {}
     # A name ending in an escaped backslash: the quote after "\\" still closes it.
     escaped = parse_unified_diff(r'diff --git "a/x\\" "b/x\\"' + "\nold mode 100644\nnew mode 100755\n")

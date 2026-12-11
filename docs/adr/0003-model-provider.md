@@ -1,6 +1,6 @@
 # ADR-0003: Model provider for test generation
 
-- **Status:** Accepted (Sprint 0). The measured columns are filled in during Sprint 3 (L4 on epic #1; moved from Sprint 2, when no real provider was built yet).
+- **Status:** Accepted (Sprint 0). The measured columns were planned for Sprint 3 (L4 on epic #1), but L4 was cut on 2026-12-10 for time, so the Ollama columns stay unmeasured. Gemini is measured in our evaluation run (L5).
 - **Date:** 2026-12-04
 
 ## Context
@@ -42,4 +42,4 @@ Their numbers are for *planning*, not *test generation*, so they guide our choic
 - `gemini-2.5-flash-lite` is closed to new keys (HTTP 404), and Team 2's `gemini-4-neon` has no free-tier quota on our key (HTTP 429 on the first request).
 - So the default is `gemini-3.5-flash-lite`. The provider, the client, the key handling and the retries are unchanged; only the model name differs. `TESTER_GEMINI_MODEL` still overrides it.
 - Teams now differ: Team 1 (Planner) uses `gemini-3.1-flash-lite` and Team 2 (Builder) `gemini-4-neon`. The contract does not depend on the model, and every result records the model name.
-- The NP-101 recording (`evaluation/recordings/gemini/`, T2.4.2) was made on `gemini-3.5-flash-lite` with prompt `test_generation.v2` (issue #53), and re-recorded with `test_generation.v4` later the same day.
+- The NP-101 recording (`evaluation/recordings/gemini/`, T2.4.2) was made on `gemini-3.5-flash-lite` with prompt `test_generation.v2` (issue #53), and re-recorded with `test_generation.v4` and then `test_generation.v5` later the same day.

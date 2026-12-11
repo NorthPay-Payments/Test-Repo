@@ -247,16 +247,14 @@ def test_test_helper_files_reads_tests_folder(tmp_path):
     (tmp_path / "tests").mkdir()
     (tmp_path / "tests" / "test_api.py").write_text("x = 1\n", encoding="utf-8")
     (tmp_path / "tests" / "notes.txt").write_text("not python", encoding="utf-8")
-    assert _test_helper_files(tmp_path) == {"tests/test_api.py": "x = 1\n"}
     (tmp_path / "tests" / "bad.py").write_bytes(b"\xff\xfe\x00")
-    with pytest.raises(pipeline.DependencyExtractionError, match="could not be safely decoded or read"):
-        _test_helper_files(tmp_path)
+    assert _test_helper_files(tmp_path) == {"tests/test_api.py": "x = 1\n"}
 
 
 def test_prompt_v2_asks_for_helpers_and_assertions():
-    assert PROMPT_VERSION == "test_generation.v4"
+    assert PROMPT_VERSION == "test_generation.v5"
     template = _prompt_template(pipeline.Path("missing.md"))
-    assert template.startswith("<!-- test_generation.v4")
+    assert template.startswith("<!-- test_generation.v5")
     assert "Reach the code through them" in template and "Never start a server" in template
     assert "Every test must check the result with an assertion" in template
     prompt = build_prompt(template, ticket_id="NP-1", task_title="Refunds", criteria=[("AC1", "x")],

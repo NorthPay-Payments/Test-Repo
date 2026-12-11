@@ -13,7 +13,6 @@ dependencies = [
     "jsonschema>=4.22",
     "pyyaml>=6.0",
     "python-dotenv>=1.0",
-    "packaging>=21",
     # S4.2 runs Bandit inside the Tester, so a plain `pip install` (Team 4) must include it.
     "bandit>=1.7",
     # The Tester runs the tests with pytest and measures changed-line coverage with pytest-cov,
