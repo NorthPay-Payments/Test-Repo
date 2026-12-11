@@ -1400,10 +1400,11 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 ---
 
-| Field | NP-101 integration |
+| Field | Gueris Arriaza |
 |---|---|
 | Entry # / date | 106 / Dec 9, 2026 |
 | Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Task / story | NP-101 integration |
 | Slice | S2.4 seeded NP-101 review workspace |
 | Development stage | Test-driven fixture preparation |
 | Prompt (verbatim or summarized) | Capture the base before the seeded change, verify the committed and working-tree versions, and make the smallest compatible helper change. |
@@ -1428,10 +1429,11 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 ---
 
-| Field | NP-101 target repository gate |
+| Field | Gueris Arriaza |
 |---|---|
 | Entry # / date | 108 / Dec 9, 2026 |
 | Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Task / story | NP-101 target repository gate |
 | Slice | T2.4.4 optional local Target_Repo fixture |
 | Development stage | Test-driven fixture preparation |
 | Prompt (verbatim or summarized) | Specify and implement the local path gate, with a clear skip when unset and an error for invalid configuration. Verify using only synthetic paths. |
@@ -1456,10 +1458,11 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 ---
 
-| Field | Tester ADD maintenance |
+| Field | Gueris Arriaza |
 |---|---|
 | Entry # / date | 110 / Dec 9, 2026 |
 | Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Task / story | Tester ADD maintenance |
 | Slice | S6.2 Tester ADD prose refresh for main commit `40cd9d1` |
 | Development stage | Architecture documentation and verification |
 | Prompt (verbatim or summarized) | Refresh the ADD prose against current code, preserve the existing status and process table, keep open issues visible, and record verification. |
@@ -1470,10 +1473,11 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 ---
 
-| Field | Tester DFD maintenance |
+| Field | Gueris Arriaza |
 |---|---|
 | Entry # / date | 111 / Dec 9, 2026 |
 | Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Task / story | Tester DFD maintenance |
 | Slice | S6.2 Level 0 DFD refresh for main commit `40cd9d1` |
 | Development stage | Architecture documentation and verification |
 | Prompt (verbatim or summarized) | Refresh Level 0 statuses and Mermaid arrows against current implementation. Preserve F1–F9 and open issues, and identify the Level 1 follow-up without editing it. |
@@ -1484,10 +1488,11 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 ---
 
-| Field | Tester DFD maintenance |
+| Field | Gueris Arriaza |
 |---|---|
 | Entry # / date | 112 / Dec 9, 2026 |
 | Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Task / story | Tester DFD maintenance |
 | Slice | S6.2 Level 1 DFD refresh for main commit `40cd9d1` |
 | Development stage | Architecture documentation and verification |
 | Prompt (verbatim or summarized) | Update Level 1 and balance F1–F9 with Level 0. Verify each solid internal flow, including early adapter rejection and generation result inputs. |
@@ -1498,10 +1503,11 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 ---
 
-| Field | Tester architecture maintenance |
+| Field | Gueris Arriaza |
 |---|---|
 | Entry # / date | 113 / Dec 9, 2026 |
 | Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Task / story | Tester architecture maintenance |
 | Slice | S6.2 capability and technology architecture refresh for `40cd9d1` |
 | Development stage | Architecture documentation and verification |
 | Prompt (verbatim or summarized) | Align both architecture views with the revised DFDs and current code. Keep the shared identifiers, mapping, integration issues and separate development CI. |
@@ -1512,10 +1518,11 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 ---
 
-| Field | Tester sequence maintenance |
+| Field | Gueris Arriaza |
 |---|---|
 | Entry # / date | 114 / Dec 9, 2026 |
 | Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Task / story | Tester sequence maintenance |
 | Slice | S6.2 Tester sequence refresh for `40cd9d1` and manual diagram preview record |
 | Development stage | Architecture documentation and verification |
 | Prompt (verbatim or summarized) | Update the current Tester sequence, preserve the intended workflow and continuation conditions, and record the user's manual preview of the other views. |
@@ -1526,10 +1533,11 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 ---
 
-| Field | NP-101 integration |
+| Field | Gueris Arriaza |
 |---|---|
 | Entry # / date | 115 / Dec 9, 2026 |
 | Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Task / story | NP-101 integration |
 | Slice | S2.4 uncommitted NP-101 cases and fail-closed verdict wiring |
 | Development stage | Test-driven integration |
 | Prompt (verbatim or summarized) | Test the correct and seeded synthetic NP-101 changes, including the adapter, and integrate available interfaces while keeping unavailable checks fail-closed. |
@@ -1602,10 +1610,11 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 ---
 
-| Field | S4.1 history scan integration |
+| Field | Gueris Arriaza |
 |---|---|
 | Entry # / date | 120 / Dec 10, 2026 |
 | Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Task / story | S4.1 history scan integration |
 | Slice | S4.1 Gitleaks history gate before model prompt construction |
 | Development stage | Test-driven pipeline integration |
 | Prompt (verbatim or summarized) | Run the required history scan after trusted approval and repository guardrails, stop before prompt construction without clean evidence, preserve the uncommitted workspace and prevent disclosure in results and logs. |
@@ -1892,6 +1901,20 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Each process, flow, step name, error code and module path against `pipeline.py`, `adapter.py`, `reporting/artifacts.py`, `tools/sandbox.py`, `llm/clients.py`, `config.py` and the CI workflow; ADR statuses against the ADR files; the numbers against the evaluation report. |
 | What I changed and why | The old documents described the Tester writing generated tests into the workspace; it never does (tests run in a copy, and Team 4 applies the patch), so that flow was removed rather than marked implemented. A claim that every ticket reaching the Tester in Team 4's run got a real verdict was narrowed to NP-101 to NP-103, which is what the run shows. |
 | Outcome | PR into main. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 140 / Dec 10, 2026 |
+| Tool / model | Claude Code (Claude Opus 5.5) |
+| Task / story | L8: AI-Assisted Development Report, first draft |
+| Development stage | Documentation |
+| Prompt (verbatim or summarized) | "start" the AI-Assisted Development Report from AI_LOG, following the brief's Section 9 structure. |
+| What the AI produced | A draft of `docs/ai-report/AI_ASSISTED_DEV_REPORT.md` (about 2,900 words): tool inventory, workflow by stage with one worked example each, six prompts before and after refinement, seven defects in AI output, measured impact, and eight lessons. Lines marked [TEAM] are left for teammates. |
+| What I verified | Every entry number, count and quoted prompt against `AI_LOG.md`; PR and commit counts against GitHub and git; the question count against the Sprint 3 plan; the evaluation numbers against the report. |
+| What I changed and why | Corrected four claims that the log did not fully support: the log has 132 entries numbered to 139 (95–101 unused), not 139; the dead "reserved path" check was found in review, not by mutation testing; not every integration problem was reported by Team 4 (two we found by reproducing their setup); the walking-skeleton suite "was not run" rather than "never ran". Left tiers, time estimates and teammates' lessons blank rather than inventing them. |
+| Outcome | Draft PR for the team to complete. |
 
 ---
 
@@ -2237,6 +2260,20 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | Verification | Codex ran the existing summarizer on both JSONL files and independently checked all 60 run keys, verdicts, error codes and criterion matches. v5 had 15/15 detections and 0/15 false alarms. v4 had 15/15 detections and 6/15 false alarms. |
 | What changed and why | Used v5 as the Sprint 3 baseline and kept v4 as historical prompt evidence. Recorded the limits of the run-time commit provenance and the separate instructor cohort. |
 | Outcome | Documentation updated in the working tree. No model calls were made. Instructor-branch evaluation and Sprint 4 measurements are pending. |
+
+---
+
+| Field | Nicholas Taormina |
+|---|---|
+| Entry # / date | 163 / Dec 10, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), chat assistant with code workspace |
+| Slice | L8: AI-Assisted Development Report, Nicholas's parts (PR #71) |
+| Development stage | Documentation |
+| Prompt (verbatim or summarized) | Linked PR #71 and said "I want to work on this now"; answered that I used the Pro plan and that the report should also cover S0.8 and S4.3. |
+| What the AI produced | Filled my [TEAM] lines in `AI_ASSISTED_DEV_REPORT.md` from my AI log entries (1–3, 32, 89, 143, 147) and the Sprint 1 review: my tool row (Pro plan, why I chose it, S0.8 and S4.3 added), the Product Owner decisions I wrote myself, and one lesson. Added an eighth defect (S4.3's positional `PytestRun` argument, which merged with S0.8 would have made every result inconclusive), the S0.8 and S4.3 mutation results, and RT-1's result before and after S4.3. Left Ryan's and Gueris's [TEAM] lines and the final log counts for them. |
+| What I verified | Read every line the AI filled in against my own AI log entries (1–3, 32, 89, 143 and 147) and the Sprint 1 review: the five PR #6 decisions match the review, the not_applicable rule matches entry 89, and the S0.8 and S4.3 numbers (mutation gaps, RT-1 before and after, the field-order defect) match entries 143 and 147. Checked that the patch applied cleanly to `ai-report-draft` and that the tables render on GitHub. |
+| What I changed and why | Rewrote the "Why we chose it" cell: it now says the Pro plan is the model I currently use and that I personally believe it is the best model on the market, in first person, because that cell is my own reason for choosing the tool. Kept the practical reasons after it, because they show how I actually used it. |
+| Outcome | Pushed to PR #71 for the team. |
 
 ---
 
