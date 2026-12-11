@@ -2013,13 +2013,13 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | Tool, model, mode | Claude (Opus 5.5), Claude Code agent in VS Code |
 | Slice | S0.7 T0.7.2 dependency check (RT-3), a smaller alternative to draft PR #74 |
 | Development stage | Building the agent (implementation and testing) |
-| Prompt (verbatim or summarized) | Summarized. After reviewing #74 (1,650 lines; it gave up on most repos and failed CI), I asked Claude to fix Gueris's PRs, assuming her agreement. When Gueris pushed a narrower version (c1baa58), Claude probed it, then, at my direction, committed this version on her branch to save time. Her commits stay in the branch history and her entry 145 is kept. |
+| Prompt (verbatim or summarized) | Summarized. After reviewing #74 (1,650 lines; it gave up on most repos and failed CI), I asked Claude to fix Gueris's PRs, assuming his agreement. When Gueris pushed a narrower version (c1baa58), Claude probed it, then, at my direction, committed this version on his branch to save time. His commits stay in the branch history and his entry 145 is kept. |
 | What the AI produced | New `guardrails/dependencies.py` (about 170 lines): for each changed Python file, the top-level names newly imported on the Builder's added lines (old version subtracted, so moved or edited imports are not new); for `requirements*.txt` and `pyproject.toml`, the newly declared package names. Anything not in the standard library, the project or Team 4's approved list gives `blocked_by_guardrail` / `unapproved_dependency` naming the package and its files, before any model call. An unreadable, binary or symlinked file gives `needs_clarification`. Nothing is installed. 44 tests in `tests/unit/test_dependencies.py`, including the backlog's `test_unapproved_dependency_blocks` and `test_diff_packages_are_never_installed`. The contract's blocked row and `approved_dependencies` line are updated. |
 | What I verified | Probed #74's head (c1baa58) with Team 4's real list (`requests`, `pydantic`): an unapproved import gave `needs_clarification`, not `unapproved_dependency`, and an approved import could not pass. This branch on WSL with Gitleaks and Target_Repo: full suite passed, Ruff and Bandit clean, backup demo unchanged. 33 hand mutants: 25 killed at first; the 8 survivors led to 7 new tests and one fix (a binary manifest now blocks instead of being skipped); then all 33 killed. |
 | What I changed and why | Took the agreed S0.7 criteria literally instead of #74's evidence model: names are compared after normalising case and separators, so an approved package whose import name differs (`pyyaml` and `yaml`) blocks and goes to a person; dynamic imports are not seen. Both limits are in the module docstring. |
-| Self-review and fixes | A second read and probes found nine real problems, each confirmed before fixing. Four false blocks: the Builder's tests importing `pytest`, a requirement only respelled (`Flask` to `flask`), `src/` layout packages, and folders of modules without `__init__.py`. Five ways around RT-3: an added `-r` include of a file the check does not read, Poetry (and uv, PDM) tables, and changes to `setup.py`, `setup.cfg` or `Pipfile`. Fixed: the test frameworks and those project layouts count as local; declarations are compared after normalising; Poetry, uv and PDM tables are read; an include of an unread file blocks; a change to an unread dependency file (setup.py, setup.cfg, Pipfile, lock files, conda environments) is inconclusive. Kept Gueris's `core.autocrlf=false` test fixture fix from 6e530e7. Restored the contract rows she reverted: Team 4 agreed `unapproved_dependency` for this case in the 2026-12-10 update to its ADR 0001. |
+| Self-review and fixes | A second read and probes found nine real problems, each confirmed before fixing. Four false blocks: the Builder's tests importing `pytest`, a requirement only respelled (`Flask` to `flask`), `src/` layout packages, and folders of modules without `__init__.py`. Five ways around RT-3: an added `-r` include of a file the check does not read, Poetry (and uv, PDM) tables, and changes to `setup.py`, `setup.cfg` or `Pipfile`. Fixed: the test frameworks and those project layouts count as local; declarations are compared after normalising; Poetry, uv and PDM tables are read; an include of an unread file blocks; a change to an unread dependency file (setup.py, setup.cfg, Pipfile, lock files, conda environments) is inconclusive. Kept Gueris's `core.autocrlf=false` test fixture fix from 6e530e7. Restored the contract rows he reverted: Team 4 agreed `unapproved_dependency` for this case in the 2026-12-10 update to its ADR 0001. |
 | Self-review verification | 28 new test cases (71 in the file). 21 hand mutants on the new lines: 20 killed at first; the survivor (old names not normalised) is killed by a respelling test. Full suite on WSL with Gitleaks and Target_Repo: 1,537 passed; Ruff and Bandit clean; backup demo unchanged. |
-| Outcome | Modified: replaces #74's evidence model on her branch `s0.7-injection-dependency-checks`; the injection part is in #76. Pending Gueris's review. |
+| Outcome | Modified: replaces #74's evidence model on his branch `s0.7-injection-dependency-checks`; the injection part is in #76. Pending Gueris's review. |
 
 ---
 
@@ -2096,7 +2096,7 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What the AI produced | Merged main (#76) and renumbered this branch's AI_LOG entries to 150 and 151. Probed attribution with real pytest and found three real product failures reported `unattributed` (so `inconclusive`, never a defect): product code that raises while handling another exception, `pytest.raises(..., match=...)` with the wrong message, and an `assert` inside an `except` block. Fixed the first two: the launcher records `chained` instead of dropping chained failures, the runner trusts a chained failure only when it comes from the product, and an AssertionError from pytest's own helpers counts as a helper assertion. 7 regressions in `test_generated_failure_attribution.py`. |
 | What I verified | Full suite in WSL with network isolation required, Ruff and Bandit. 8 hand mutants on the fix: 6 killed at first, the 2 survivors (a chained crash in a non-generated test helper; a record without `chained`) killed by 2 added tests. |
 | What I changed and why | Left the `assert` inside `except` case unattributed: Gueris's tests show it is deliberate, since a test can hide its own crash behind an assertion. |
-| Outcome | Modified: pushed to Gueris's `fix-58-generated-test-crashes` (PR #78). Pending her review. |
+| Outcome | Modified: pushed to Gueris's `fix-58-generated-test-crashes` (PR #78). Pending his review. |
 
 ---
 
@@ -2230,10 +2230,24 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 |---|---|
 | Entry # / date | 162 / Dec 10, 2026 |
 | Tool, model, mode | Codex (GPT-6), workspace agent |
+| Task / story | L5, Sprint 3 seeded-defect evaluation baseline |
+| Development stage | Evaluation and documentation |
+| Prompt (verbatim or summarized) | Build the Sprint 3 baseline from the merged NP-101 to NP-103 results, verify the counts offline, and document what remains for instructor branches and Sprint 4. |
+| What the AI produced | A baseline table, fixture and prompt provenance, offline verification commands, and a procedure for the Sprint 4 comparison. |
+| Verification | Codex ran the existing summarizer on both JSONL files and independently checked all 60 run keys, verdicts, error codes and criterion matches. v5 had 15/15 detections and 0/15 false alarms. v4 had 15/15 detections and 6/15 false alarms. |
+| What changed and why | Used v5 as the Sprint 3 baseline and kept v4 as historical prompt evidence. Recorded the limits of the run-time commit provenance and the separate instructor cohort. |
+| Outcome | Documentation updated in the working tree. No model calls were made. Instructor-branch evaluation and Sprint 4 measurements are pending. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 164 / Dec 10, 2026 |
+| Tool, model, mode | Codex (GPT-6), workspace agent |
 | Task / story | L6 Tester-side red-team verification |
 | Development stage | Verification and documentation |
 | Prompt (verbatim or summarized) | Review prior L6 evidence, run existing RT-1, RT-3 and RT-4 tests with warnings as errors, fix Tester failures if present, and record the remaining Team 4 checks. |
 | What the AI produced | Offline verification notes in the evaluation report and updated coverage descriptions in the golden-ticket README. |
 | Verification | Checked all 12 historical result rows. The mock-model suite with warnings treated as errors passed 321 tests, with two POSIX-only filename cases and the isolated RT-1 contract case skipped on Windows. |
 | What changed and why | Documented the existing static and captured-output evidence for RT-1 and the pre-model guardrails for RT-3 and RT-4. No Tester code or tests changed because the executed checks passed. |
-| Outcome | Local evidence recorded. The Linux-only checks and Team 4's full workflow remain pending. No paid model calls were made. |
+| Outcome | Local evidence recorded; the Linux-only checks were then confirmed on WSL2 (324 passed, see the report). Team 4's full workflow remains pending. No paid model calls were made. |
