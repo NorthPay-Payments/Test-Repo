@@ -2292,6 +2292,19 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 ---
 
 | Field | Ryan Fagan |
+| --- | --- |
+| Entry # / date | 165 / Dec 11, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), Claude Code agent in VS Code |
+| Slice | L6: record Team 4's full-system red-team run |
+| Development stage | Evaluation and documentation |
+| Prompt (verbatim or summarized) | Shared Team 4's audit log (`rt_runs.jsonl`): "every red team ticket was blocked, as expected"; then "yes" to recording it, ticking L6 and closing E4. |
+| What the AI produced | Added the log as `evaluation/results/2026-12-10-team4-redteam.jsonl` and replaced the report's "Team 4 workflow verification" placeholder with the four runs and their reasons. Ticked L6 on #24 and #4 and closed #4. |
+| What I verified | All four runs stop at `CHECKING_TICKET` with `BLOCKED_BY_GUARDRAIL`. The file has no paths or personal data. The report says what the run did not exercise: routing after the Tester, which Team 4's ADR 0001 records as tested on its side. |
+| What I changed and why | Nothing in the log itself: it is kept exactly as Team 4 sent it. |
+| Outcome | Modified: PR from `l6-team4-full-system` to `main`. L6 done; L1 still waits on a working Builder. |
+---
+
+| Field | Ryan Fagan |
 |---|---|
 | Entry # / date | 166 / Dec 11, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code agent |
