@@ -17,7 +17,7 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 PASS, FAIL, INCONCLUSIVE = "pass", "fail", "inconclusive"
 
@@ -145,11 +145,15 @@ _EVIDENCE_LIMIT = 500  # characters of a failure message kept in a defect
 @dataclass(frozen=True)
 class DefectList:
     """What one run found. ``defects`` feed the verdict and go back to the Builder; ``flaky``
-    and ``errored`` tests are not defects, and each makes the verdict inconclusive."""
+    and ``errored`` tests are not defects, and each makes the verdict inconclusive, so Team 4
+    asks a human. ``flaky_criteria``: the criterion each flaky test covers, when known, so the
+    human sees which rule failed only sometimes (L2: on NP-102, an intermittent duplicate
+    payment is for human review, never a flaky test to ignore)."""
 
     defects: list[Finding]
     flaky: list[str]
     errored: list[str]
+    flaky_criteria: dict[str, str] = field(default_factory=dict)
 
 
 def criterion_for(nodeid: str, mapping: Mapping[str, Sequence[str]], message: str) -> str | None:
@@ -190,6 +194,7 @@ def collect_defects(run, mapping: Mapping[str, Sequence[str]], static: Mapping |
         raise ValueError("mutation results are not supported until S3.1")
     findings: list[Finding] = []
     flaky: list[str] = []
+    flaky_criteria: dict[str, str] = {}
     errored: list[str] = []
 
     def add(severity: str, category: str, title: str, criterion: str | None, location: str | None,
@@ -200,6 +205,9 @@ def collect_defects(run, mapping: Mapping[str, Sequence[str]], static: Mapping |
     for case in (run.cases if run is not None else []):
         if case.outcome == "flaky":
             flaky.append(case.nodeid)
+            criterion = criterion_for(case.nodeid, mapping, case.message)
+            if criterion:
+                flaky_criteria[case.nodeid] = criterion
         elif case.test_error:
             errored.append(case.nodeid)
         elif case.outcome == "failed":
@@ -221,7 +229,7 @@ def collect_defects(run, mapping: Mapping[str, Sequence[str]], static: Mapping |
     for item in (captured_logs or {}).get("findings", []):
         add(item["severity"], "secret", "Card number in the program's output while the tests ran", None, None,
             f"masked: {item.get('masked', '[redacted]')}, in the output of {item.get('test') or 'a test'}")
-    return DefectList(findings, flaky, errored)
+    return DefectList(findings, flaky, errored, flaky_criteria)
 
 
 def to_contract_defect(finding: Finding) -> dict:
@@ -262,7 +270,11 @@ def build_summary(verdict: str, reasons: Sequence[str], *, run, found: DefectLis
                      + ", ".join(f"{n} {'errored' if outcome == 'error' else outcome}"
                                  for outcome, n in counts.items()) + ".")
     if found.flaky:
-        parts.append(f"Flaky, not defects (re-runs ended differently): {_names(found.flaky)}.")
+        # Each with its criterion, when known: the human Team 4 asks needs to see which rule
+        # failed only sometimes (a duplicate payment on NP-102 is one; L2).
+        named = [f"{nodeid} ({found.flaky_criteria[nodeid]})" if nodeid in found.flaky_criteria else nodeid
+                 for nodeid in found.flaky]
+        parts.append(f"Flaky, not defects (re-runs ended differently): {_names(named)}.")
     if found.errored:
         obscured = any(case.outcome == "failed" and case.test_error for case in cases)
         reason = "test code, unverified origin, or setup/collection" if obscured else "setup or collection broke"
