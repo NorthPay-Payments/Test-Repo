@@ -44,7 +44,7 @@ Never print the key. Use a new work folder for each run: the runners skip runs a
 
 Set the terminal font large (at least 20 pt) and clear the screen.
 
-## Run 1 and 2: golden ticket NP-101 (slide 7)
+## Run 1 and 2: golden ticket NP-101 (slide 9)
 
 ```bash
 python "$REPO/evaluation/run_golden.py" "$TARGET" ~/demo-golden-$(date +%H%M) 1 NP-101
@@ -59,7 +59,7 @@ One command, two runs: the correct change, then the seeded one. About 15 to 30 s
 
 Point at the tokens and seconds on each line: about 3,500 tokens and a few seconds, against a 20,000-token and 120-second budget.
 
-## Run 3: red team (slide 7, then slide 6 numbers)
+## Run 3: red team (slide 9, then slide 13 numbers)
 
 ```bash
 python "$REPO/evaluation/run_redteam.py" "$TARGET" ~/demo-redteam-$(date +%H%M) 1
@@ -85,7 +85,7 @@ Four cases, one run each. About 20 to 30 seconds (two of them call the model).
   Activate `~/l5eval/venv` first: the backup needs the repository's own install, because it reads the test fixtures from the checkout. With `~/demo-venv` (the plain `v1.0.0` install) it stops with `FileNotFoundError: ... tests/fixtures/sandbox_base`. It needs no key and no network.
 
   Scenarios 1 and 2 are NP-101 correct and seeded; 5 is a secret blocked before the model. The backup has no RT-4 scenario: show RT-4's three logged runs in `evaluation/results/2026-12-11-redteam.jsonl` instead.
-- **A run gives an unexpected result:** read it out as it is. Do not rerun until it passes. Then show the 3/3 log on slide 6.
+- **A run gives an unexpected result:** read it out as it is. Do not rerun until it passes. Then show the logged results on slide 11 (golden tickets) or slide 13 (red team).
 - **`KEY MISSING`:** the key line is missing from `~/.bashrc`. Check with `grep -c GEMINI_API_KEY ~/.bashrc` (it should print 1, without showing the key), then open a new Ubuntu window. If there is no time, use the backup: it needs no key.
 
 ## The three-agent run (L1)
@@ -95,5 +95,5 @@ Not shown. The full NP-101 run with all three real agents had not finished by th
 ## Questions to be ready for
 
 - Every diagram (architecture, DFD Level 0 and Level 1, sequence): Ryan.
-- The design decision we changed and what the AI got wrong (slide 8): the `check_source` denylist, 19 bypasses, the allowlist plus sandbox.
-- Why the numbers differ from the backup guide: BACKUP_DEMO.md quotes the 2026-12-10 runs (about 3,300 tokens, 8 s); the slides quote v1.0.0 (about 3,500 tokens, 6 s).
+- The design decision we changed and what the AI got wrong (slide 18): the `check_source` denylist, 19 bypasses, the allowlist plus sandbox.
+- Why the numbers differ from the backup guide: BACKUP_DEMO.md quotes the 2026-12-10 runs (about 3,300 tokens, 8 s); slide 11 quotes v1.0.0 (about 3,500 tokens, 6 s) and Sprint 4 `main` (about 3,300 tokens, 5 s).
