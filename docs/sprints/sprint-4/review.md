@@ -27,7 +27,7 @@ Ship: a final demo in Week 14 that runs on a fresh `v1.0.0` install, the Sprint 
 ## Velocity
 
 - **Committed:** 22 points.
-- **Completed:** [At the review]. 19 points are done once L5 merges (L6, L8, L2, L9, L5); L1 counts zero unless it finishes.
+- **Completed:** 19 points as of 2026-12-11 (L6, L8, L2, L9, L5; [board export](board-2026-12-11.md)). L1 (3) counts zero unless it finishes before the review.
 
 ## Exit criteria
 

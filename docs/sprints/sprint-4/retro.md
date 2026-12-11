@@ -24,4 +24,5 @@ Sprint 3's improvement: keep the Test-Agent board current: each item moves when 
 
 - **The other teams set the ceiling.** L1 was the only item that depended on another team, and it did not finish by the cut-off. The plan's fallback (our own demo) was decided in advance.
 - **Most points were finished before the sprint started.** L6 and L8 were done early in Sprint 3; with L2 and L9, 15 of 22 points were done on 2026-12-11.
+- **The board needed catch-up edits at the Sprint 4 snapshot (2026-12-11).** S3.2 and its tasks were still Backlog though the plan dropped them, L1's owner did not match the plan, and the L items had no point estimates. Status moves themselves were kept current. Weigh this when answering the improvement question above.
 - **Wording that claims too little is also wrong.** #95's first draft said nothing from the real Builder reached the Tester; Team 4's logs showed it had. Checking the source logs before writing caught it.
