@@ -118,7 +118,8 @@ def rerun_failures(run: PytestRun, rerun: Callable[[list[str]], Iterable[TestCas
         for nodeid in pending:
             if nodeid in seen:
                 history[nodeid].append(seen[nodeid])
-            elif nodeid not in budget_skipped and first[nodeid].attribution is not None:
+            elif nodeid not in budget_skipped and (isinstance(result, RerunRound)
+                                                   or first[nodeid].attribution is not None):
                 incomplete.add(nodeid)
         pending = [nodeid for nodeid in pending if _settle_case(first[nodeid], history[nodeid]).outcome != FLAKY]
     cases = [_settle_case(case, history[case.nodeid], incomplete=case.nodeid in incomplete)
@@ -130,7 +131,8 @@ def _settle_case(first: TestCase, history: Sequence[TestCase], *, incomplete: bo
     reruns = [case.outcome for case in history]
     outcome = settle_outcome(first.outcome, reruns)
     if first.attribution is None:
-        return replace(first, outcome=outcome, reruns=reruns)
+        attribution = UNATTRIBUTED if incomplete else None
+        return replace(first, outcome=outcome, reruns=reruns, attribution=attribution)
     sources = [case.attribution for case in history]
     known = {source for source in (first.attribution, *sources) if source not in (None, UNATTRIBUTED)}
     if len(known) > 1:

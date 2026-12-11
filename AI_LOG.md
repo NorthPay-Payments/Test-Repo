@@ -2017,3 +2017,16 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Full suite in WSL with network isolation required, Ruff and Bandit. 8 hand mutants on the fix: 6 killed at first, the 2 survivors (a chained crash in a non-generated test helper; a record without `chained`) killed by 2 added tests. |
 | What I changed and why | Left the `assert` inside `except` case unattributed: Gueris's tests show it is deliberate, since a test can hide its own crash behind an assertion. |
 | Outcome | Modified: pushed to Gueris's `fix-58-generated-test-crashes` (PR #78). Pending her review. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 153 / Dec 10, 2026 |
+| Tool / model | Codex (GPT-6) |
+| Slice | PR #78 review fixes and main integration |
+| Prompt (summarized) | Fix false product attribution, skipped criterion coverage, invalid reruns and evidence integrity with TDD. Preserve S0.8 and S4.3 and stage without committing. |
+| What I changed | Fast-forwarded to the existing PR head 1a32785, which already merged current main at d714d75. Preserved prior log entries. Chained framework assertion failures require a caught exception from a recognized product source. Tracebacks into libraries retain their nearest workspace frame, while root-level helpers and unrecognized layouts cannot establish a product defect. Skipped tests give no criterion credit. Invalid or out-of-target rerun reports provide no verdict evidence. Optional budget skips preserve completed evidence, and card-log capture and message masking stay wired. |
+| Evidence limits | Generated passes and failures require matching JUnit and call-phase records. Hook-only generated calls and impossible source lines fail closed. Both reports still come from the pytest subprocess, so cooperating modifications are outside this consistency check and no authentication is claimed. Product recognition is limited to app.py and conventional src source after excluding recognizable test and fixture paths. It does not infer arbitrary module roles or validate that a test asserts the right business behavior. |
+| TDD and mutation | Six focused regressions failed before the initial fixes. A seventh, for a generated call missing from JUnit, failed before the reverse consistency check. All seven passed afterward and killed their seven targeted mutants in an isolated snapshot. |
+| Verification | The relevant warnings-as-errors suite passed 537 tests on Windows, with two Windows path skips, three Linux network-isolation skips including RT-1, and the existing S3.1 expected failure. Ruff, CI-scoped Bandit and git diff --check passed. Bandit emitted its existing nosec warnings. The frozen contract is unchanged. Staged without creating a commit or pushing. |

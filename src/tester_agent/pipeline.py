@@ -634,6 +634,8 @@ def _criteria_map(files: list[GeneratedFile], run: PytestRun) -> dict[str, list[
         mapping[file.path] = list(file.criteria)
         by_file[file.path] = criteria_by_test(file.content)
     for case in run.cases:
+        if case.outcome == "skipped":
+            continue
         base = _PARAMS.sub("", case.nodeid)
         path, _, rest = base.partition("::")
         ids = by_file.get(path, {}).get(rest.rpartition("::")[2])

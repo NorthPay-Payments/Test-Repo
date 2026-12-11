@@ -255,7 +255,8 @@ def run_tests(sandbox: Sandbox, *, flaky_reruns: int, timeout: float = DEFAULT_T
                 if run.result.timed_out and limit < timeout:
                     skipped += 1  # cut short by the budget: this round gives no evidence
                     return RerunRound(cases, budget_skipped=usable[start:])
-            cases += run.cases
+            if _pytest_status(run)[0] != ERROR and all(case.nodeid in batch for case in run.cases):
+                cases += run.cases
             if run.captured is None:
                 output_complete = False
             else:
@@ -351,11 +352,31 @@ def _read_junit(junit: Path) -> tuple[list[TestCase], list[tuple[str, str]] | No
 
 def _attribute_failures(cases: list[TestCase], evidence: dict | None, generated: _AssertionSites,
                         root: Path) -> list[TestCase]:
-    return [
-        replace(case, attribution=_failure_attribution((evidence or {}).get(case.nodeid), generated, root))
-        if case.outcome == FAILED and case.file in generated else case
-        for case in cases
-    ]
+    # These reports share a subprocess. Agreement catches missing results and inconsistent
+    # records, but does not authenticate either report against code executing inside pytest.
+    records = evidence or {}
+    checked = []
+    seen = {case.nodeid for case in cases}
+    for case in cases:
+        if case.file in generated and case.outcome in (PASSED, FAILED):
+            record = records.get(case.nodeid)
+            matches = (isinstance(record, dict) and record.get("test_file") == case.file
+                       and record.get("outcome") == case.outcome)
+            if case.outcome == FAILED:
+                attribution = _failure_attribution(record, generated, root) if matches else UNATTRIBUTED
+                case = replace(case, attribution=attribution)
+            elif not matches:
+                case = replace(case, outcome=ERROR, attribution=UNATTRIBUTED,
+                               message="The generated test result lacks matching call-phase evidence.")
+        checked.append(case)
+    for nodeid in sorted(records.keys() - seen):
+        record = records[nodeid]
+        file = nodeid.split("::", 1)[0]
+        if (file in generated and isinstance(record, dict) and record.get("test_file") == file
+                and record.get("outcome") in (PASSED, FAILED)):
+            checked.append(TestCase(nodeid, ERROR, "The generated test call is missing from JUnit.",
+                                    file, None, attribution=UNATTRIBUTED))
+    return checked
 
 
 def _failure_attribution(record: object, generated: _AssertionSites, root: Path) -> str:
@@ -374,10 +395,13 @@ def _failure_attribution(record: object, generated: _AssertionSites, root: Path)
     try:
         if not _inside(root, origin):
             return UNATTRIBUTED
+        source = _read_report(root / origin)
+        if source is None or line > len(source.splitlines()):
+            return UNATTRIBUTED
     except (OSError, RuntimeError, ValueError):
         return UNATTRIBUTED
     if origin in generated:
-        if chained:
+        if chained and not (helper and _is_product_source(record.get("caught_file"), root)):
             return UNATTRIBUTED
         column = record.get("column")
         if helper or (assertion and type(column) is int and (line, column) in generated[origin]):
@@ -387,7 +411,22 @@ def _failure_attribution(record: object, generated: _AssertionSites, root: Path)
         return TEST_CODE
     if _is_test(path):
         return UNATTRIBUTED if assertion or helper or chained else TEST_CODE
-    return PRODUCT_EXCEPTION
+    return PRODUCT_EXCEPTION if _is_product_source(origin, root) else UNATTRIBUTED
+
+
+def _is_product_source(origin: object, root: Path) -> bool:
+    """Recognize the known app entry point and conventional source layout, not arbitrary helpers."""
+    if not isinstance(origin, str) or not origin or "\\" in origin or ":" in origin:
+        return False
+    path = PurePosixPath(origin)
+    if (path.as_posix() != origin or ".." in path.parts or path.suffix != ".py" or _is_test(path)
+            or any(re.search(r"(?:^|_)(?:helpers?|fixtures?|conftest)(?:_|$)", part)
+                   for part in (*path.parts[:-1], path.stem))):
+        return False
+    try:
+        return (origin == "app.py" or path.parts[0] == "src") and _inside(root, origin)
+    except (OSError, RuntimeError, ValueError):
+        return False
 
 
 def _read_json(path: Path) -> dict | None:

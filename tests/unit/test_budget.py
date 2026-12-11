@@ -9,6 +9,7 @@ from __future__ import annotations
 import io
 import json
 import urllib.error
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
@@ -451,6 +452,19 @@ def test_a_free_round_predicts_nothing(runs):
     clock, box, calls = runs((54.5, "failed"), (0, "failed"), (0, "failed"))
     run = run_tests(box, flaky_reruns=2, timeout=120, budget=_budget_on(clock))
     assert _bad(run).reruns == ["failed", "failed"] and calls[2]["timeout"] == 0.5
+
+
+def test_invalid_rerun_exit_cannot_confirm_reported_pass(runs, monkeypatch):
+    clock, box, _ = runs((1, "failed", "behavior_assertion"), (1, "passed"))
+    real = runner_module.run_pytest
+
+    def invalid(*args, **kwargs):
+        run = real(*args, **kwargs)
+        return replace(run, result=replace(run.result, returncode=2)) if kwargs.get("targets") else run
+
+    monkeypatch.setattr(runner_module, "run_pytest", invalid)
+    run = run_tests(box, flaky_reruns=1, budget=_budget_on(clock))
+    assert (_bad(run).outcome, _bad(run).attribution, _bad(run).reruns) == ("failed", "unattributed", [])
 
 
 def test_a_best_effort_round_cut_short_by_the_budget_is_skipped(runs):

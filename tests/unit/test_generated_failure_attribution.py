@@ -13,6 +13,59 @@ from tester_agent.reporting import collect_defects
 GENERATED = "tests/test_generated.py"
 
 
+def test_test_side_raises_message_mismatch_is_inconclusive(run_generated):
+    run = run_generated("import pytest\ndef test_generated():\n"
+                        "    with pytest.raises(ValueError, match='expected'):\n"
+                        "        int('bad fixture')\n")
+    case, = run.cases
+    assert case.attribution == "unattributed"
+    assert not collect_defects(run, {}, None, None, None).defects
+
+
+def test_root_level_fixture_helper_crash_is_not_a_defect(run_generated, tmp_path):
+    (tmp_path / "qa_helpers.py").write_text("def fixture_value():\n    return int('bad fixture')\n", encoding="utf-8")
+    run = run_generated("from qa_helpers import fixture_value\n"
+                        "def test_generated():\n    assert fixture_value() == 3\n")
+    assert not collect_defects(run, {}, None, None, None).defects
+
+
+def test_product_exception_from_stdlib_preserves_product_origin(run_generated, tmp_path):
+    (tmp_path / "app.py").write_text("import json\ndef broken():\n    return json.loads('bad internal JSON')\n",
+                                     encoding="utf-8")
+    case, = run_generated("from app import broken\ndef test_generated():\n    assert broken() == {}\n").cases
+    assert case.attribution == "product_exception"
+
+
+def test_skipped_generated_test_cannot_cover_its_criterion(run_generated):
+    source = ("import pytest\n# AC1\n@pytest.mark.skip(reason='fixture unavailable')\n"
+              "def test_generated():\n    assert False\n")
+    run = run_generated(source)
+    assert run.cases[0].outcome == "skipped"
+    assert f"{GENERATED}::test_generated" not in pipeline._criteria_map([GeneratedFile(GENERATED, source, ["AC1"])], run)
+
+
+def test_missing_pass_hook_evidence_does_not_clear_generated_case(run_generated, monkeypatch):
+    read_json = runner._read_json
+    monkeypatch.setattr(runner, "_read_json", lambda path: (
+        None if path.name == "failure-attribution.json" else read_json(path)
+    ))
+    run = run_generated("def test_generated():\n    assert True\n")
+    assert runner.pytest_checks(run, isolated=True)[-1].status == "error"
+
+
+def test_hook_only_generated_failure_is_reported_as_incomplete(run_generated, monkeypatch):
+    read_junit = runner._read_junit
+
+    def omit_case(path):
+        cases, captured = read_junit(path)
+        return [case for case in cases if not case.nodeid.endswith("::test_generated")], captured
+
+    monkeypatch.setattr(runner, "_read_junit", omit_case)
+    run = run_generated("def test_generated():\n    assert False\n\ndef test_other():\n    assert True\n")
+    assert any(case.nodeid.endswith("::test_generated") and case.test_error for case in run.cases)
+    assert not collect_defects(run, {}, None, None, None).defects
+
+
 @pytest.fixture
 def run_generated(tmp_path):
     (tmp_path / "app.py").write_text(
@@ -120,7 +173,8 @@ def test_review_chained_crash_in_a_test_helper_stays_unattributed(run_generated,
     ({"chained": 0}, "unattributed"),             # not a bool
 ])
 def test_review_evidence_must_say_whether_it_was_chained(run_generated, monkeypatch, extra, attribution):
-    record = {"file": GENERATED, "line": 2, "column": 4, "assertion": True, "helper_assertion": False, **extra}
+    record = {"test_file": GENERATED, "outcome": "failed", "file": GENERATED, "line": 2, "column": 4,
+              "assertion": True, "helper_assertion": False, **extra}
     read_json = runner._read_json
     monkeypatch.setattr(runner, "_read_json", lambda path: (
         {f"{GENERATED}::test_generated": record} if path.name == "failure-attribution.json" else read_json(path)
