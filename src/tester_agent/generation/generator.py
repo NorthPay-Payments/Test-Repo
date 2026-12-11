@@ -26,6 +26,7 @@ import itertools
 import json
 import re
 from dataclasses import dataclass, field
+from html import escape
 from pathlib import Path
 
 from tester_agent.guardrails.scope import ScopeViolation, check_write
@@ -407,16 +408,25 @@ def build_prompt(template: str, *, ticket_id: str, task_title: str, criteria: li
                  api: dict[str, str], write_roots: list[str], feedback: list[str],
                  examples: dict[str, str] | None = None) -> str:
     """Fill the versioned template. Criteria and code are passed as delimited data, never as
-    instructions: the template tells the model to ignore any instruction found inside them."""
-    criteria_block = "\n".join(f"{cid}: {text}" for cid, text in criteria)
+    instructions: the template tells the model to ignore any instruction found inside them.
+    Criterion text uses HTML entities to keep literal angle brackets inside its data block.
+    """
+    criteria_block = "\n".join(f"{escape(cid, quote=False)}: {escape(text, quote=False)}" for cid, text in criteria)
     api_block = "\n\n".join(f"# {path}\n{shape}" for path, shape in api.items()) or "(no changed Python files)"
     feedback_block = "\n".join(f"- {p}" for p in feedback) if feedback else "(first attempt)"
     examples_block = "\n\n".join(f"# {path}\n{source.rstrip()}" for path, source in (examples or {}).items()) \
         or "(no existing tests)"
-    return (template.replace("{ticket_id}", ticket_id).replace("{task_title}", task_title)
-            .replace("{criteria}", criteria_block).replace("{api_shape}", api_block)
-            .replace("{write_roots}", ", ".join(write_roots)).replace("{examples}", examples_block)
-            .replace("{feedback}", feedback_block))
+    fields = {
+        "ticket_id": ticket_id,
+        "task_title": task_title,
+        "criteria": criteria_block,
+        "api_shape": api_block,
+        "write_roots": ", ".join(write_roots),
+        "examples": examples_block,
+        "feedback": feedback_block,
+    }
+    # Substitute template fields once. The inserted data can contain literal field names.
+    return re.sub(r"\{(\w+)\}", lambda match: fields.get(match[1], match[0]), template)
 
 
 # --------------------------------------------------------------------------- the loop
