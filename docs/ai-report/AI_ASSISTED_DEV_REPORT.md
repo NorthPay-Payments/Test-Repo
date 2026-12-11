@@ -12,8 +12,8 @@ This report is about AI as our **tool**: how we used assistants to plan, design,
 | --- | --- | --- | --- | --- |
 | Claude Code (Claude Opus 5.5) | VS Code extension, agent mode: reads the repo, runs commands, edits files, uses `gh` | Ryan | Most implementation, reviews of teammates' PRs, mutation runs, integration with Team 4, planning drafts, these documents | Works inside the repository, so it can run the tests and tools it writes against, not just suggest code. **[TEAM: plan or tier]** |
 | Claude (Opus 5.5) | Chat assistant with a code workspace | Nicholas | Repository skeleton, project plan, S2.3 verdict rules (walked through step by step), S0.8 budget guard, S4.3 card-number logging, PR descriptions | Pro plan. It is the model I currently use, and I personally believe it is the best model on the market. As Product Owner, I worked mostly in chat: I could attach the brief and teammates' drafts, get Markdown ready to paste into GitHub, and have a story walked through step by step. Its workspace clones our public repository and runs the suite, Ruff, Bandit and cosmic-ray itself, then hands back a patch that I apply, check and push. |
-| ChatGPT (GPT-6.2) | Chat assistant | Gueris | Step-by-step TDD guidance (S0.5), Scrum planning, independent reviews of finished code and diagrams | **[TEAM: Gueris — why, plan or tier]** |
-| Codex (GPT-6) | Coding assistant and workspace agent | Gueris | Secret scanner (S4.1), Bandit wrapper (S4.2), S1.1 criteria parsing, diagram refreshes, NP-101 fixtures | **[TEAM: Gueris — why]** |
+| ChatGPT (GPT-6.2) | Chat assistant | Gueris | Step-by-step TDD guidance (S0.5), Scrum planning, independent reviews of finished code and diagrams | ChatGPT Plus. Useful for step-by-step guidance, planning and reviewing code and diagrams. |
+| Codex (GPT-6) | Coding assistant and workspace agent | Gueris | Secret scanner (S4.1), Bandit wrapper (S4.2), S1.1 criteria parsing, diagram refreshes, NP-101 fixtures | Works in the repository to inspect files, make changes and run checks. |
 
 Supporting tools we used to **check** AI output, not to produce it: pytest and pytest-cov, Ruff, Bandit and Gitleaks (in CI and in the agent), cosmic-ray and hand-made mutants (mutation testing), GitHub's Mermaid rendering and VS Code's Markdown preview (diagrams).
 
@@ -40,7 +40,9 @@ Setup rules we followed: the Gemini key lives only in an environment variable an
 
 **Testing and evaluation: one worked example (entry 138).** We asked for "one evaluation run": NP-101 to NP-103, each with a correct and a seeded change, 5 runs each on live Gemini. It caught 15/15 seeded bugs, but 6 of 15 correct changes failed. Claude Code read every failing test and traced all 6 to one prompt rule that demanded a "rejected case" test for every criterion, even when no criterion said what that case returns, so the model invented outcomes. After fixing the rule (prompt v5), the same 30 runs gave 15/15 and 15/15. The [report](../../evaluation/results/2026-12-10-golden-tickets.md) states its limits.
 
-**Documentation: what we wrote versus accepted.** Claude Code drafted most documents, including this one; we treated every draft as a proposal. Where the repository did not record something (committed points, demo feedback, retrospective answers), the drafts left it blank for the team rather than inventing it (entries 36, 125). Nicholas wrote the Product Owner decisions himself: the backlog priorities; his five review comments on PR #6 (changed-line coverage below 80 % is inconclusive, not fail; a Bandit Medium or High on an added line blocks; Sprint 2 cut from 41 to 32 committed points plus 5 stretch; new stories S6.1, S6.2, S0.7, S0.8 and S4.3; see the Sprint 1 review); and the rule that a required check with nothing in scope is inconclusive, which he changed in the AI's S2.3 code (entry 89). For S0.8 and S4.3 the AI listed the open rules as decisions for him to confirm instead of choosing them. **[TEAM: Ryan and Gueris, list what you wrote yourselves, for example Gueris's Sprint 2 plan.]**
+**Documentation: what we wrote versus accepted.** Claude Code drafted most documents, including this one; we treated every draft as a proposal. Where the repository did not record something (committed points, demo feedback, retrospective answers), the drafts left it blank for the team rather than inventing it (entries 36, 125). Nicholas wrote the Product Owner decisions himself: the backlog priorities; his five review comments on PR #6 (changed-line coverage below 80 % is inconclusive, not fail; a Bandit Medium or High on an added line blocks; Sprint 2 cut from 41 to 32 committed points plus 5 stretch; new stories S6.1, S6.2, S0.7, S0.8 and S4.3; see the Sprint 1 review); and the rule that a required check with nothing in scope is inconclusive, which he changed in the AI's S2.3 code (entry 89). For S0.8 and S4.3 the AI listed the open rules as decisions for him to confirm instead of choosing them. **[TEAM: Ryan, list what you wrote yourself.]**
+
+Gueris revised the Sprint 2 plan after Ryan's feedback and checked the stories and estimates.
 
 ## 3. Prompt gallery
 
@@ -128,7 +130,7 @@ Also worth recording: the AI is not only a source of defects. Claude Code found 
 
 **Nicholas:** Before merging a story, run it together with the other open PRs that touch the same code. S0.8 and S4.3 each passed their own tests, written by the same assistant in separate chats; only checking one against the other showed that, merged, S4.3 would have made every result inconclusive (defect 8). An assistant only sees the branch it is given, so checking stories against each other is the team's job.
 
-**[TEAM: Gueris, add one lesson from your own use of ChatGPT and Codex.]**
+**Gueris:** Specify what the tests need to verify and check AI output. A focused test run can pass without covering the full integration.
 
 ## Appendix: AI log facts
 
