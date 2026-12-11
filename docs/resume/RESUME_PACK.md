@@ -13,7 +13,7 @@ Team 3 built a Python Tester Agent that verifies Builder changes against accepta
 These bullets describe shared project outcomes. Each contributor should confirm and name their own work before adapting a bullet for a personal resume.
 
 - Built a contract-driven Tester Agent for a simulated payments SDLC, combining Gemini test generation with pytest, changed-line coverage and structured reports that trace defects to acceptance criteria. [Tester ADD](../design/TESTER_ADD.md)
-- Integrated the Tester through a versioned Python adapter and returned generated tests as a patch for the orchestrator's approval workflow. Team 4's manager calls it live; the full three-agent run did not finish before the deadline because of the Builder. [Frozen interface](../../contracts/TESTER_CONTRACT.md) · [Team 4 integration notes](../design/TESTER_ADD.md#9-human-approval-and-team-4-integration)
+- Integrated the Tester through a versioned Python adapter and returned generated tests as a patch for the orchestrator's approval workflow. Team 4's manager calls it live, and in Team 4's runs it received and routed the real Builder's changes; no ticket finished all its tasks before the deadline because the Builder failed later tasks. [Frozen interface](../../contracts/TESTER_CONTRACT.md) · [Team 4 integration notes](../design/TESTER_ADD.md#9-human-approval-and-team-4-integration)
 - Evaluated three synthetic payment tickets in 30 live runs on the tagged Tester release. Detected all 15 seeded cases on the expected criterion and passed all 15 correct cases. [Tagged evaluation](../../evaluation/results/2026-12-11-sprint3.md#l5-golden-tickets-sprint-3-row)
 
 ### Contribution evidence for Ryan Fagan (Tech Lead)

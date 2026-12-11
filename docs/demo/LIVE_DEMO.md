@@ -96,7 +96,7 @@ Four cases, one run each. About 20 to 30 seconds (two of them call the model).
 
 ## The three-agent run (L1)
 
-Not shown. The full NP-101 run with all three real agents had not finished by the team's cut-off (2026-12-11), so this demo is the final demo (Sprint 4 plan). If asked: Team 4's manager calls the Tester live, and in Team 4's runs the real Builder's patch did not apply or the Builder blocked the task itself, so nothing reached the Tester.
+Not shown. The full NP-101 run with all three real agents had not finished by the team's cut-off (2026-12-11), so this demo is the final demo (Sprint 4 plan). If asked: Team 4's manager calls the Tester live; no ticket got through all its tasks, because the real Builder failed a later task. The real Builder's changes did reach the Tester in Team 4's runs on 2026-12-11: with all three real agents, NP-102's first task got `needs_clarification` (one flaky test), routed to a human ([log](https://github.com/NorthPay-Payments/Govern-Repo/blob/c5cdb65/demo_all_real3.txt)); with Team 4's stand-in Planner, the Tester passed the first task of NP-101 and of NP-102, and Team 4 committed those tasks with our generated tests ([log](https://github.com/NorthPay-Payments/Govern-Repo/blob/c5cdb65/demo_real_bt.txt)). In both runs the plan approval was automatic, not a person's, and Team 4's log says the Builder used its mock model.
 
 ## Questions to be ready for
 
