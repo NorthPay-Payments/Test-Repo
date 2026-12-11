@@ -25,7 +25,8 @@ def _assert_no_verification_summary(result):
     summary = result.outputs.summary
     assert "Zero tests ran (executed: 0, passed: 0, failed: 0, flaky: 0)." in summary
     assert "Test verification was not performed." in summary
-    assert "Pytest, Bandit and changed-line secret scanning did not run." in summary
+    assert ("Pytest, Bandit, changed-line secret scanning and the card-logging checks did not run."
+            in summary)
     assert "Changed-line coverage was not measured." in summary
 
 
@@ -61,8 +62,8 @@ def test_clean_history_runs_after_preflight_before_source_reads(make_env, monkey
     assert result.errors[0].code == "sandbox_unavailable"
     assert "Generated 6 test(s)" in result.outputs.summary
     events = [(entry["step"], entry["outcome"]) for entry in _events(env)]
-    assert events[-4:] == [
-        ("secret_history", "passed"), ("prompt_source_scan", "passed"),
+    assert events[-5:] == [
+        ("secret_history", "passed"), ("prompt_source_scan", "passed"), ("dependency_check", "passed"),
         ("generation", "passed"), ("sandbox", "blocked"),
     ]
 

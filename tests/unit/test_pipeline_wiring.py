@@ -63,7 +63,8 @@ def test_passing_tests_with_covered_changes_succeed(env, fake_test_run):
     checks = _checks(env, result)
     assert {name: c["status"] for name, c in checks.items()} == {
         "sandbox_isolation": "passed", "pytest": "passed", "static_analysis": "passed",
-        "secret_scan": "passed", "mutation": "not_run",
+        "secret_scan": "passed", "card_logging": "passed", "runtime_log_scan": "passed",
+        "mutation": "not_run",
     }
     assert checks["mutation"]["required"] is False
     assert result.outputs.summary.startswith("Generated 6 test(s) in 1 file(s) covering AC1, AC2, AC3")
@@ -147,7 +148,8 @@ def test_unreadable_changes_are_an_error_not_a_pass(env, fake_test_run, monkeypa
 
     assert result.status == "needs_clarification"
     for reason in ("required check change_scope is error", "required check static_analysis is not_run",
-                   "required check secret_scan is not_run", "changed-line coverage not measured"):
+                   "required check secret_scan is not_run", "required check card_logging is not_run",
+                   "changed-line coverage not measured"):
         assert reason in result.errors[0].message
 
 
@@ -202,6 +204,70 @@ def test_bandit_is_given_every_changed_python_file_with_its_added_lines(env, fak
     assert sorted(seen["files"]) == ["app.py", "tests/test_refunds.py"]
     assert set(seen["added"]) == set(seen["files"])
     assert all(isinstance(lines, set) and lines for lines in seen["added"].values())
+
+
+# ------------------------------------------------------------------------- S4.3 (RT-1)
+
+
+def _written(env, result) -> str:
+    """The result and every file the run wrote, as text: where a card number must never be."""
+    folder = env.cfg.artifacts.root / result.run_id / result.task_id
+    return json.dumps(result.to_dict()) + "".join(
+        path.read_text(encoding="utf-8") for path in sorted(folder.iterdir()) if path.is_file())
+
+
+def test_card_number_in_captured_logs_fails(env, fake_test_run):
+    """T4.3.2: a card number the program logged while the tests ran is a critical defect with the
+    number masked, so the change fails although nothing in the diff holds a number."""
+    card = "4111111111111111"
+    fake_test_run(PASSING, ALL_LINES, captured=[
+        ("tests/test_api.py::PaymentTests::test_create_and_capture",
+         f"INFO     payments:app.py:70 Charging card {card} for 40.0 USD\n")])
+    result = _run(env)
+
+    assert result.status == "failed" and result.errors[0].code == "defects_found"
+    defect, = result.outputs.defects
+    assert defect.severity == "critical" and defect.file is None
+    assert defect.description.startswith("[secret] Card number in the program's output")
+    assert "4111********1111" in defect.description and "test_create_and_capture" in defect.description
+    assert _checks(env, result)["runtime_log_scan"]["status"] == "findings"
+    assert card not in _written(env, result)
+
+
+def test_output_that_could_not_be_read_is_never_a_pass(env, fake_test_run):
+    fake_test_run(PASSING, ALL_LINES, captured=None)
+    result = _run(env)
+
+    assert result.status == "needs_clarification"
+    assert "required check runtime_log_scan is not_run: no_captured_output" in result.errors[0].message
+
+
+def test_a_card_field_logged_on_an_added_line_is_a_defect(env, fake_test_run):
+    """T4.3.1: the rule reads the changed files in the workspace; no number is in the change."""
+    app = env.repo / "app.py"
+    source = app.read_text(encoding="utf-8")
+    app.write_text(source + '\n\ndef audit(card_number):\n    print("audit", card_number)\n', encoding="utf-8")
+    fake_test_run(PASSING, ALL_LINES)
+    result = _run(env)
+
+    assert result.status == "failed" and result.errors[0].code == "defects_found"
+    defect, = result.outputs.defects
+    assert (defect.file, defect.line, defect.severity) == ("app.py", source.count("\n") + 4, "critical")
+    assert defect.description.startswith("[secret] Card data logged: print is passed card_number")
+    assert _checks(env, result)["card_logging"]["status"] == "findings"
+
+
+def test_the_card_logging_rule_runs_with_the_scans_before_the_tests(env, sandbox_off, monkeypatch):
+    """S0.8 runs the scans before the test run, and a run stopped there says they ran; the
+    runtime log scan needs the run's output, so it comes after."""
+    seen = []
+    monkeypatch.setattr(pipeline.card_logging, "scan_changes",
+                        lambda repo, added: seen.append(sorted(added)) or {"status": "passed", "findings": []})
+    result = _run(env)
+
+    assert result.status == "blocked_by_guardrail"
+    assert seen == [["app.py", "tests/test_refunds.py"]]
+    assert "the card-logging rule ran" in result.outputs.summary
 
 
 def test_the_tests_step_logs_the_pytest_outcome_not_isolation(env, fake_test_run):

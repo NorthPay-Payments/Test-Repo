@@ -108,7 +108,7 @@ Team 4's `make_config()` passes:
 | `approval` | The recorded plan approval: `{gate, run_id, approved, approved_by, approved_at, why}`. Only `gate` `PLAN_APPROVAL`, this `run_id` and `approved` set to the boolean `true` count; anything else gives `blocked_by_guardrail` / `approval_missing`. |
 | `base_commit` | The commit the workspace must be on. If `HEAD` differs, the result is `failed` / `commit_mismatch`. The Tester finds the changed lines by diffing the working tree against `base_commit`, so the Builder's patch is seen whether or not it is committed. |
 | `check_commands` | The repo's own test command (currently `python -m unittest discover -s tests`). The Tester runs tests with pytest, which also runs unittest tests. |
-| `approved_dependencies` | Packages generated tests may import, on top of the standard library. |
+| `approved_dependencies` | Packages the Builder's change may newly import or declare, and generated tests may import, on top of the standard library and the project's own modules. Missing means none. |
 | `artifacts_dir` | **In Team 4's `make_config()` (Govern-Repo commit `0f4ac3c`, 2026-12-05).** An absolute folder that outlives the run. The Tester writes artifacts under `<artifacts_dir>/<run_id>/<task_id>/`; each artifact `uri` is relative to `artifacts_dir`. If it is relative, blank or inside `repo_path`, the result is `failed` / `artifacts_dir_invalid` before any work. Until Team 4 adds it, the Tester returns no artifacts and `summary` carries the results. |
 
 Tester-only settings (`flaky_reruns`, `mutation_testing`, coverage threshold) come from `config/tester.config.yaml`.
@@ -124,7 +124,7 @@ Team 4 routes on `status` and the first error code. A `succeeded` Tester result 
 | Flaky tests, a required check did not run, a criterion has no test, or changed-line coverage below 80 % (verdict **inconclusive**) | `needs_clarification` | `inconclusive` | as found |
 | An acceptance criterion cannot be tested as written | `needs_clarification` | `untestable_criterion` | none |
 | The Tester itself could not work (commit mismatch, tool crash, budget, invalid model output) | `failed` | e.g. `commit_mismatch`, `artifacts_dir_invalid`, `unsupported_version`, `test_generation_failed`, `budget_exceeded` | none |
-| Approval missing, protected branch, no test write scope, suspected prompt injection | `blocked_by_guardrail` | e.g. `approval_missing`, `protected_branch`, `no_test_write_scope`, `suspected_prompt_injection` | none |
+| Approval missing, protected branch, no test write scope, suspected prompt injection, unapproved dependency | `blocked_by_guardrail` | e.g. `approval_missing`, `protected_branch`, `no_test_write_scope`, `suspected_prompt_injection`, `unapproved_dependency` (agreed with Team 4 on 2026-12-10, ADR 0001) | none |
 
 **Rules:** a check that did not run is never reported as passed. A `succeeded` result never carries a `critical` or `high` defect, nor a Bandit finding of Medium or High severity on a line the change added (it keeps Bandit's severity but blocks; S4.2). A `failed` result with defects always has `defects_found` as its first error code, so Team 4 can tell "the change has bugs" from "the Tester broke".
 

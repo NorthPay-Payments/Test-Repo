@@ -92,7 +92,7 @@ Blocking defects come before inconclusive evidence.
 
 ## 11. Budget and observability
 
-Each result reports seconds, tokens (summed over attempts) and attempts. `max_iterations` caps attempts. The 20,000-token and 120-second budget is not enforced yet (S0.8); measured runs use about a sixth of the tokens and a fifteenth of the time. `steps.jsonl` records each step reached with its outcome; the step names are listed in the [Level 1 DFD](../diagrams/dfd-level1.md#internal-flows).
+Each result reports seconds, tokens (summed over attempts) and attempts. `max_iterations` caps attempts. S0.8 enforces the 20,000-token and 120-second budget in ADR-0007's order (`budget.py`): each model call and pytest run is cut to the time left, a repair attempt is made only if the largest attempt so far still fits, the scans run before the tests, extra flaky re-runs are skipped first and reported as not run, and any required step that cannot fit gives `failed` / `budget_exceeded`. Tokens are the provider's counts (a reply without one is noted, never estimated). Measured runs use about a sixth of the tokens and a fifteenth of the time. `steps.jsonl` records each step reached with its outcome; the step names are listed in the [Level 1 DFD](../diagrams/dfd-level1.md#internal-flows).
 
 ## 12. Testing and verification
 
@@ -100,7 +100,7 @@ About 1,400 automated tests: unit, contract (schemas and samples, all four statu
 
 ## 13. Implementation status
 
-**Implemented:** contract validation, approval and preflight, testability, Gemini generation with reply checks and feedback, the trusted request helper, untestable criteria, sandboxed execution with changed-line coverage and flaky reruns, Gitleaks, prompt-input and added-line secret scans, Bandit, verdict and reports, the `generated_tests` patch, step logging. **Partly built:** budget (measured, not enforced; S0.8). **Not built:** mutation testing (S3.1, cut), injection screening (S0.7, in progress), card-number logging detection (S4.3), Ollama.
+**Implemented:** contract validation, approval and preflight, testability, Gemini generation with reply checks and feedback, the trusted request helper, untestable criteria, sandboxed execution with changed-line coverage and flaky reruns, Gitleaks, prompt-input and added-line secret scans, Bandit, verdict and reports, the `generated_tests` patch, budget enforcement (S0.8), step logging. **Not built:** mutation testing (S3.1, cut), injection screening (S0.7, in progress), card-number logging detection (S4.3), Ollama.
 
 ## 14. Limitations and open items
 
