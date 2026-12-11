@@ -6,7 +6,7 @@ section 5). The Tester spends them in ADR-0007's order:
 
 1. **Required work:** generating the tests, running the existing and generated tests with one
    re-run of each failure (to tell a flaky test from a failing one), changed-line coverage,
-   Bandit and the secret scans. If any of it cannot run within the budget, ``BudgetExceeded``
+   Bandit, the secret scans and the card-logging checks (S4.3). If any of it cannot run within the budget, ``BudgetExceeded``
    stops the run: never a verdict without its required checks.
 2. **Best-effort work:** extra flaky re-runs (and mutation testing, should S3.1 be built after
    its cut). Each starts only if it still fits, judged from what this run has measured, and is

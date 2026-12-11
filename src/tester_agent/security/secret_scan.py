@@ -115,6 +115,20 @@ def scan_line(file: str, line: int, text: str, allowlist: set[str], *, repo_root
     if (re.search(r"\b(?:print|(?:logger|logging)\.(?:debug|info|warning|error|critical|exception|log))\s*\(", text, re.IGNORECASE)
             or re.match(r"\s*(?:DEBUG|INFO|WARN(?:ING)?|ERROR|CRITICAL)\b", text, re.IGNORECASE)):
         allowlist = set()
+    for start, end, digits in _card_candidates(text):
+        sensitive_values.extend((text[start:end], digits))
+        before, after = text[:start], text[end:]
+        if (re.search(r"[$£€]\s*$|\bUSD\s+$|[0-9]\.$", before, re.IGNORECASE)
+                or re.match(r"\.[0-9]", after)
+                or re.search(r"\bDecimal\s*\(\s*['\"]?$", before, re.IGNORECASE)):
+            continue
+        if luhn_ok(digits) and not _fixture_allowed(file, text[start:end], allowlist, text, repo_root):
+            findings.append(Finding(file, line, "payment_card_number", "critical", _mask_card(digits)))
+    return _other_findings(file, line, text, allowlist, repo_root, findings, sensitive_values)
+
+
+def _card_candidates(text: str) -> list[tuple[int, int, str]]:
+    """Spans of ``text`` that may hold a card number: (start, end, its digits)."""
     # Digit groups separated by spaces are joined only when each group is a whole card (12-19
     # digits) or every group is short (< 12) and together they make 12-19 digits. That covers
     # every standard layout: 4-4-4-4 (Visa, Mastercard, Discover, JCB), 4-6-5 (Amex), 4-6-4
@@ -138,15 +152,27 @@ def scan_line(file: str, line: int, text: str, allowlist: set[str], *, repo_root
         groups = match.group().split(match.group("sep"))
         if tuple(len(group) for group in groups) in _CARD_LAYOUTS:
             candidates.append((match.start(), match.end(), "".join(groups)))
-    for start, end, digits in candidates:
-        sensitive_values.extend((text[start:end], digits))
-        before, after = text[:start], text[end:]
-        if (re.search(r"[$£€]\s*$|\bUSD\s+$|[0-9]\.$", before, re.IGNORECASE)
-                or re.match(r"\.[0-9]", after)
-                or re.search(r"\bDecimal\s*\(\s*['\"]?$", before, re.IGNORECASE)):
-            continue
-        if luhn_ok(digits) and not _fixture_allowed(file, text[start:end], allowlist, text, repo_root):
-            findings.append(Finding(file, line, "payment_card_number", "critical", _mask_card(digits)))
+    return candidates
+
+
+def mask_card_numbers(text: str) -> str:
+    """``text`` with every Luhn-valid card number in it masked (first and last four digits),
+    found as ``scan_line`` finds them. Nothing is exempt here, not amounts or fixtures: this is
+    for text that leaves the Tester, such as a failing test's message (S4.3; risk R9)."""
+    lines = text.split("\n")
+    for index, line in enumerate(lines):
+        taken: list[tuple[int, int, str]] = []
+        for start, end, digits in sorted(_card_candidates(line)):
+            if luhn_ok(digits) and all(end <= s or start >= e for s, e, _ in taken):
+                taken.append((start, end, digits))
+        for start, end, digits in reversed(taken):
+            line = line[:start] + _mask_card(digits) + line[end:]
+        lines[index] = line
+    return "\n".join(lines)
+
+
+def _other_findings(file: str, line: int, text: str, allowlist: set[str], repo_root: Path | None,
+                    findings: list[Finding], sensitive_values: list[str]) -> list[Finding]:
     for match in _AWS.finditer(text):
         value = match.group()
         sensitive_values.append(value)

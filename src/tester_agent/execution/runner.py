@@ -8,6 +8,10 @@ Results come from pytest's JUnit XML, not from its console output. ``junit_famil
 forced because only that format records each test's ``file`` and ``line``. Coverage comes from
 coverage.py's JSON report, with paths relative to the copy, so they match the diff's paths.
 
+The JUnit report also keeps what each test printed and logged (``junit_logging=all``, with
+log records captured from DEBUG up), apart from its failure message, so S4.3 can scan the
+program's output for card numbers without reading the test source in tracebacks.
+
 Everything pytest writes can be changed by the code under test (a conftest.py, a generated
 test), so both reports are read as untrusted: size-limited, a JUnit file with a DOCTYPE is
 refused, and a report that does not parse counts as no results, which is never a pass.
@@ -28,6 +32,7 @@ from xml.etree import ElementTree  # nosec B405
 
 from tester_agent.budget import Budget, BudgetExceeded
 from tester_agent.reporting import CheckRecord
+from tester_agent.security.secret_scan import mask_card_numbers
 from tester_agent.tools import Sandbox
 
 from .results import ERROR, FAILED, FLAKY, PASSED, SKIPPED, PytestRun, TestCase, rerun_failures
@@ -47,6 +52,17 @@ _MARKUP = re.compile(r"<!(DOCTYPE|ENTITY)", re.IGNORECASE)
 def parse_junit(text: str) -> list[TestCase]:
     """Each test in a pytest JUnit report (``junit_family=xunit1``), with its node id, outcome,
     failure message and 1-based line. Raises ``ValueError`` on a report that cannot be trusted."""
+    return _parse_report(text)[0]
+
+
+def parse_captured(text: str) -> list[tuple[str, str]]:
+    """What each test in a pytest JUnit report printed and logged, as (node id, text), for
+    tests that wrote anything (``junit_logging=all``). Raises ``ValueError`` like
+    ``parse_junit``."""
+    return _parse_report(text)[1]
+
+
+def _parse_report(text: str) -> tuple[list[TestCase], list[tuple[str, str]]]:
     if _MARKUP.search(text):
         # No DTD means no entity expansion and no external entities.
         raise ValueError("JUnit report with a DOCTYPE or ENTITY is refused")
@@ -55,12 +71,18 @@ def parse_junit(text: str) -> list[TestCase]:
     except ElementTree.ParseError as e:
         raise ValueError(f"JUnit report does not parse: {e}") from None
     cases: dict[str, TestCase] = {}
+    captured: dict[str, list[str]] = {}
     for element in root.iter("testcase"):
         case = _case(element)
         known = cases.get(case.nodeid)
         if known is None or _RANK[case.outcome] > _RANK[known.outcome]:
             cases[case.nodeid] = case
-    return list(cases.values())
+        # A test reported twice (a failed call, then an error in teardown) keeps both outputs.
+        output = [child.text for tag in ("system-out", "system-err")
+                  for child in element.findall(tag) if child.text]
+        if output:
+            captured.setdefault(case.nodeid, []).extend(output)
+    return list(cases.values()), [(nodeid, "\n".join(parts)) for nodeid, parts in captured.items()]
 
 
 def _case(element: ElementTree.Element) -> TestCase:
@@ -78,7 +100,9 @@ def _case(element: ElementTree.Element) -> TestCase:
         if child is not None and _RANK[result] > _RANK[outcome]:
             outcome = result
             parts = [child.get("message") or "", (child.text or "").strip()]
-            message = "\n".join(p for p in parts if p)[:_MAX_MESSAGE]
+            # Masked before it is cut short, so no part of a card number reaches the defect
+            # evidence or test_report.json (S4.3; risk R9).
+            message = mask_card_numbers("\n".join(p for p in parts if p))[:_MAX_MESSAGE]
     line = element.get("line")
     number = int(line) + 1 if line is not None and line.isdigit() else None  # pytest counts from 0
     return TestCase(nodeid, outcome, message, file, number)
@@ -123,8 +147,13 @@ def run_pytest(sandbox: Sandbox, *, targets: Sequence[str] | None = None, covera
     """Run pytest once in ``sandbox``: the whole suite, or only ``targets`` (node ids)."""
     reports = _report_dir(sandbox)
     junit = reports / "junit.xml"
+    # junit_logging and log_level: keep every test's output and log records, from DEBUG up, in
+    # the report for S4.3 (a card number logged at INFO must not slip under the default WARNING).
+    # The project's own settings cannot turn that off: passing tests' output is kept
+    # (junit_log_passing_tests) and output is captured even under an "addopts = -s".
     argv = [*PYTEST, "-q", "-p", "no:cacheprovider", "--rootdir", str(sandbox.root),
-            "-o", "junit_family=xunit1", "-o", "junit_logging=no", f"--junitxml={junit}"]
+            "-o", "junit_family=xunit1", "-o", "junit_logging=all", "-o", "junit_log_passing_tests=true",
+            "-o", "log_level=DEBUG", "--capture=fd", f"--junitxml={junit}"]
     coverage_json = reports / "coverage.json"
     measure = coverage and importlib.util.find_spec("pytest_cov") is not None
     if measure:
@@ -134,7 +163,32 @@ def run_pytest(sandbox: Sandbox, *, targets: Sequence[str] | None = None, covera
     if targets:
         argv += ["--", *_checked_targets(targets)]
     result = sandbox.run(argv, timeout=timeout, allowed=ALLOWED)
-    return PytestRun(argv, result, _read_cases(junit), _read_coverage(coverage_json) if measure else None)
+    cases, captured = _read_junit(junit)
+    if captured is not None and logging_switched_off(sandbox.root):
+        captured = None  # log records were never captured, so S4.3's scan cannot clear them
+    return PytestRun(argv, result, cases, _read_coverage(coverage_json) if measure else None, captured=captured)
+
+
+_NO_LOGGING = re.compile(r"no:logging|set_blocked\(\s*['\"]logging")
+_PYTEST_CONFIGS = ("pytest.ini", ".pytest.ini", "pyproject.toml", "tox.ini", "setup.cfg")
+
+
+def logging_switched_off(root: Path) -> bool:
+    """Whether the project switches off pytest's logging plugin (``-p no:logging`` in its
+    pytest settings, or a conftest that blocks it). A later ``-p logging`` cannot undo that, so
+    the captured output then lacks every log record. Unreadable settings count as switched off."""
+    files = [root / name for name in _PYTEST_CONFIGS] + sorted(root.rglob("conftest.py"))
+    for path in files:
+        try:
+            if path.is_symlink() or not path.is_file():
+                continue
+            with path.open("rb") as stream:
+                text = stream.read(_MAX_REPORT_BYTES).decode("utf-8", errors="replace")
+        except OSError:
+            return True
+        if _NO_LOGGING.search(text):
+            return True
+    return False
 
 
 def run_tests(sandbox: Sandbox, *, flaky_reruns: int, timeout: float = DEFAULT_TIMEOUT,
@@ -149,9 +203,13 @@ def run_tests(sandbox: Sandbox, *, flaky_reruns: int, timeout: float = DEFAULT_T
     ``extra_reruns_skipped``."""
     first = _required_run(sandbox, budget, timeout, "the test run", coverage=True)
     rounds, slowest, skipped = 0, 0.0, 0
+    # What the re-runs printed and logged is scanned too: a test can log a card number only on
+    # its second try. A re-run whose output could not be read leaves the output incomplete.
+    rerun_output: list[tuple[str, str]] = []
+    output_complete = True
 
     def rerun(nodeids: list[str]) -> list[TestCase]:
-        nonlocal rounds, slowest, skipped
+        nonlocal rounds, slowest, skipped, output_complete
         rounds += 1
         if rounds > 1 and budget is not None and not budget.has_time(slowest):
             skipped += 1
@@ -170,11 +228,17 @@ def run_tests(sandbox: Sandbox, *, flaky_reruns: int, timeout: float = DEFAULT_T
                     skipped += 1  # cut short by the budget: this round gives no evidence
                     return cases
             cases += run.cases
+            if run.captured is None:
+                output_complete = False
+            else:
+                rerun_output.extend(run.captured)
         if budget is not None:
             slowest = max(slowest, budget.elapsed() - began)  # measured on the budget's clock
         return cases
 
-    return replace(rerun_failures(first, rerun, flaky_reruns), extra_reruns_skipped=skipped)
+    settled = rerun_failures(first, rerun, flaky_reruns)
+    captured = [*first.captured, *rerun_output] if first.captured is not None and output_complete else None
+    return replace(settled, extra_reruns_skipped=skipped, captured=captured)
 
 
 def _required_run(sandbox: Sandbox, budget: Budget | None, timeout: float, what: str, *,
@@ -240,13 +304,19 @@ def _inside(root: Path, nodeid: str) -> bool:
 
 
 def _read_cases(junit: Path) -> list[TestCase]:
+    return _read_junit(junit)[0]
+
+
+def _read_junit(junit: Path) -> tuple[list[TestCase], list[tuple[str, str]] | None]:
+    """The tests and their captured output; no tests and ``None`` (not read) for a report that
+    is missing, too large or cannot be trusted."""
     text = _read_report(junit)
     if text is None:
-        return []
+        return [], None
     try:
-        return parse_junit(text)
+        return _parse_report(text)
     except ValueError:
-        return []
+        return [], None
 
 
 def _read_coverage(path: Path) -> dict | None:
