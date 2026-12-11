@@ -55,10 +55,9 @@ Written by the Tech Lead from the sprint plans and PR history while Nicholas was
 
 Run the Tester on the instructor's seeded branches once the exact revisions and expected defect-to-criterion mappings are available. The current 30-run result repeats three Team 3 synthetic fixtures. Evaluate the same instructor cases on pinned Tester versions where the input revisions can be reproduced, record detection and false alarms separately, and keep unmeasured comparisons open. [L5 comparison method](../../evaluation/results/2026-12-10-golden-tickets.md#sprint-4-and-instructor-branches)
 
-For integration, verify how the manager routes a Tester defect or guardrail result in a controlled handoff. Team 4's recorded workflow blocked all four original red-team tickets at intake, so that evidence covers the upstream decisions. [Team 4 audit evidence in open PR #86](https://github.com/NorthPay-Payments/Test-Repo/pull/86)
+For integration, verify how the manager routes a Tester defect or guardrail result in a controlled handoff. Team 4's recorded workflow blocked all four original red-team tickets at intake, so that evidence covers the upstream decisions. [Team 4 audit evidence in PR #86](https://github.com/NorthPay-Payments/Test-Repo/pull/86)
 
 ## Pending portfolio artifacts
 
 - **Three-minute demo video or GIF.** The offline replay guide is available. No finished recording was found.
-- **Board export.** No completed export was found.
 - **Clean secret-scan evidence for the final submission revision.** The [CI workflow](../../.github/workflows/ci.yml) includes a Gitleaks history scan. The final scan result still needs to be captured for the revision being submitted.
