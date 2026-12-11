@@ -1,6 +1,6 @@
 # Sprint 4 planning: Harden and ship
 
-Draft prepared 2026-12-11 by Ryan Fagan (Scrum Master, Sprint 4) for the team to agree at planning. Lines marked **[TEAM]** need a decision only the team can make.
+Prepared 2026-12-11 by Ryan Fagan (Scrum Master, Sprint 4). Decisions are dated; the one line marked **[TEAM]** is still open.
 
 **Commitment (decided 2026-12-11 by the Scrum Master):** 22 points, of which 11 are already done (L6 and L8, finished early in Sprint 3, and L2, finished on 2026-12-11; counted here, as S2.4 was in Sprint 3). The other 11 are small or waiting: L1 waits on Team 2's Builder, L5's Sprint 4 row runs on our own seeded fixtures, and L9 needs a few hours. No cut for exams: cutting would only drop graded items.
 
@@ -61,4 +61,11 @@ Keep the Test-Agent board current: each item moves when its pull request opens a
 
 ## Owners
 
-**[TEAM]** to agree at planning. Suggested: L5 Gueris (Quality Lead), L9 and the demo Ryan, L1 Nicholas with Team 4.
+Agreed 2026-12-11.
+
+| Item | Owner | What they finish |
+| --- | --- | --- |
+| L5 Sprint 4 detection row | Gueris Arriaza (Quality Lead), with Ryan | Run our seeded fixtures on the final version and write up the row (he wrote the Sprint 3 baseline, #82) |
+| L9 Final documents | Gueris Arriaza and Ryan Fagan | Each finishes his own part: Gueris the README and ADD (#87) and his resume bullets; Ryan the diagrams, the resume pack's pending list and the Gitleaks evidence (#88, #89) |
+| L1 Three-agent run | Nicholas Taormina (Product Owner) | Follow up with Teams 2 and 4 at the Scrum of Scrums until the Week 13 date |
+| Final demo | Ryan Fagan (Scrum Master) | Rehearse `docs/demo/LIVE_DEMO.md` in Week 13 (#91) |
