@@ -2357,3 +2357,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | Verification | Points and owners checked against `sprint-3/planning.md`; pull requests and merge times from `gh pr list`; measurements from the Sprint 3 evaluation report; links checked by script. |
 | What changed and why | Left the demo, feedback and retrospective answers blank for the team instead of inventing them. Charted only completed points, because Sprint 2's commitment was never recorded. |
 | Outcome | Draft for the Scrum Master to edit. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 172 / Dec 11, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code agent |
+| Task / story | L2: NP-102's intermittent duplicate payment goes to human review |
+| Development stage | Building the agent (implementation and testing) |
+| Prompt (verbatim or summarized) | Summarized. Asked how long it would take to close L2's open rule (on NP-102, an intermittent duplicate payment is a defect for human review, not a flaky test to ignore), then "yes" to the 1 to 2 hour version. |
+| What the AI produced | Found that the rule's core already holds: a flaky test makes the verdict inconclusive (`needs_clarification`), which Team 4 routes to a human, and is never a pass or a Builder defect. Added the missing part: `DefectList.flaky_criteria`, so the summary names each flaky test's criterion (`... (AC1)`) and `defects.json` carries `flaky_criteria`. Four NP-102-shaped unit tests (duplicate payment on AC1 only sometimes) and two assertions in the NP-101 pipeline wiring test. |
+| Verification | Full suite 1,796 passed, 23 skipped, 1 xfailed (Windows); Ruff and Bandit clean. 4 of the 5 new tests fail on the previous code; the fifth (inconclusive, never a pass) passes on it too, which confirms the rule's core already held. |
+| What changed and why | Did not report an intermittent duplicate as a defect: the frozen v1.0 contract sends defects to the Builder, not to a human. Known gap: the rule only fires if a generated test sends concurrent retries; the prompt does not ask for one. |
+| Outcome | PR into main. Entries 170 and 171 are #91's and #92's. |

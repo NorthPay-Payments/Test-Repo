@@ -106,7 +106,8 @@ def write_reports(artifacts_dir: str | Path, run_id: str, task_id: str, *, run, 
         }),
         "defect_list": ("defects.json", {
             "report_version": REPORT_VERSION, "defects": [to_contract_defect(f) for f in found.defects],
-            "flaky": list(found.flaky), "errored": list(found.errored),
+            "flaky": list(found.flaky), "flaky_criteria": dict(found.flaky_criteria),
+            "errored": list(found.errored),
         }),
     }
     if coverage is not None:

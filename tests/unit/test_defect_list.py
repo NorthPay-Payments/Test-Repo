@@ -18,7 +18,9 @@ from tester_agent.reporting import (
     build_summary,
     collect_defects,
     criterion_for,
+    decide_verdict,
     reproduction_command,
+    status_for_verdict,
     to_contract_defect,
     write_reports,
 )
@@ -456,3 +458,59 @@ def test_summary_of_a_run_with_no_tests_says_so():
     summary = build_summary("inconclusive", ["x"], run=_run(), found=DefectList([], [], []), coverage=None,
                             checks=GREEN_CHECKS)
     assert "0 tests run: 0 passed, 0 failed, 0 errored, 0 skipped, 0 flaky." in summary
+
+
+# --------------------------------------------------------------------------- L2: NP-102
+
+# NP-102 AC1: a retry with the same idempotency key and body returns the original payment and
+# creates no new one. A race can create a duplicate payment only sometimes, so its test fails
+# on one run and passes on a re-run: a flaky outcome.
+NP102_RETRY = "tests/test_np102_idempotency_generated.py::IdempotencyTests::test_concurrent_retries_create_one_payment"
+NP102_CONFLICT = "tests/test_np102_idempotency_generated.py::IdempotencyTests::test_reused_key_with_new_body_returns_409"
+NP102_MAP = {NP102_RETRY: ["AC1"], NP102_CONFLICT: ["AC2"]}
+
+
+def _np102_duplicate_payment_only_sometimes():
+    run = _run(_case(NP102_RETRY, "flaky", "AssertionError: 2 payments created for one idempotency key",
+                     "tests/test_np102_idempotency_generated.py", 12, reruns=["passed"]),
+               _case(NP102_CONFLICT, "passed"))
+    return run, collect_defects(run, NP102_MAP, None, None, None)
+
+
+def test_an_intermittent_duplicate_payment_goes_to_a_human_never_passes():
+    """L2: on NP-102 an intermittent duplicate payment is for human review, not a flaky test to
+    ignore. The Tester never passes it, and never sends it to the Builder as a defect it could
+    "fix" by retrying: the verdict is inconclusive, which Team 4 routes to a human."""
+    _, found = _np102_duplicate_payment_only_sometimes()
+    verdict, reasons = decide_verdict(GREEN_CHECKS, found.defects, 1.0, 0.8, len(found.flaky), [])
+
+    assert found.defects == [] and found.flaky == [NP102_RETRY]
+    assert verdict == "inconclusive" and "1 flaky test" in reasons
+    assert status_for_verdict(verdict) == "needs_clarification"
+
+
+def test_an_intermittent_duplicate_payment_names_its_criterion():
+    run, found = _np102_duplicate_payment_only_sometimes()
+    summary = build_summary("inconclusive", ["1 flaky test"], run=run, found=found, coverage=1.0,
+                            checks=GREEN_CHECKS)
+
+    assert found.flaky_criteria == {NP102_RETRY: "AC1"}
+    assert f"Flaky, not defects (re-runs ended differently): {NP102_RETRY} (AC1)." in summary
+
+
+def test_the_defect_list_report_keeps_the_flaky_tests_criteria(tmp_path):
+    run, found = _np102_duplicate_payment_only_sometimes()
+    write_reports(tmp_path, "run-1", "t-1", verdict="inconclusive", reasons=["1 flaky test"],
+                  run=run, found=found, checks=GREEN_CHECKS)
+    report = json.loads((tmp_path / "run-1/t-1/defects.json").read_text(encoding="utf-8"))
+
+    assert report["flaky"] == [NP102_RETRY] and report["flaky_criteria"] == {NP102_RETRY: "AC1"}
+    assert report["defects"] == []
+
+
+def test_a_flaky_test_without_a_known_criterion_is_listed_by_name_only():
+    run = _run(_case("t::f", "flaky", "boom", reruns=["passed"]))
+    found = collect_defects(run, {}, None, None, None)
+    assert found.flaky_criteria == {}
+    assert "re-runs ended differently): t::f." in build_summary(
+        "inconclusive", ["1 flaky test"], run=run, found=found, coverage=None, checks=GREEN_CHECKS)

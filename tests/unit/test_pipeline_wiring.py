@@ -110,6 +110,9 @@ def test_a_flaky_test_is_inconclusive_and_not_a_defect(env, fake_test_run):
 
     assert result.status == "needs_clarification" and result.outputs.defects == []
     assert "1 flaky test" in result.errors[0].message
+    # L2: the human Team 4 asks sees which criterion failed only sometimes.
+    assert f"{flaky} (AC1)." in result.outputs.summary
+    assert _report(env, result, "defect_list")["flaky_criteria"] == {flaky: "AC1"}
 
 
 def test_a_run_without_network_isolation_is_never_a_pass(env, fake_test_run):
