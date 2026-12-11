@@ -5,8 +5,14 @@ change newly brings in:
 
 * **imports** in Python files: top-level names newly imported by the file. The standard
   library, the project's own modules and relative imports are fine.
-* **declarations** in ``requirements*.txt`` and ``pyproject.toml``: package names newly
-  declared by the file.
+* **declarations** in ``requirements*.txt`` and ``pyproject.toml`` (PEP 621, build-system,
+  dependency groups, and Poetry, uv and PDM tables): package names newly declared by the file.
+  An added ``-r`` include of a file this check does not read blocks.
+
+The project's own modules include ``src/`` layout packages and folders of Python files without
+an ``__init__.py``. The test frameworks the generator allows (``pytest``, ``unittest``) may
+also be imported. A change to a dependency file this check does not read (``setup.py``,
+``setup.cfg``, ``Pipfile``, lock files, conda environments) makes the run inconclusive.
 
 Anything else must be on Team 4's approved list (``approved_dependencies`` in its trusted
 config), or the run stops with ``blocked_by_guardrail`` / ``unapproved_dependency`` before any
@@ -28,11 +34,16 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path, PurePosixPath
 
 from tester_agent.execution.diffparse import FileChange
+from tester_agent.generation.generator import TEST_FRAMEWORKS
 from tester_agent.tools.git import GitRefused, run_git
 
 _MAX_BYTES = 2_000_000  # a larger manifest or module is not read, and blocks (see _read)
 _NAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?")
 _IMPORT = re.compile(r"^\s*import\s+(.+)$|^\s*from\s+(\.*)([\w.]*)\s+import\b")
+_REQUIREMENTS = re.compile(r"requirements[^/]*\.txt")
+# Dependency files this check does not parse: a change to one cannot be cleared.
+_UNREAD_MANIFESTS = frozenset({"setup.py", "setup.cfg", "Pipfile", "Pipfile.lock", "poetry.lock", "uv.lock",
+                               "pdm.lock", "environment.yml", "environment.yaml"})
 
 
 class UnreadableChange(Exception):
@@ -48,7 +59,7 @@ def unapproved_packages(repo: Path, base_commit: str, changes: Mapping[str, File
     """Each package the change newly imports or declares that is not allowed, with the files
     that bring it in. Empty when the change is clean."""
     allowed = {normalise(name) for name in approved}
-    local = set(local_modules)
+    local = set(local_modules) | _project_modules(Path(repo)) | TEST_FRAMEWORKS
     found: dict[str, tuple[str, set[str]]] = {}
 
     def note(name: str, path: str) -> None:
@@ -58,6 +69,8 @@ def unapproved_packages(repo: Path, base_commit: str, changes: Mapping[str, File
         kind = _kind(path)
         if change.deleted or kind is None:
             continue
+        if kind == "unread":
+            raise UnreadableChange(f"{path} (a dependency file this check does not read)")
         if change.binary:  # git shows no lines, so a hidden entry could not be seen
             raise UnreadableChange(path)
         new = _read(Path(repo) / path)
@@ -68,21 +81,38 @@ def unapproved_packages(repo: Path, base_commit: str, changes: Mapping[str, File
                 if top not in sys.stdlib_module_names and top not in local and normalise(top) not in allowed:
                     note(top, path)
         else:
-            for name in _declared(kind, new, change) - _declared(kind, old, None):
-                if normalise(name) not in allowed:
+            before = {normalise(name) for name in _declared(kind, old, None)}
+            for name in _declared(kind, new, change):
+                if normalise(name) not in before | allowed:
                     note(name, path)
     return {shown: sorted(paths) for shown, paths in sorted(found.values())}
 
 
 def _kind(path: str) -> str | None:
     name = PurePosixPath(path).name
+    if name in _UNREAD_MANIFESTS:
+        return "unread"
     if name.endswith(".py"):
         return "python"
     if name == "pyproject.toml":
         return "pyproject"
-    if re.fullmatch(r"requirements[^/]*\.txt", name):
+    if _REQUIREMENTS.fullmatch(name):
         return "requirements"
     return None
+
+
+def _project_modules(repo: Path) -> set[str]:
+    """Top-level names the project itself provides, beyond ``pipeline._local_modules``:
+    ``src/`` layout modules and packages, and folders of Python files without an
+    ``__init__.py`` (namespace packages)."""
+    names: set[str] = set()
+    for root in (repo, repo / "src"):
+        if not root.is_dir():
+            continue
+        names |= {p.stem for p in root.glob("*.py")}
+        names |= {p.name for p in root.iterdir()
+                  if p.is_dir() and not p.is_symlink() and p.name.isidentifier() and any(p.glob("*.py"))}
+    return names
 
 
 def _read(path: Path) -> str:
@@ -156,7 +186,27 @@ def _declared(kind: str, source: str, change: FileChange | None) -> set[str]:
     groups = data.get("dependency-groups")
     for group in (groups.values() if isinstance(groups, dict) else ()):
         items += [item for item in _list(group) if isinstance(item, str)]
-    return {name for item in items if isinstance(item, str) and (name := _requirement_name(item))}
+    names = {name for item in items if isinstance(item, str) and (name := _requirement_name(item))}
+    return names | _tool_dependencies(data.get("tool"))
+
+
+def _tool_dependencies(tool: object) -> set[str]:
+    """Names declared in Poetry, uv and PDM tables."""
+    if not isinstance(tool, dict):
+        return set()
+    names: set[str] = set()
+    poetry = tool.get("poetry")
+    if isinstance(poetry, dict):
+        tables = [poetry.get("dependencies"), poetry.get("dev-dependencies")]
+        groups = poetry.get("group")
+        tables += [g.get("dependencies") for g in (groups.values() if isinstance(groups, dict) else ())
+                   if isinstance(g, dict)]
+        names |= {key for table in tables if isinstance(table, dict) for key in table if key != "python"}
+    uv, pdm = tool.get("uv"), tool.get("pdm")
+    items = _list(uv.get("dev-dependencies")) if isinstance(uv, dict) else []
+    pdm_dev = pdm.get("dev-dependencies") if isinstance(pdm, dict) else None
+    items += [i for group in (pdm_dev.values() if isinstance(pdm_dev, dict) else ()) for i in _list(group)]
+    return names | {name for item in items if isinstance(item, str) and (name := _requirement_name(item))}
 
 
 def _list(value: object) -> list:
@@ -171,7 +221,10 @@ def _requirement_name(line: str) -> str | None:
         return None
     if text.startswith(("-e", "--editable")) or "://" in text.split("@", 1)[0]:
         return text[:60]
-    if text.startswith("-"):  # -r, -c, --index-url ...: options, not packages
+    include = re.match(r"(?:-r|--requirement)[\s=]*(\S+)", text)
+    if include:  # another file's packages: fine only if this check reads that file too
+        return None if _REQUIREMENTS.fullmatch(PurePosixPath(include[1]).name) else text[:60]
+    if text.startswith("-"):  # -c, --index-url without a URL ...: options, not packages
         return None
     match = _NAME.match(text)
     return match[0] if match else text[:60]

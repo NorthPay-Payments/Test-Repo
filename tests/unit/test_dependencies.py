@@ -214,6 +214,97 @@ def test_an_approved_declaration_passes(repo):
     assert _check(repo) == {}
 
 
+
+# --------------------------------------------------------------------------- review of 6a64a27
+
+@pytest.mark.parametrize("line", ["import pytest\n", "from unittest import mock\n"])
+def test_the_builders_own_tests_may_use_the_test_frameworks(repo, line):
+    _append(repo, "tests/test_refunds.py", line)
+    assert _check(repo) == {}
+
+
+def test_a_src_layout_package_is_the_projects_own(repo):
+    _append(repo, "src/northpay/__init__.py", "")
+    _append(repo, "src/northpay/refunds.py", "from northpay import x\nimport payments_core\n")
+    _append(repo, "src/payments_core.py", "Y = 1\n")
+    assert _check(repo) == {}
+
+
+def test_a_folder_of_modules_without_init_is_the_projects_own(repo):
+    _append(repo, "lib/util.py", "Y = 1\n")
+    _append(repo, "app.py", "import lib.util\n")
+    assert _check(repo) == {}
+
+
+def test_a_folder_without_python_files_is_not_a_module(repo):
+    _append(repo, "fastpay/README.md", "vendored?\n")
+    _append(repo, "app.py", "import fastpay\n")
+    assert _check(repo) == {"fastpay": ["app.py"]}
+
+
+def test_a_recased_existing_requirement_is_not_new(repo):
+    root, _ = repo
+    (root / "requirements.txt").write_text("Flask==3.1\n", encoding="utf-8")
+    assert _check(repo) == {}
+
+
+
+def test_an_existing_requirement_respelled_is_not_new(repo):
+    """The base spells it Flask-Login; the change spells it flask_login. Same package."""
+    root, _ = repo
+    (root / "requirements.txt").write_text("Flask-Login==0.6\n", encoding="utf-8")
+    _git(root, "commit", "-q", "-am", "flask-login")
+    new_base = _git(root, "rev-parse", "HEAD")
+    (root / "requirements.txt").write_text("flask_login==0.7\n", encoding="utf-8")
+    assert unapproved_packages(root, new_base, workspace_changes(root, new_base), pipeline._local_modules(root),
+                               APPROVED) == {}
+
+@pytest.mark.parametrize("line", ["-r extra.txt\n", "--requirement=deps/more.txt\n", "-r  vendor.in\n"])
+def test_an_include_of_a_file_this_check_does_not_read_blocks(repo, line):
+    _append(repo, "requirements.txt", line)
+    assert _check(repo) == {line.strip(): ["requirements.txt"]}
+
+
+def test_an_include_of_another_requirements_file_is_fine(repo):
+    _append(repo, "requirements.txt", "-r requirements-dev.txt\n-c constraints.txt\n")
+    assert _check(repo) == {}
+
+
+@pytest.mark.parametrize("table", [
+    '\n[tool.poetry.dependencies]\npython = "^3.12"\nfastpay-utils = "^1"\n',
+    '\n[tool.poetry.dev-dependencies]\nfastpay-utils = "^1"\n',
+    '\n[tool.poetry.group.dev.dependencies]\nfastpay-utils = "^1"\n',
+    '\n[tool.uv]\ndev-dependencies = ["fastpay-utils>=1"]\n',
+    '\n[tool.pdm.dev-dependencies]\nlint = ["fastpay-utils"]\n',
+])
+def test_poetry_uv_and_pdm_tables_are_read(repo, table):
+    _append(repo, "pyproject.toml", table)
+    assert _check(repo) == {"fastpay-utils": ["pyproject.toml"]}
+
+
+def test_poetrys_python_entry_is_not_a_package(repo):
+    _append(repo, "pyproject.toml", '\n[tool.poetry.dependencies]\npython = "^3.12"\nrequests = "^2"\n')
+    assert _check(repo) == {}
+
+
+@pytest.mark.parametrize("name", ["setup.py", "setup.cfg", "Pipfile", "Pipfile.lock", "poetry.lock", "uv.lock",
+                                  "pdm.lock", "environment.yml", "environment.yaml"])
+def test_a_dependency_file_this_check_does_not_read_is_inconclusive(repo, name):
+    _append(repo, name, "fastpay-utils\n")
+    with pytest.raises(UnreadableChange, match="a dependency file this check does not read"):
+        _check(repo)
+
+
+def test_a_deleted_unread_dependency_file_is_fine(repo):
+    root, _ = repo
+    (root / "setup.cfg").write_text("[metadata]\nname = p\n", encoding="utf-8")
+    _git(root, "add", "setup.cfg")
+    _git(root, "commit", "-q", "-m", "setup.cfg")
+    new_base = _git(root, "rev-parse", "HEAD")
+    (root / "setup.cfg").unlink()
+    assert unapproved_packages(root, new_base, workspace_changes(root, new_base), pipeline._local_modules(root),
+                               APPROVED) == {}
+
 # --------------------------------------------------------------------------- not checked
 
 def test_deleted_and_other_files_are_ignored(repo):
