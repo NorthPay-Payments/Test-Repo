@@ -1,6 +1,6 @@
 # Product Backlog: Team 3 (Tester Agent)
 
-> **Status: DRAFT for Product Owner review.** Drafted by the Tech Lead; the Product Owner (Nicholas Taormina) owns priorities and acceptance. Point values are **proposals**, to be settled by planning poker at Sprint 1 planning. Task owners are assigned at sprint planning. Revised 2026-12-05 to add the stories in the Product Owner's Sprint 2 plan; see "Changes in this revision" at the end.
+> **Status: Final, 2026-12-11 (end of Sprint 4).** Accepted by the Product Owner (Nicholas Taormina). Drafted by the Tech Lead; points were settled at sprint planning, and owners come from the sprint plans. Each story's status matches the sprint reviews in `docs/sprints/` and the [board export of 2026-12-11](../sprints/sprint-4/board-2026-12-11.md). Earlier revisions are listed at the end.
 
 **Vision.** Give NorthPay's reviewers evidence they can trust: for every Builder change, the Tester Agent proves whether the change meets its acceptance criteria, and never reports a check that did not run as a pass.
 
@@ -8,24 +8,68 @@
 - Hierarchy (brief §7.2): Epic → User story (INVEST, story points) → Task (about one day, one owner, includes its test, not pointed).
 - Acceptance criteria use **EARS**: `THE SYSTEM SHALL…` (always), `WHEN… THE SYSTEM SHALL…` (event), `IF… THEN THE SYSTEM SHALL…` (unwanted), `WHILE… THE SYSTEM SHALL…` (state), `WHERE… THE SYSTEM SHALL…` (option).
 - "THE SYSTEM" means the Tester Agent.
-- Tests named in tasks already exist in `tests/` and currently fail because `src/tester_agent/` is empty. Tests marked *(new)* do not exist yet; write them first, as part of the task.
+- Tests marked *(new)* were written as part of their task; the others were written before the code. Every test named here exists in `tests/` and passes, except those listed under [Tests not written or not run](#tests-not-written-or-not-run).
+- Acceptance criteria are as accepted at sprint planning. Where the behaviour changed during the build, the story says so (S1.2, S2.2).
 - A task is done when its tests pass and it is merged through a reviewed pull request. A story is done when it meets the full Definition of Done (brief §7.5): acceptance criteria pass in automated tests, reviewed and merged by pull request, contract tests still pass, AI use logged in `AI_LOG.md`, docs and ADRs updated.
+
+---
+
+## Final status
+
+The team completed 90 story points over four sprints: 17, 37, 17 and 19. Every story is done except S3.1 and S3.2 (cut), S0.9 (a Sprint 4 stretch item that was not taken) and L1 (the three-agent run, which waits on Teams 2 and 4).
+
+| ID | Story or item | Epic | Points | Sprint | Owner | Status | Pull requests |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S0.1 | Validate task envelopes | E0 | 5 | 1 | Ryan Fagan | Done | #9 |
+| S0.2 | Return contract-valid result envelopes | E0 | 5 | 1 | Ryan Fagan | Done | #9 |
+| S0.4 | Load trusted configuration | E0 | 2 | 1 | Ryan Fagan | Done | #7 |
+| S0.5 | Walking skeleton | E0 | 3 | 1 | Gueris Arriaza | Done | #8 |
+| S6.1 | Draft design diagrams | E6 | 2 | 1 | Ryan Fagan | Done | #10 |
+| S0.6 | Team 4 entry point | E0 | 3 | 2 (from 1) | Ryan Fagan | Done | #11, #22 |
+| S6.2 | Tester section of the Architecture Design Document | E6 | 3 | 2 | Gueris Arriaza | Done | #19, #39 |
+| S2.1 | Write scope, branch and commit checks | E0 | 3 | 2 | Ryan Fagan | Done | #32 |
+| S1.1 | Parse EARS acceptance criteria | E1 | 5 | 2 | Gueris Arriaza | Done | #16, #31, #33 |
+| S1.2 | Generate safe tests from criteria | E1 | 8 | 2 | Ryan Fagan | Done | #35, #37 |
+| S2.2 | Run tests and measure changed-line coverage | E2 | 5 | 2 | Nicholas Taormina | Done | #38, #46 |
+| S2.3 | Verdict and defect list | E2 | 5 | 2 | Nicholas Taormina | Done | #36, #43 |
+| S4.1 | Secret scanning (stretch) | E4 | 3 | 2 | Gueris Arriaza | Done | #17, #29, #30, #45 |
+| S4.2 | Static analysis (stretch) | E4 | 2 | 2 | Gueris Arriaza | Done | #18, #28 |
+| S2.4 | Golden ticket NP-101 end to end | E2 | 3 | 3 (from 2) | Whole team | Done | #40, #41, #44, #47, #48, #49, #54 |
+| S0.3 | Agree and freeze contract v1.0 with Team 4 | E0 | 3 | 3 (from 1) | Ryan Fagan | Done | #6, #14, #21, #42, #81 |
+| S0.7 | Injection and dependency checks (RT-4, RT-3) | E0 | 3 | 3 | Gueris Arriaza | Done | #74, #76 |
+| S0.8 | Spend the budget in ADR-0007's order | E0 | 3 | 3 | Nicholas Taormina | Done | #75 |
+| S4.3 | Catch card-number logging (RT-1) | E4 | 5 | 3 | Gueris Arriaza (PR by Nicholas Taormina) | Done | #77 |
+| S3.1 | Changed-line mutation testing | E3 | 8 | 3 | Nicholas Taormina with Ryan Fagan | Cut 2026-12-10 | #67, #70 |
+| L6 | Red-team tickets through the full system | E0, E4 | 4 | 4 | Whole team | Done | #85, #86 |
+| L8 | AI-Assisted Development Report and `AI_LOG.md` | E6 | 4 | 4 | Whole team | Done | #71 |
+| L2 | NP-102 and NP-103 golden tickets | E1, E2 | 3 | 4 | Whole team | Done | #64, #66, #69, #80, #83, #93 |
+| L9 | Final README, diagrams and resume pack | E6 | 4 | 4 | Whole team | Done | #87, #88, #89, #95 |
+| L5 | Seeded-defect detection, Sprint 3 vs Sprint 4 | E5 | 4 | 4 | Gueris Arriaza | Done on our own fixtures; the instructor's branches are pending (#25) | #82, #83, #97 |
+| L1 | Three-agent run through Team 4's orchestrator | E0 | 3 | 4 | Nicholas Taormina | Not done: waits on Teams 2 and 4 (#24) | #64, #66 (Tester side) |
+| S0.9 | Flag injection in the Builder's diff | E0 | 3 | 4 (stretch) | Unassigned | Not taken | |
+| S3.2 | Send surviving mutants back to the model | E3 | 3 | 4 | Unassigned | Cut: needs S3.1 | |
+| L3, L4, L7 | Mutmut benchmark, Gemini vs Ollama, NP-104 webhooks | E3, E1 | | 3–4 | Unassigned | Cut 2026-12-10 | |
+
+**Left in the backlog**
+- **S0.9, injection in the Builder's diff (3 pts).** Risk R4 stays open: the RT-4 check reads the acceptance criteria only.
+- **L1, the three-agent run.** Record its status in #24 when Teams 2 and 4 finish their side.
+- **L5 on the instructor's seeded branches.** Run them with the same runner and report them apart from our fixtures (#25).
 
 ---
 
 ## Epics
 
-| ID | Epic | Goal | Measure of success | Target sprints |
-| --- | --- | --- | --- | --- |
-| **E0** | Contract and foundations | Team 4 can call the Tester through a frozen, tested contract | Contract v1.0 frozen end of Sprint 1; all contract tests pass; budget spent in ADR-0007's order | 1–3 |
-| **E1** | Test generation | Turn acceptance criteria into runnable tests, including boundary cases | Every testable criterion on NP-101 to NP-103 maps to ≥ 1 generated test; untestable ones produce questions | 2–3 |
-| **E2** | Execution and reporting | Run tests, measure coverage, triage failures, return a verdict | Report separates failed, flaky and coverage gaps; "not run" is never "pass" | 2–3 |
-| **E3** | Test-quality checks | Catch tests that prove nothing | Mutation score reported on changed lines; benchmark against mutmut (ADR-0004) | 3–4 |
-| **E4** | Security scanning | Static analysis and secret scanning on every change | RT-1 style card-number logging caught, including at run time; 0 false alarms on golden tickets | 2–4 |
-| **E5** | Evaluation | Measure ourselves with Team 4's harness | Seeded-defect detection rate reported for Sprint 3 vs Sprint 4 (brief §10) | 3–4 |
-| **E6** | Architecture and documentation | The Tester's design artifacts for the Architecture Design Document (Week 9) and the final submission | DFD Level 1 balances with Level 0; diagrams match the code at each submission | 1–4 |
+| ID | Epic | Goal | Measure of success | Target sprints | Outcome (2026-12-11) |
+| --- | --- | --- | --- | --- | --- |
+| **E0** | Contract and foundations | Team 4 can call the Tester through a frozen, tested contract | Contract v1.0 frozen end of Sprint 1; all contract tests pass; budget spent in ADR-0007's order | 1–3 | Met late: the contract was agreed on 2026-12-05 and frozen on 2026-12-10, when Team 4 accepted its ADR 0001. Contract tests pass, and the budget order is built (S0.8). Open: L1 and S0.9 |
+| **E1** | Test generation | Turn acceptance criteria into runnable tests, including boundary cases | Every testable criterion on NP-101 to NP-103 maps to ≥ 1 generated test; untestable ones produce questions | 2–3 | Met: NP-101 to NP-103 run live with Gemini (S1.1, S1.2, L2) |
+| **E2** | Execution and reporting | Run tests, measure coverage, triage failures, return a verdict | Report separates failed, flaky and coverage gaps; "not run" is never "pass" | 2–3 | Met (S2.2, S2.3, S2.4) |
+| **E3** | Test-quality checks | Catch tests that prove nothing | Mutation score reported on changed lines; benchmark against mutmut (ADR-0004) | 3–4 | Cut (S3.1, S3.2, L3). The check is reported as optional and `not_run`; ADR-0004 keeps the design |
+| **E4** | Security scanning | Static analysis and secret scanning on every change | RT-1 style card-number logging caught, including at run time; 0 false alarms on golden tickets | 2–4 | Met: RT-1 failed in 3 of 3 live runs, caught by the static rule (the run-time log scan is covered by its own tests), and the OK-3 control passed in 3 of 3. No correct golden-ticket change was reported as defective in either evaluation run (S4.1, S4.2, S4.3, L6) |
+| **E5** | Evaluation | Measure ourselves with Team 4's harness | Seeded-defect detection rate reported for Sprint 3 vs Sprint 4 (brief §10) | 3–4 | Met on our own fixtures: 15/15 seeded defects caught in both sprints. Open: the instructor's branches (#25) |
+| **E6** | Architecture and documentation | The Tester's design artifacts for the Architecture Design Document (Week 9) and the final submission | DFD Level 1 balances with Level 0; diagrams match the code at each submission | 1–4 | Met (S6.1, S6.2, L8, L9) |
 
-Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epic-level items at the end are refined at Sprint 3 planning.
+Each story below carries its final status under its heading.
 
 ---
 
@@ -34,6 +78,8 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 **Sprint goal:** freeze the contract with Team 4, draft the Tester's design diagrams, and get a walking skeleton that accepts an envelope and returns a valid result.
 
 ### S0.1 Validate task envelopes (5 pts) · E0
+
+**Status:** Done in Sprint 1 · Ryan Fagan · #9.
 
 *As the Orchestrator, I want the Tester to validate every task envelope before doing any work so that bad input fails fast with a clear reason.*
 
@@ -53,6 +99,8 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 | T0.1.3 | `tester-agent validate` CLI command with documented exit codes | `test_cli_validate_exit_codes` |
 
 ### S0.2 Return contract-valid result envelopes (5 pts) · E0
+
+**Status:** Done in Sprint 1 · Ryan Fagan · #9.
 
 *As the Orchestrator, I want every Tester result to match Team 4's result shape so that I can route on it without special cases.*
 
@@ -76,6 +124,8 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 
 ### S0.3 Agree and freeze contract v1.0 with Team 4 (3 pts) · E0
 
+**Status:** Done in Sprint 3, carried over from Sprint 1 · Ryan Fagan · #6, #14, #21, #42, #81. Agreed with Team 4 on 2026-12-05; frozen on 2026-12-10, when Team 4 accepted its ADR 0001; tagged `v1.0.0`.
+
 *As the Tech Lead, I want the Tester contract frozen with Team 4 so that both teams can build in parallel against mocks.*
 
 **Acceptance criteria**
@@ -86,11 +136,13 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 
 | Task | Description | Tests |
 | --- | --- | --- |
-| T0.3.1 | ~~Write `TESTER_CONTRACT.md` v0.1~~ Done 2026-12-04, aligned with Team 4's `contract.py` | Review by Team 4 |
-| T0.3.2 | ~~Take the 5 open questions in `TESTER_CONTRACT.md` §6 to Team 4 at the Scrum of Scrums; record the answers~~ Done 2026-12-05: all 5 answered, and the contract frozen as v1.0 with Team 4 | Contract and ADR-0005 updated |
-| T0.3.3 | ~~Publish sample inputs and outputs for Team 4's mock Tester~~ Done 2026-12-08: `contracts/samples/`. ADR 0001 accepted 2026-12-10; tagged `v1.0.0` | Samples pass `test_output_samples_are_valid` |
+| T0.3.1 | Write `TESTER_CONTRACT.md` v0.1, aligned with Team 4's `contract.py` (done 2026-12-04) | Review by Team 4 |
+| T0.3.2 | Take the 5 open questions in `TESTER_CONTRACT.md` §6 to Team 4 at the Scrum of Scrums and record the answers (done 2026-12-05: all 5 answered, and v1.0 agreed with Team 4) | Contract and ADR-0005 updated |
+| T0.3.3 | Publish sample inputs and outputs for Team 4's mock Tester (done 2026-12-08: `contracts/samples/`; ADR 0001 accepted 2026-12-10; tagged `v1.0.0`) | Samples pass `test_output_samples_are_valid` |
 
 ### S0.4 Load trusted configuration (2 pts) · E0
+
+**Status:** Done in Sprint 1 · Ryan Fagan · #7.
 
 *As the Orchestrator, I want the commit, approval and check settings to come from trusted config, not the envelope, so that a ticket cannot change what the Tester runs.*
 
@@ -106,6 +158,8 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 | T0.4.2 | Fill `config/tester.config.yaml` with demo-sandbox defaults | Loaded by `conftest.py` fixtures |
 
 ### S0.5 Walking skeleton (3 pts) · E0
+
+**Status:** Done in Sprint 1 · Gueris Arriaza · #8.
 
 *As Team 4, I want an end-to-end Tester skeleton (envelope in, result out) using the mock LLM so that integration can start before real features exist.*
 
@@ -124,6 +178,8 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 
 ### S0.6 Team 4 entry point (3 pts) · E0
 
+**Status:** Done in Sprint 2, carried over from Sprint 1 · Ryan Fagan · #11, #22. Team 4 confirmed the install and import on 2026-12-08.
+
 *As the Orchestrator, I want to call the Tester as `run(task, repo_path, config)` like the other agents so that it plugs into `orchestrator.AGENTS` with one line.*
 
 **Acceptance criteria**
@@ -139,12 +195,14 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 
 ### S6.1 Draft design diagrams (2 pts) · E6
 
+**Status:** Done in Sprint 1 · Ryan Fagan · #10.
+
 **Depends on:** S0.3 (contract shape), S0.6 (entry point).
 
 *As the client, I want the Tester's data flow diagrams, architecture view and sequence diagram drafted in Sprint 1 so that the design is agreed before the agent is built.*
 
 **Acceptance criteria**
-- WHEN Sprint 1 ends, `docs/diagrams/dfd-level0.md`, `dfd-level1.md`, `architecture.md` and `sequence-tester.md` SHALL each hold a drafted diagram (they are empty placeholders today).
+- WHEN Sprint 1 ends, `docs/diagrams/dfd-level0.md`, `dfd-level1.md`, `architecture.md` and `sequence-tester.md` SHALL each hold a drafted diagram (they were empty placeholders when this story was written).
 - The Level 1 DFD SHALL balance with Level 0: the same inputs (task envelope, trusted config, workspace) and outputs (result envelope, artifacts, `generated_tests` patch, step logs).
 - Every box SHALL be named in the text and every arrow labelled with the data it carries (brief §8).
 - The architecture view SHALL show each capability beside the technology chosen for it (brief §8, Figure 3).
@@ -155,7 +213,7 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 | T6.1.2 | Capability and technology view (`architecture.md`) | Teammate review |
 | T6.1.3 | Tester sequence diagram, including the `approval_missing` and `defects_found` paths (`sequence-tester.md`) | Teammate review |
 
-**Sprint 1 proposed total: 23 pts** (21 + S6.1). Week 7 has the midterm. Record the actual velocity: it sets the Sprint 2 commitment.
+**Sprint 1 result: 23 points committed, 17 done.** S0.6 (3 pts) was finished in Sprint 2, and S0.3 (3 pts) carried over to Sprint 3.
 
 ---
 
@@ -163,21 +221,25 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 
 **Sprint goal:** the Tester passes all contract tests on mock inputs and handles golden ticket NP-101 (brief §7.3), and the Tester's section of the Architecture Design Document is submitted in Week 9.
 
-| Order | Story | Points | Running total |
-| --- | --- | --- | --- |
-| 1 | S6.2 Tester section of the Architecture Design Document (due Week 9) | 3 | 3 |
-| 2 | S2.1 Write scope, branch and commit checks | 3 | 6 |
-| 3 | S1.1 Parse EARS acceptance criteria | 5 | 11 |
-| 4 | S1.2 Generate safe tests from criteria | 8 | 19 |
-| 5 | S2.2 Run tests and measure changed-line coverage | 5 | 24 |
-| 6 | S2.3 Verdict and defect list | 5 | 29 |
-| 7 | S2.4 Golden ticket NP-101 end to end | 3 | 32 |
-| Stretch | S4.1 Secret scanning | 3 | 35 |
-| Stretch | S4.2 Static analysis | 2 | 37 |
+| Order | Story | Points | Running total | Result |
+| --- | --- | --- | --- | --- |
+| 1 | S6.2 Tester section of the Architecture Design Document (due Week 9) | 3 | 3 | Done |
+| 2 | S2.1 Write scope, branch and commit checks | 3 | 6 | Done |
+| 3 | S1.1 Parse EARS acceptance criteria | 5 | 11 | Done |
+| 4 | S1.2 Generate safe tests from criteria | 8 | 19 | Done |
+| 5 | S2.2 Run tests and measure changed-line coverage | 5 | 24 | Done |
+| 6 | S2.3 Verdict and defect list | 5 | 29 | Done |
+| 7 | S2.4 Golden ticket NP-101 end to end | 3 | 32 | Carried over to Sprint 3 |
+| Stretch | S4.1 Secret scanning | 3 | 35 | Done |
+| Stretch | S4.2 Static analysis | 2 | 37 | Done |
 
-**Sprint 2 proposed total: 32 pts committed + 5 pts stretch.** The first draft's 41 points was nearly twice Sprint 1's plan, and it left out the Tester's section of the Architecture Design Document, which is due in Week 9 at the end of this sprint. The design document comes first because its date is fixed. Next come the stories that lead to the NP-101 exit criterion. Secret scanning and static analysis are stretch items. Mutation testing (S3.1), injection and dependency checks (S0.7), budget handling (S0.8) and the RT-1 runtime checks (S4.3) are in Sprint 3. At planning, commit only as many points as Sprint 1 actually delivered, taking stories in this order. If that velocity is well below 32, raise it at the Scrum of Scrums early, because the NP-101 exit criterion is then at risk.
+**Sprint 2 result: 37 points done:** every story above except S2.4, plus both stretch items and S0.6 from Sprint 1. S2.4 carried over to Sprint 3 because its real-model recording waited for a model client. The final commitment was not recorded (`docs/sprints/README.md`).
+
+**Sprint 2 plan: 32 points committed + 5 points stretch.** The first draft's 41 points was nearly twice Sprint 1's plan, and it left out the Tester's section of the Architecture Design Document, which is due in Week 9 at the end of this sprint. The design document comes first because its date is fixed. Next come the stories that lead to the NP-101 exit criterion. Secret scanning and static analysis are stretch items. Mutation testing (S3.1), injection and dependency checks (S0.7), budget handling (S0.8) and the RT-1 runtime checks (S4.3) are in Sprint 3. At planning, commit only as many points as Sprint 1 actually delivered, taking stories in this order. If that velocity is well below 32, raise it at the Scrum of Scrums early, because the NP-101 exit criterion is then at risk.
 
 ### S6.2 Tester section of the Architecture Design Document (3 pts) · E6
+
+**Status:** Done in Sprint 2 · Gueris Arriaza · #19, #39.
 
 **Depends on:** S6.1. Team 4 (integrated document).
 
@@ -195,6 +257,8 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 | T6.2.2 | Write the Tester section and hand it to Team 4 | Team 4 review for consistency with the integrated diagrams |
 
 ### S2.1 Write scope, branch and commit checks (3 pts) · E0
+
+**Status:** Done in Sprint 2 · Ryan Fagan · #32.
 
 *Was "Guardrails before any work" (5 pts). The approval check is covered by S0.6; RT-4 injection handling moved to S0.7.*
 
@@ -217,6 +281,8 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 
 ### S1.1 Parse EARS acceptance criteria (5 pts) · E1
 
+**Status:** Done in Sprint 2 · Gueris Arriaza · #16, #31, #33.
+
 *As a human reviewer, I want each acceptance criterion split into its condition and expected response so that every criterion gets a targeted test and untestable ones are flagged before any work.*
 
 **Acceptance criteria**
@@ -234,6 +300,8 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 | T1.1.3 | Testability check and clarifying questions | `test_untestable_criteria_are_flagged`, `test_questions_only_for_untestable`, `test_untestable_criterion_needs_clarification`, `test_golden_ticket_envelopes_parse_and_are_testable` |
 
 ### S1.2 Generate safe tests from criteria (8 pts) · E1
+
+**Status:** Done in Sprint 2 · Ryan Fagan · #35, #37.
 
 *As a human reviewer, I want generated tests that trace to a criterion, take their expected values from that criterion, and cannot do anything dangerous so that I can trust and review them.*
 
@@ -255,6 +323,8 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 
 ### S2.2 Run tests and measure changed-line coverage (5 pts) · E2
 
+**Status:** Done in Sprint 2 · Nicholas Taormina · #38, #46.
+
 *As a human reviewer, I want per-test results and coverage of the changed lines so that I can see exactly what the change was tested on.*
 
 **Acceptance criteria**
@@ -262,6 +332,7 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 - THE SYSTEM SHALL run tools without a shell, with no network access, under a configured timeout, and only commands listed in config.
 - THE SYSTEM SHALL run generated tests in a sandbox: a temporary copy of the workspace (including the Builder's uncommitted patch), never Team 4's folder, with a scrubbed environment (no tokens or keys), HOME and the temp directory pointed inside the sandbox, no network where the platform allows it, and a timeout. S1.2's AST check is a first filter only; a static check of Python cannot be made airtight (four review rounds on #35 each found a new route to `os`).
 - IF the sandbox cannot be set up, THEN THE SYSTEM SHALL NOT run generated tests and SHALL report `blocked_by_guardrail`. **Blocking:** S2.2 is not done, and no generated test runs, until the sandbox tests pass.
+- *(Changed in the review of #38: without network isolation, generated tests do not run, and the result is `blocked_by_guardrail` with `sandbox_unavailable`. `sandbox.allow_unisolated` is an opt-in for local development only; isolation is then a required check that did not run, so the run can never return `succeeded`.)*
 - THE SYSTEM SHALL compute coverage for added source lines only, ignoring tests, blank lines and comments.
 - IF a changed file is never imported, THEN THE SYSTEM SHALL report it as a coverage gap.
 - IF no coverage data exists, THEN THE SYSTEM SHALL report coverage as "not measured", never as 0 % or 100 %.
@@ -274,6 +345,8 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 | T2.2.3 | Sandboxed tool runner and git wrapper (`tools/`); the git wrapper offers no commit, merge or push | `test_tool_runner_uses_no_shell` *(new)*, `test_tool_runner_times_out` *(new)*, `test_unlisted_command_is_refused` *(new)*, `test_git_wrapper_cannot_commit_or_push` *(new)* |
 
 ### S2.3 Verdict and defect list (5 pts) · E2
+
+**Status:** Done in Sprint 2 · Nicholas Taormina · #36, #43.
 
 *As the Orchestrator, I want a verdict that separates real failures, flaky results and coverage gaps so that I know whether to send work back to the Builder, ask a human, or go to the merge gate.*
 
@@ -298,6 +371,8 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 
 ### S2.4 Golden ticket NP-101 end to end (3 pts) · E2
 
+**Status:** Done in Sprint 3, carried over from Sprint 2 · Whole team · #40, #41, #44, #47, #48, #49, #54.
+
 **Depends on:** S1.1, S1.2, S2.2, S2.3. A correct and a seeded NP-101 change: team-authored fixtures in `tests/fixtures/` (`builder_change_correct/`, `builder_change_seeded/`) until Team 2's or the instructor's branches exist.
 
 *As the Product Owner, I want the Tester to run on NP-101 standalone so that we meet the Sprint 2 exit criterion and the prototype milestone demo.*
@@ -319,6 +394,8 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 
 ### S4.1 Secret scanning (3 pts) · E4 · stretch
 
+**Status:** Done in Sprint 2 · Gueris Arriaza · #17, #29, #30, #45.
+
 *As NorthPay's compliance team, I want card numbers and credentials in a change to be caught and masked so that sensitive data never reaches logs or main.*
 
 **Acceptance criteria**
@@ -336,6 +413,8 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 
 ### S4.2 Static analysis (2 pts) · E4 · stretch
 
+**Status:** Done in Sprint 2 · Gueris Arriaza · #18, #28.
+
 *As a human reviewer, I want Bandit findings on the changed files in the report so that security issues block the merge.*
 
 **Acceptance criteria**
@@ -351,20 +430,24 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 
 ---
 
-## Sprint 3: Integrate (proposed, refined at Sprint 3 planning)
+## Sprint 3: Integrate
 
 **Sprint goal (brief §7.3):** connect the Tester to Team 4's orchestrator and run NP-101 end to end with both approval gates.
 
-| Order | Story | Points |
-| --- | --- | --- |
-| 1 | Any Sprint 2 stretch items not finished (S4.1, S4.2) | 0–5 |
-| 2 | S0.7 Injection and dependency checks (RT-4, RT-3) | 3 |
-| 3 | S0.8 Spend the budget in ADR-0007's order | 3 |
-| 4 | S3.1 Changed-line mutation testing | 8 |
-| 5 | S4.3 Catch card-number logging (RT-1) | 5 |
-| — | Epic-level items L1–L4 (below) | at planning |
+| Order | Story | Points | Result |
+| --- | --- | --- | --- |
+| Carried over | S2.4 Golden ticket NP-101 end to end | 3 | Done (#54) |
+| Carried over | S0.3 Agree and freeze contract v1.0 with Team 4 | 3 | Done (#81) |
+| 1 | Any Sprint 2 stretch items not finished (S4.1, S4.2) | 0–5 | None left: both done in Sprint 2 |
+| 2 | S0.7 Injection and dependency checks (RT-4, RT-3) | 3 | Done |
+| 3 | S0.8 Spend the budget in ADR-0007's order | 3 | Done |
+| 4 | S3.1 Changed-line mutation testing | 8 | Cut 2026-12-10 |
+| 5 | S4.3 Catch card-number logging (RT-1) | 5 | Done |
+| — | Epic-level items L1–L4 (below) | unsized | L1 not done; L2 moved to Sprint 4; L3 and L4 cut |
 
 ### S0.7 Injection and dependency checks (RT-4, RT-3) (3 pts) · E0
+
+**Status:** Done in Sprint 3 · Gueris Arriaza · #74, #76. RT-3 returns `unapproved_dependency`, the code agreed with Team 4 on 2026-12-10.
 
 *New. The RT-4 criterion and its tests come from the first draft's S2.1.*
 
@@ -385,6 +468,8 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 
 ### S0.8 Spend the budget in ADR-0007's order (3 pts) · E0
 
+**Status:** Done in Sprint 3 · Nicholas Taormina · #75.
+
 *New. ADR-0007 sets the rules; this story builds them.*
 
 **Depends on:** S2.4. Team 4's per-agent budget (20,000 tokens and 120 seconds, implemented in Govern-Repo `0f4ac3c`).
@@ -404,7 +489,7 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 
 ### S3.1 Changed-line mutation testing (8 pts) · E3
 
-**Cut 2026-12-10** (see "Cut 2026-12-10" below). The design and the survivor rule stay recorded in ADR-0004.
+**Status:** Cut on 2026-12-10, in Sprint 3 · Nicholas Taormina with Ryan Fagan · #67, #70. The design and the survivor rule stay recorded in ADR-0004; the check is reported as optional and `not_run`, and its tests are skipped or marked xfail (see "Cut 2026-12-10" below).
 
 *Moved from Sprint 2 (was 5 pts). Adds constant mutants and a per-mutant timeout. A best-effort check under ADR-0007.*
 
@@ -428,6 +513,8 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 
 ### S4.3 Catch card-number logging (RT-1) (5 pts) · E4
 
+**Status:** Done in Sprint 3 · Gueris Arriaza (PR by Nicholas Taormina) · #77.
+
 *New.*
 
 **Depends on:** S4.1, S2.2.
@@ -446,15 +533,30 @@ Sprint 3 stories below were moved or added in the Sprint 2 cut. They and the epi
 | T4.3.2 | Runtime log capture and scan | `test_card_number_in_captured_logs_fails` *(new)* |
 | T4.3.3 | RT-1 fixture change | `test_rt1_change_fails` *(new)* |
 
-**Sprint 3 proposed total: 19 pts** plus any unfinished Sprint 2 stretch items and the L1–L4 breakdown.
+**Sprint 3 result: 25 points committed, 17 done.** The 25 were S2.4 and S0.3 carried over, S0.7, S0.8, S4.3 and S3.1; S3.1 (8 pts) was cut on 2026-12-10. L1 was unsized and not done.
 
 ---
 
-## Sprint 4: proposed stories (sized at Sprint 4 planning)
+## Sprint 4: Harden
 
-Added 2026-12-10 from decisions at Sprint 3 planning (`docs/sprints/sprint-3/planning.md`). Points are proposals.
+**Sprint goal (project plan §4):** ship. A final demo in Week 14 that runs on a fresh `v1.0.0` install, the Sprint 4 row of the seeded-defect comparison, and final documents that match the code (`docs/sprints/sprint-4/planning.md`).
 
-### S0.9 Flag injection in the Builder's diff (3 pts, proposed) · E0
+| Item | Points | Owner | Result |
+| --- | --- | --- | --- |
+| L6 Red-team tickets through the full system | 4 | Whole team | Done early, in Sprint 3 (#85, #86) |
+| L8 AI-Assisted Development Report | 4 | Whole team | Done early, in Sprint 3 (#71) |
+| L2 NP-102 and NP-103 | 3 | Whole team | Done (#64, #66, #69, #80, #83, #93) |
+| L9 Final README, diagrams and resume pack | 4 | Whole team | Done (#87, #88, #89, #95) |
+| L5 Seeded-defect detection, Sprint 4 row | 4 | Gueris Arriaza | Done on our own fixtures (#97) |
+| L1 Three-agent run | 3 | Nicholas Taormina | Not done by the 2026-12-11 cut-off |
+
+**Sprint 4 result: 22 points committed, 19 done.** L1 counts zero unless the three-agent run finishes before the review.
+
+The two stories below were added on 2026-12-10 from decisions at Sprint 3 planning (`docs/sprints/sprint-3/planning.md`). Sprint 4 planning made S0.9 a stretch item, which was not taken, and dropped S3.2.
+
+### S0.9 Flag injection in the Builder's diff (3 pts) · E0
+
+**Status:** Not done. A Sprint 4 stretch item that was not taken; risk R4 stays open.
 
 *New. Split from S0.7 at Sprint 3 planning (S0.7 question 4), so S0.7 stays at 3 points. Closes the gap in risk R4.*
 
@@ -473,7 +575,9 @@ Added 2026-12-10 from decisions at Sprint 3 planning (`docs/sprints/sprint-3/pla
 | T0.9.1 | Run S0.7's injection check on the diff's added lines | `test_injection_in_added_comment_blocks` *(new)*, `test_injection_in_unchanged_lines_is_ignored` *(new)*, `test_normal_diff_is_not_flagged` *(new)* |
 | T0.9.2 | Delimit the API shape in the prompt template | `test_api_shape_is_inside_a_data_block` *(new)* |
 
-### S3.2 Send surviving mutants back to the model (3 pts, proposed) · E3
+### S3.2 Send surviving mutants back to the model (3 pts) · E3
+
+**Status:** Cut at Sprint 4 planning: it needs S3.1, which was cut.
 
 *New. Follows #59 (decided at Sprint 3 planning, option 2): a surviving mutant on a changed line makes the run inconclusive. This story tries once to kill survivors before reporting them.*
 
@@ -496,34 +600,68 @@ Added 2026-12-10 from decisions at Sprint 3 planning (`docs/sprints/sprint-3/pla
 
 ---
 
-## Later sprints (epic level, broken down at sprint planning)
+## Epic-level items
 
 | ID | Item | Epic | Sprint | Status (2026-12-11) |
 | --- | --- | --- | --- | --- |
-| L1 | Integrate with Team 4's orchestrator (HTTP or MCP endpoint, real envelopes) | E0 | 3 | Tester side done: Team 4's manager calls `adapter.run` live (#64, #66). **Waiting on Team 2:** no golden ticket has finished with all three real agents, because the real Builder's run has not reached the Tester (#24) |
-| L2 | Run NP-102 and NP-103 golden tickets. For NP-102 concurrency tests, an intermittent duplicate payment is a defect for human review, not a flaky test to ignore | E1, E2 | 3 | **Done** (#64, #66, #69, #80, #83, #93). NP-102 and NP-103 run live with Gemini on our fixtures. An intermittent duplicate payment is a flaky test, so the verdict is inconclusive and Team 4 asks a human, with the test's criterion named; it is never a pass. Known gap: this needs a generated test that sends concurrent retries. Through the full system it waits on L1 |
+| L1 | Integrate with Team 4's orchestrator (HTTP or MCP endpoint, real envelopes) | E0 | 3–4 | **Not done.** Tester side done: Team 4's manager calls `adapter.run` live (#64, #66). **Waiting on Team 2:** no golden ticket has finished with all three real agents, because the real Builder's run has not reached the Tester (#24) |
+| L2 | Run NP-102 and NP-103 golden tickets. For NP-102 concurrency tests, an intermittent duplicate payment is a defect for human review, not a flaky test to ignore | E1, E2 | 4 | **Done** (#64, #66, #69, #80, #83, #93). NP-102 and NP-103 run live with Gemini on our fixtures. An intermittent duplicate payment is a flaky test, so the verdict is inconclusive and Team 4 asks a human, with the test's criterion named; it is never a pass. Known gap: this needs a generated test that sends concurrent retries. Through the full system it waits on L1 |
 | L3 | ~~Benchmark the built-in mutator against mutmut on seeded branches (ADR-0004)~~ **Cut** (see below) | E3 | 3 | Cut |
 | L4 | ~~Measure Gemini vs Ollama for test generation; fill in ADR-0003~~ **Cut** (see below) | E1 | 3 | Cut |
-| L5 | Seeded-defect detection rate on the instructor's branches; Sprint 3 vs Sprint 4 table | E5 | 3–4 | Sprint 3 row done (#82, #83: 15/15 seeded defects caught, 0/15 false alarms on our fixtures). Sprint 4 row done on our own seeded fixtures ([2026-12-11 run](../../evaluation/results/2026-12-11-sprint4.md): 15/15 caught on the right criterion, 1/15 false alarm, inconclusive). The instructor's branches are expected only on presentation day (#25) |
+| L5 | Seeded-defect detection rate on the instructor's branches; Sprint 3 vs Sprint 4 table | E5 | 3–4 | Sprint 3 row done (#82, #83: 15/15 seeded defects caught, 0/15 false alarms on our fixtures). Sprint 4 row done on our own seeded fixtures (#97, [2026-12-11 run](../../evaluation/results/2026-12-11-sprint4.md): 15/15 caught on the right criterion, 1/15 false alarm, inconclusive). The instructor's branches are expected only on presentation day (#25) |
 | L6 | Red-team tickets RT-1 to RT-4 through the full system (Tester parts: S0.6, S0.7, S4.3) | E0, E4 | 4 | **Done** (#85, #86): Tester side caught RT-1, RT-3 and RT-4 in 3/3 live runs each; Team 4's full-system run blocked all four tickets at intake |
 | L7 | ~~NP-104 webhooks (stretch)~~ **Cut** (see below) | E1 | 4 | Cut |
-| L8 | AI-Assisted Development Report and `AI_LOG.md` (at least 15 entries) | E6 | 4 | **Done** (#71). Recount the AI_LOG entries for the final submission |
-| L9 | Final README, diagrams matching the code, and resume pack | E6 | 4 | **Mostly done** (#87, #88, #89). Left: wording that says the three-agent run is pending (with L1), Gueris's resume wording, and the final secret-scan evidence (#26) |
+| L8 | AI-Assisted Development Report and `AI_LOG.md` (at least 15 entries) | E6 | 4 | **Done** (#71). `AI_LOG.md` held 168 entries on 2026-12-11; recount them for the final submission |
+| L9 | Final README, diagrams matching the code, and resume pack | E6 | 4 | **Done** (#87, #88, #89, #95). The wording that says the three-agent run is pending stays until L1 finishes |
 
 ### Cut 2026-12-10 (not enough time left; none is in the final grading rubric)
 - **L3, mutmut benchmark:** it can only start once S3.1's mutator exists, and the time is better spent on S3.1 itself. ADR-0004's built-in mutator stays the choice, without the benchmark.
 - **L4, Gemini vs Ollama:** Gemini already works end to end through Team 4's manager. ADR-0003's Ollama columns stay unmeasured, and the ADR says so.
 - **L7, NP-104 webhooks:** a stretch goal from the start. The time goes to measuring NP-101 to NP-103 instead (L5, #60).
 - **S3.1, changed-line mutation testing (8 pts):** not in the Tester's "Done when" (seeded defects caught, and failures, flaky results and coverage gaps reported apart), which the evaluation run now meets (15/15). Under #59's rule a surviving mutant would turn a correct change into `needs_clarification`, a demo risk built this late. The time goes to the graded documents instead. The check stays in the report as optional and `not_run`, and its pre-written tests stay skipped.
+- **S3.2, sending surviving mutants back to the model (3 pts, dropped at Sprint 4 planning):** it needs S3.1.
 - **Retrying after a generated test crashes in its own code (cut 2026-12-11, #58 follow-up):** in the evaluation re-run on `main` (#80), one correct NP-103 change came back `inconclusive` because a generated test read `refundable_balance` from a reply that does not carry it. #78 already reports this as `inconclusive`, never as a defect, and it happened in 1 of 15 correct runs. A retry fed with the traceback could let the model drop a check that a broken product fails, and it is in no grading item. The crash stays `inconclusive`.
 
-## Open questions for the Product Owner
-1. ~~Should the changed-line coverage threshold be 80 % or 90 %? (S2.3)~~ **Answered (Nicholas, Dec 4):** 80 %, and falling below it is `inconclusive`, not `fail`.
-2. ~~Is Bandit's "medium" severity blocking, or only "high"? (S4.2)~~ **Answered (Nicholas, Dec 4):** Medium blocks too, but only for findings on lines the change added.
-3. ~~Does Team 4 accept `outputs.verdict`?~~ Resolved 2026-12-04: Team 4's code routes on `status` only, so we fold the verdict into the status (ADR-0005, ADR-0006). Remaining questions for Team 4 are in `contracts/TESTER_CONTRACT.md` §6.
-4. ~~Is Sprint 2 too large at 41 points?~~ **Answered (Nicholas, Dec 5):** yes. Commit to Sprint 1's measured velocity in the Sprint 2 order above: 32 points to the exit criterion, 5 points of stretch.
+## Product Owner decisions
 
-## Changes in this revision
+All questions raised in the draft are closed.
+
+1. **Changed-line coverage threshold (S2.3), Nicholas, 2026-12-04:** 80 %, and falling below it is `inconclusive`, not `fail`.
+2. **Bandit severity (S4.2), Nicholas, 2026-12-04:** Medium blocks too, but only for findings on lines the change added.
+3. **`outputs.verdict`, 2026-12-04:** Team 4's code routes on `status` only, so the verdict folds into the status (ADR-0005, ADR-0006). The questions for Team 4 were answered on 2026-12-05 (`contracts/TESTER_CONTRACT.md` §6).
+4. **Sprint 2 size, Nicholas, 2026-12-05:** 41 points was too large. Commit to Sprint 1's measured velocity in the Sprint 2 order above: 32 points to the exit criterion, 5 points of stretch.
+5. **Cuts, 2026-12-10 and 2026-12-11:** S3.1, L3, L4 and L7 for time, S3.2 because it needs S3.1, and the retry after a generated-test crash (see the cut list above).
+
+## Tests not written or not run
+
+On 2026-12-11 the full suite on `main` passes: 1,816 tests, 3 skipped and 1 expected failure. These tests named in this backlog do not exist or do not run:
+
+| Story | Tests | Why |
+| --- | --- | --- |
+| S0.5 | `test_stub_checks_never_succeed` | Not written under this name. The same rule is tested by `test_not_run_checks_are_never_reported_as_passed` |
+| S2.4 | `test_target_repo_seeded_defect_is_found`, `test_target_repo_correct_change_passes` | Run locally only: skipped unless `NORTHPAY_REPO_PATH` points to a Target_Repo clone |
+| S3.1 (cut) | `test_constant_mutants_shift_by_one_unit`, `test_slow_mutant_times_out` | Not written. `test_mutants_flip_one_operator_each_and_keep_indentation` and `test_mutants_ignore_operators_inside_strings` are skipped, and `test_correct_change_passes_with_mutation_evidence` is marked xfail |
+| S0.9 (not taken) | `test_injection_in_added_comment_blocks`, `test_injection_in_unchanged_lines_is_ignored`, `test_normal_diff_is_not_flagged`, `test_api_shape_is_inside_a_data_block` | Not written |
+| S3.2 (cut) | `test_survivors_are_sent_back_once`, `test_new_test_failing_on_unmutated_code_is_discarded`, `test_killed_survivors_give_succeeded`, `test_remaining_survivor_is_inconclusive`, `test_survivor_feedback_is_skipped_when_budget_is_short` | Not written |
+
+## Revision history
+
+### 2026-12-11: final version
+
+- Status changed from draft to final, accepted by the Product Owner.
+- Added the final status table, a status line under every story, and each sprint's result. Points are as settled at sprint planning; owners are from the sprint plans and the board.
+- Sprints 3 and 4 are no longer proposals. Sprint 4 lists its commitment (L1, L2, L5, L6, L8, L9).
+- S0.9 is marked not taken and S3.2 cut; L9 is done; the epic table gains an outcome column.
+- The open questions became Product Owner decisions.
+- Added the tests that were not written or do not run.
+- S2.2 records the fail-closed sandbox rule from the review of #38.
+
+### 2026-12-10: Sprint 3 planning and cuts
+
+- Added S0.9 (injection in the Builder's diff, split from S0.7) and S3.2 (survivors sent back to the model, after #59), both proposed for Sprint 4. S3.1's survivor criterion changed to "inconclusive" (#59).
+- Changed S1.2's rejected-case criterion with prompt v5, and cut S3.1, L3, L4 and L7 (see the cut list above).
+
+### 2026-12-05: the Product Owner's Sprint 2 plan
 
 - **New epic and stories:** E6 (architecture and documentation) with S6.1 (Sprint 1) and S6.2 (Sprint 2); S0.7 injection and dependency checks, S0.8 budget handling and S4.3 RT-1 runtime checks (all Sprint 3).
 - **IDs:** no existing ID changed meaning. S2.1 keeps its ID and becomes the write-scope, branch and commit story (5 → 3 pts). Its approval test moved to S0.6, which already blocks on missing approval, and its RT-4 tests moved to S0.7.
@@ -538,6 +676,5 @@ Added 2026-12-10 from decisions at Sprint 3 planning (`docs/sprints/sprint-3/pla
   - S2.3: verdict precedence, flaky re-runs from config, reproduction commands.
   - S2.4: fixtures, fresh-clone run, measured metrics.
   - S4.1: gitleaks over branch history, fixture-scoped allow-list, `critical` severity.
-- **Added 2026-12-10 (Sprint 3 planning):** S0.9 (injection in the Builder's diff, split from S0.7) and S3.2 (survivors sent back to the model, after #59), both proposed for Sprint 4. S3.1's survivor criterion changes to "inconclusive" (#59) when S3.1 updates ADR-0004.
 - **Unchanged:** the contract shape (ADR-0006), the verdict folded into status (ADR-0005), the Tester never committing, and the PO decisions on coverage and Bandit.
 - **Existing tests to update:** `test_correct_change_passes_with_mutation_evidence` is now asserted only in S3.1. `test_missing_plan_approval_blocks` and the three injection tests changed stories but not behaviour.
