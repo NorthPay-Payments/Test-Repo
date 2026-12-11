@@ -1,6 +1,6 @@
 # Tester Agent: Architecture Design Document section
 
-**Status:** Team 3's section for the integrated ADD, describing the Tester implementation at `db42543`. Team 4 owns the integrated document and the whole-system views.
+**Status:** Team 3's section for the integrated ADD, describing `v1.0.0` (`b360e5e`, 2026-12-11), the code on `main` since. Each capability is marked implemented, partly built or not built. Team 4 owns the integrated document and the whole-system views.
 
 ## 1. Purpose, responsibilities and boundaries
 
@@ -12,7 +12,7 @@ Team 4 calls `adapter.run(task, repo_path, config)`. Team 4 owns orchestration, 
 
 **Functional:** validate the task and result envelopes; require recorded plan approval; check the target branch, the commit under test and the test-write scope; ask for clarification when a criterion is not testable; generate safe tests traced to criteria; run them and the existing tests; measure changed-line coverage; scan for secrets and risky code; decide a verdict; return defects, reports and the tests patch.
 
-**Nonfunctional:** fail closed (a missing approval, check or isolation stops the run); treat criteria, workspace content and model output as untrusted data; never expose secrets or card data (findings are masked, only synthetic data goes to the model); stay within allowed paths; log every step; stay within the 20,000-token, 120-second budget (enforced under S0.8); keep the frozen interface.
+**Nonfunctional:** fail closed (a missing approval, check or isolation stops the run); treat criteria, workspace content and model output as untrusted data; never expose secrets or card data (findings are masked, only synthetic data goes to the model); stay within allowed paths; log every step; stay within the 20,000-token, 120-second budget (enforced, ADR-0007); keep the frozen interface.
 
 ## 3. Data-flow diagrams
 
@@ -22,16 +22,16 @@ Team 4 calls `adapter.run(task, repo_path, config)`. Team 4 owns orchestration, 
 | Level 1 process | Modules (under `src/tester_agent/`) | Status |
 | --- | --- | --- |
 | 1 Validate envelope | `adapter.py`, `contract/` | Implemented |
-| 2 Check guardrails | `guardrails/preflight.py`, `guardrails/scope.py`, `generation/criteria.py`, `tools/git.py` | Implemented, including S0.7 criteria injection and dependency screening |
-| 3 Generate tests | `generation/generator.py`, `llm/clients.py`, `prompts/test_generation.v5.md`, `support/tester_http.py` | Implemented (Gemini, mock, replay); Ollama not built |
-| 4 Run tests and measure coverage | `tools/sandbox.py`, `execution/` | Implemented (Linux and WSL2) |
-| 5 Scan for secrets and risks | `security/` | Implemented |
+| 2 Check guardrails | `guardrails/preflight.py`, `guardrails/scope.py`, `generation/criteria.py`, `tools/git.py` | Implemented, including injection screening (S0.7, #76) |
+| 3 Generate tests | `generation/generator.py`, `llm/clients.py`, `prompts/test_generation.v5.md`, `support/tester_http.py`, `budget.py` | Implemented (Gemini, mock, replay); Ollama not built |
+| 4 Run tests and measure coverage | `tools/sandbox.py`, `execution/` (including failure attribution, #78) | Implemented (Linux and WSL2) |
+| 5 Scan for secrets and risks | `security/` (including card logging, #77), `guardrails/dependencies.py` (#74) | Implemented |
 | 6 Run mutation tests | `quality/mutation.py` | Cut (S3.1, 2026-12-10); reported as `not_run` |
 | 7 Decide verdict and report | `reporting/`, `pipeline.py` | Implemented |
 
 ## 4. Capability and technology architecture
 
-[Capability and technology views, with memory design](../diagrams/architecture.md). The Tester is a Python 3.11+ package (`tester_agent`) with Pydantic v2, PyYAML, pytest and pytest-cov, Bandit and Gitleaks; Gemini is called over HTTPS with the standard library.
+[Capability and technology views, with memory design](../diagrams/architecture.md). The Tester is a Python 3.11+ package (`tester_agent`) with Pydantic v2, PyYAML, pytest and pytest-cov, Bandit and Gitleaks (8.24); Gemini is called over HTTPS with the standard library.
 
 ## 5. Sequence
 
@@ -52,9 +52,9 @@ Team 4 calls `adapter.run(task, repo_path, config)`. Team 4 owns orchestration, 
 ### Runtime AI design
 
 - **Prompt.** A versioned template (`test_generation.v5`) holds the criteria (as delimited data), outlines of the source and test helpers (names and signatures, never bodies), the existing tests the Builder did not change, and feedback from a rejected attempt. Rules: test only the listed criteria; take expected values from the criteria, never from the code; test the opposite case only when a criterion states its outcome; read a value only from a reply known to carry it; one comment naming the criterion above each test; list a criterion that cannot be tested here with a reason.
-- **Reply checks.** Paths inside the allowed test roots, valid syntax, allowed imports only, no private names or dynamic code, at least one assertion per test, every test traced to a criterion. A rejected reply is retried with the problems as feedback, up to `max_iterations` times.
+- **Reply checks.** Paths inside the allowed test roots, valid syntax, allowed imports only, no private names or dynamic code, no name the file never defines or imports (#80), at least one assertion per test, every test traced to a criterion. A rejected reply is retried with the problems as feedback, up to `max_iterations` times and only while the budget's repair gate says the next attempt fits.
 - **Providers.** `gemini` (live), `mock` and `replay` (recorded replies, used by tests, CI and offline demos). The API key is read only from `GEMINI_API_KEY`.
-- **Measured** (30 live runs per prompt version, [report](../../evaluation/results/2026-12-10-golden-tickets.md)): on v5, 15/15 seeded bugs caught on the right criterion and 15/15 correct changes passed, about 3,300 tokens and 8 seconds per run. v4 had 6 false alarms in 15 correct runs; v5's two rule changes removed them.
+- **Measured** on `v1.0.0` (30 live runs, [report](../../evaluation/results/2026-12-11-sprint3.md)): 15/15 seeded bugs caught on the right criterion and 15/15 correct changes passed, about 3,500 tokens and 6 seconds per run. Red team (12 live runs): RT-1, RT-3 and RT-4 caught 3/3 each, and a correct change with an approved package passed 3/3. Prompt history ([2026-12-10 report](../../evaluation/results/2026-12-10-golden-tickets.md)): v4 had 6 false alarms in 15 correct runs; v5's two rule changes removed them.
 
 ## 7. Memory, retention and retrieval
 
@@ -65,15 +65,14 @@ See [memory design](../diagrams/architecture.md#memory-design). In short: no mem
 In order, before anything reaches the model:
 
 1. Recorded `PLAN_APPROVAL` for this run (`approval_missing`).
-2. Criteria injection screening (`suspected_prompt_injection`).
+2. No instructions aimed at the agent in the acceptance criteria (`suspected_prompt_injection`, RT-4).
 3. Target branch not protected (`protected_branch`); workspace `HEAD` equals Team 4's `base_commit` (`commit_mismatch`); somewhere to write tests (`no_test_write_scope`).
 4. Every criterion testable as written (`untestable_criterion`, with questions).
 5. Gitleaks over the history since `base_commit` (`secret_history_detected`).
 6. A secret scan of the exact text that would go into the prompt (`prompt_source_secret_detected`).
+7. No new package outside `approved_dependencies`, in imports on added lines or in requirements files and `pyproject.toml` (`unapproved_dependency`, RT-3). Nothing named in the change is installed.
 
-7. Builder dependency screening against the approved list (`unapproved_dependency`).
-
-The pipeline validates the model reply, runs Bandit, added-line secret and static card-logging checks before pytest, and scans captured test output for card numbers afterward. Generated tests use a scrubbed, network-isolated copy under the default configuration.
+Then the reply's checks (section 6), and execution only in a network-isolated, scrubbed copy; without isolation nothing runs (`sandbox_unavailable`). Before the tests run (ADR-0007: the scans need nothing from the run), Bandit on the changed Python files (blocking on added lines), a secret scan of added lines, and a check for card fields passed to a log call on added lines. After the tests, a scan of what they printed and logged for card numbers (RT-1). Card findings are critical defects, and numbers are masked in every report.
 
 ## 9. Human approval and Team 4 integration
 
@@ -95,22 +94,23 @@ Blocking defects come before inconclusive evidence.
 
 ## 11. Budget and observability
 
-Each result reports seconds, tokens (summed over attempts) and attempts. `max_iterations` caps retries. S0.8 enforces the envelope budget in ADR-0007's order (`budget.py`): model calls and pytest runs are bounded by the time left, repair attempts are gated on measured usage, and extra flaky reruns that cannot fit are reported as not run. Required work that cannot fit gives `failed` / `budget_exceeded`. Tokens are the provider's counts. `steps.jsonl` records each step reached with its outcome. See the [Level 1 DFD](../diagrams/dfd-level1.md#internal-flows).
+Each result reports seconds, tokens (summed over attempts) and attempts. `max_iterations` caps attempts. S0.8 enforces the 20,000-token and 120-second budget in ADR-0007's order (`budget.py`): each model call and pytest run is cut to the time left, a repair attempt is made only if the largest attempt so far still fits, the scans run before the tests, extra flaky re-runs are skipped first and reported as not run, and any required step that cannot fit gives `failed` / `budget_exceeded`. Tokens are the provider's counts (a reply without one is noted, never estimated). Measured runs use about a sixth of the tokens and a fifteenth of the time. `steps.jsonl` records each step reached with its outcome; the step names are listed in the [Level 1 DFD](../diagrams/dfd-level1.md#internal-flows).
 
 ## 12. Testing and verification
 
-The automated suite includes unit, contract (schemas and samples, all four statuses end to end) and Team 4 compatibility tests; the NP-101 end-to-end tests run on a recorded Gemini reply, and an optional test runs on a Target_Repo clone. Decision-logic changes are checked with hand mutations. The live evaluation runner (`evaluation/run_golden.py`) measures detection and false alarms on NP-101 to NP-103.
+About 1,800 automated tests: unit, contract (schemas and samples, all four statuses end to end) and Team 4 compatibility tests; the NP-101 end-to-end tests run on a recorded Gemini reply, and an optional test runs on a Target_Repo clone. Decision-logic changes are checked with hand mutations. The live evaluation runners measure detection and false alarms on NP-101 to NP-103 (`evaluation/run_golden.py`) and the red-team tickets (`evaluation/run_redteam.py`).
 
 ## 13. Implementation status
 
-**Implemented:** contract validation, approval and preflight, testability, Gemini generation with reply checks and feedback, the trusted request helper, untestable criteria, sandboxed execution with changed-line coverage and flaky reruns, Gitleaks, prompt-input and added-line secret scans, Bandit, verdict and reports, the `generated_tests` patch, criteria injection and dependency screening (S0.7), budget enforcement (S0.8), static and runtime card-logging detection (S4.3), and step logging. **Deferred:** mutation testing (S3.1, cut), Ollama and Builder-diff injection screening (S0.9, proposed).
+**Implemented:** contract validation, approval and preflight, testability, Gemini generation with reply checks and feedback, the trusted request helper, untestable criteria, sandboxed execution with changed-line coverage and flaky reruns, injection screening (S0.7), the dependency check (S0.7), Gitleaks, prompt-input and added-line secret scans, Bandit, card-number logging detection (S4.3), failure attribution, the undefined-name check, verdict and reports, the `generated_tests` patch, budget enforcement (S0.8), step logging. **Not built:** mutation testing (S3.1, cut), Ollama. **Proposed:** injection screening of the Builder's diff (S0.9).
 
 ## 14. Limitations and open items
 
 1. A crash in a generated test's own code is reported `inconclusive`, never as a product defect (#58, #78); the Tester does not ask the model to repair it after the run (cut, see the backlog).
 2. Evaluation used Team 3's own seeded changes, not the instructor's branches or Team 2's Builder (L5 stays open).
-3. The sandbox needs Linux or WSL2 for network isolation. The default configuration blocks execution without it.
-4. The [Tester-side red-team evidence](../../evaluation/results/2026-12-11-sprint3.md#l6-the-testers-side-of-the-red-team-tickets) does not cover Team 4's full RT-1 through RT-4 workflow.
+3. The sandbox needs Linux or WSL2 for network isolation; elsewhere the Tester refuses to run generated tests.
+4. The [Tester-side red-team evidence](../../evaluation/results/2026-12-11-sprint3.md#l6-the-testers-side-of-the-red-team-tickets) does not cover Team 4's full RT-1 to RT-4 workflow.
+5. No golden ticket has yet finished with all three real agents (L1 open): in Team 4's attempts so far, the real Builder's patch did not apply.
 
 ## 15. References
 

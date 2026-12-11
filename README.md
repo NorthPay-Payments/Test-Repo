@@ -103,7 +103,7 @@ The [recorded Tester-side red-team evaluation](evaluation/results/2026-12-11-spr
 
 - **Implemented:** S0.7 criteria injection and dependency screening, S0.8 task budget enforcement, and S4.3 static and runtime card-logging checks.
 - **Deferred:** S3.1 changed-line mutation testing is optional and reported as `not_run`. Ollama is unimplemented. S0.9 proposes screening injection in the Builder's diff.
-- **Integration evidence:** Team 4 has called the installed adapter through its manager. The Team 4 rehearsal and audit evidence for the complete workflow remain separate from the Tester-side evaluation.
+- **Integration evidence:** Team 4's manager calls the installed adapter live. The full NP-101 run with all three real agents has not finished yet (L1 open): in Team 4's attempts so far, the real Builder's patch did not apply. Team 4's red-team runs blocked all four tickets at intake ([#86](https://github.com/NorthPay-Payments/Test-Repo/pull/86)).
 
 ## Setup
 

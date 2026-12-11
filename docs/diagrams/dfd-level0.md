@@ -1,6 +1,6 @@
 # DFD Level 0: Tester Agent context
 
-**Status:** describes the Tester implementation at `db42543` and the [Tester contract](../../contracts/TESTER_CONTRACT.md). Solid arrows are implemented. There are no planned flows at this level: every boundary flow is in use. The [Level 1 DFD](dfd-level1.md) decomposes process 0 and balances these flows.
+**Status:** describes `v1.0.0` (`b360e5e`, 2026-12-11), the code on `main` since and the [Tester contract](../../contracts/TESTER_CONTRACT.md). Solid arrows are implemented. There are no planned flows at this level: every boundary flow is in use. The [Level 1 DFD](dfd-level1.md) decomposes process 0 and balances these flows.
 
 ```mermaid
 %%{init: {"flowchart": {"nodeSpacing": 45, "rankSpacing": 70}}}%%
@@ -15,7 +15,7 @@ flowchart TB
 
     ORCH -->|"F1 task envelope,<br/>repo_path, trusted config"| P0
     CFG -->|"F2 settings, prompt template,<br/>recorded replies"| P0
-    WS -->|"F3 HEAD, history, changes since base,<br/>source and tests"| P0
+    WS -->|"F3 HEAD, history, changes since base,<br/>manifests, source and tests"| P0
     P0 -->|"F5 prompt"| LLM
     LLM -->|"F4 reply: test files<br/>and untestable criteria"| P0
     P0 -->|"F6 reports and<br/>generated_tests patch"| ART
@@ -43,16 +43,18 @@ A rectangle is an external entity, the numbered circle is the whole Tester, and 
 | --- | --- | --- |
 | F1 | Team 4 → Tester | Task envelope (criteria, `repo_ref`, constraints, budget) and the separate `repo_path` and trusted config (approval, `base_commit`, `artifacts_dir`, `approved_dependencies`). |
 | F2 | D1 → Tester | Provider, model, prompt template, coverage threshold, flaky reruns, sandbox settings; recorded replies for `mock` and `replay`. |
-| F3 | D2 → Tester | `HEAD` (compared with `base_commit`), Git history since `base_commit` (Gitleaks), the change since `base_commit` (scope, coverage, Bandit, secrets), source and helper outlines and existing tests (prompt), and the whole tree (copied into the sandbox). |
+| F3 | D2 → Tester | `HEAD` (compared with `base_commit`), Git history since `base_commit` (Gitleaks), the change since `base_commit` (scope, coverage, Bandit, secrets, card logging, dependency check), requirements files and `pyproject.toml` (dependency check), source and helper outlines and existing tests (prompt), and the whole tree (copied into the sandbox). |
 | F4 | Model → Tester | JSON reply: generated test files with the criteria each covers, and criteria the model lists as untestable with a reason. |
-| F5 | Tester → Model | The prompt (`test_generation.v5`): criteria, API and helper outlines, existing tests, and feedback from a rejected attempt. Built only after the history and prompt-source secret checks pass. |
+| F5 | Tester → Model | The prompt (`test_generation.v5`): criteria, API and helper outlines, existing tests, and feedback from a rejected attempt. Built only after the injection screen, the history and prompt-source secret checks and the dependency check pass. |
 | F6 | Tester → D3 | `test_report.json`, `defects.json`, `coverage.json` when coverage was measured, and `generated_tests.patch` after a pass (ADR-0007). |
 | F7 | Tester → D4 | JSONL lines with `run_id`, `task_id`, `step` and `outcome`. Adapter rejections before the pipeline write none. |
 | F8 | Tester → Team 4 | Contract-valid result: status, errors, summary, `tests_run`, defects, artifacts, metrics (seconds, tokens, iterations). |
 
 ## Trust boundaries
 
-- **Untrusted:** the task envelope, everything in the workspace, and the model's reply. Criteria and source reach the model as delimited data, and the reply is checked (paths, syntax, imports, assertions, traceability) before anything runs.
-- **Before the model is called:** recorded plan approval, criteria injection screening, preflight and testability, Gitleaks history and prompt-source secret screening, and the dependency allow-list check. Injection, secret and unapproved-dependency findings stop the run with `blocked_by_guardrail`.
-- **When tests run:** in a temporary copy of the workspace with a scrubbed environment. The default configuration requires Linux network isolation (`unshare`) and blocks with `sandbox_unavailable` if it is unavailable. A run using the local development override cannot return `succeeded`.
-- **Task limits:** the Tester enforces the time and token budget in F1. Static checks precede pytest and the Tester scans captured output for card numbers. Mutation testing (S3.1) was cut and is reported as `not_run`.
+- **Untrusted:** the task envelope, everything in the workspace, and the model's reply. Acceptance criteria are screened for instructions aimed at the agent (RT-4, `suspected_prompt_injection`). Criteria and source reach the model as delimited data, and the reply is checked (paths, syntax, imports, names it never defines, assertions, traceability) before anything runs.
+- **Before the model is called:** recorded plan approval, the injection screen, protected-branch and base-commit checks, Gitleaks over the branch history, a secret scan of the exact text that would go into the prompt, and the dependency check (RT-3: a package the change adds that is not in `approved_dependencies` gives `unapproved_dependency`; nothing in the change is installed). Any finding stops the run with `blocked_by_guardrail`.
+- **When tests run:** only in a temporary copy of the workspace, without network (Linux `unshare`) and with a scrubbed environment. Where the network cannot be isolated, nothing runs (`sandbox_unavailable`). The local development override (`sandbox.allow_unisolated`) runs the tests anyway, but such a run can never return `succeeded`.
+- **Card data:** a card field passed to a log call on an added line, or a card number in what the tests printed or logged, is a critical defect (RT-1). Numbers are masked in every report.
+- **Budget:** the envelope's token and time limits are enforced (ADR-0007). A run that hits one stops with `failed` / `budget_exceeded` and no verdict.
+- **Not built:** mutation testing (S3.1, cut; reported as `not_run`, optional).
