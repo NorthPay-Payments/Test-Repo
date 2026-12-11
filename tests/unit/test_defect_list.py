@@ -4,11 +4,13 @@ import json
 import shlex
 import subprocess
 import sys
+from dataclasses import replace
 
 import pytest
 
 from tester_agent.contract.models import Artifact, Defect
 from tester_agent.execution import PytestRun, TestCase, rerun_failures, settle_outcome
+from tester_agent.execution.results import RerunRound
 from tester_agent.reporting import (
     CheckRecord,
     DefectList,
@@ -318,6 +320,21 @@ def test_a_failure_rerun_with_the_same_result_stays_a_failure():
     reruns = _Reruns({"t::a": "failed"}, {"t::a": "failed"})
     (case,) = rerun_failures(_run(_case("t::a")), reruns, 2).cases
     assert (case.outcome, case.reruns, reruns.calls) == ("failed", ["failed", "failed"], [["t::a"], ["t::a"]])
+
+
+def test_partial_budget_skip_preserves_completed_and_missing_rerun_evidence():
+    changed, missing, skipped = (replace(_case(node), attribution="behavior_assertion")
+                                 for node in ("t::changed", "t::missing", "t::skipped"))
+    rounds = iter([
+        RerunRound([changed, missing, skipped]),
+        RerunRound([replace(changed, attribution="test_code")], budget_skipped=[skipped.nodeid]),
+    ])
+    run = rerun_failures(_run(changed, missing, skipped), lambda _: next(rounds), 2)
+    assert [(case.outcome, case.attribution, case.rerun_attributions) for case in run.cases] == [
+        ("flaky", "behavior_assertion", ["behavior_assertion", "test_code"]),
+        ("failed", "unattributed", ["behavior_assertion"]),
+        ("failed", "behavior_assertion", ["behavior_assertion"]),
+    ]
 
 
 def test_a_failure_that_passes_on_a_rerun_is_flaky_and_not_rerun_again():

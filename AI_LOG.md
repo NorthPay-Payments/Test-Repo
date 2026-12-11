@@ -1978,3 +1978,42 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Probed pytest first: a project's `junit_log_passing_tests = false`, `addopts = -s` and `-p no:logging` each removed output from the JUnit report; the two flags undo the first two, and `-p logging` cannot undo the third (pytest refuses to start), hence "not run". 32 hand mutants: every one of the 9 old behaviours behind the findings is caught; of the rest, 2 were equivalent (code simplified) and 1 was a real gap (loop variables, test added); then all 30 killed. Full suite on WSL with Gitleaks and Target_Repo: 1,686 passed; Ruff and Bandit clean; backup demo unchanged. |
 | What I changed and why | Rejected clearing the project's `addopts` entirely: it would also fix `no:logging` but change how the project's own tests run. |
 | Outcome | Modified: pushed to Nick's `s4.3-card-logging` (PR #77). Pending Gueris's re-review. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 150 / Dec 10, 2026 |
+| Tool / model | Codex (GPT-6) |
+| Slice | Issue #58, generated-test failure attribution |
+| Prompt (summarized) | Finish the restored uncommitted work using structured evidence. Preserve defect precedence, fail closed on ambiguous attribution and account for reruns. Verify without changing the frozen contract. |
+| What I changed | Preserved the pytest hook, structured report and pipeline wiring. Made the launcher compatible with pytest 9's callable pytest.fail. Matched a direct assertion against the bytecode raise position and generated AST. Chained exceptions remain inconclusive, missing rerun evidence cannot confirm a product defect, and a change between known origins makes the case flaky. Independent product defects keep precedence. The inconclusive run emits no generated-tests patch. |
+| TDD and verification | The restored launcher first failed to start under pytest 9. After the startup fix, 13 tests passed and two failed. An explicit raise on the same line as an assert was blamed on the product, and a missing rerun case retained its earlier product attribution. After the fixes, 238 tests passed with warnings as errors across attribution, runner, reporting, verdict, pipeline and adapter suites. No skips or expected failures. Repository-wide Ruff, CI-scoped Bandit and git diff --check passed. Bandit emitted existing nosec warnings. |
+| Mutation verification | The isolated baseline passed 14 selected tests. All nine targeted hand mutants across the launcher, runner, rerun settlement and reporting were killed. No module-wide automated sweep was run. |
+| Limits | Real pytest ran on Windows. The pipeline regression simulates network-isolation evidence. The structured report comes from the pytest subprocess and does not provide independent tamper detection. The branch predates the S0.8 budget-aware runner on main. Attribution alongside budget-skipped reruns remains unverified. No model repair, contract change, merge, commit or push. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 151 / Dec 10, 2026 |
+| Tool / model | Codex (GPT-6) |
+| Slice | Merge resolution for issue #58 and S0.8 |
+| Prompt (summarized) | Resolve the pending merge with main. Preserve generated-test attribution, budget behavior and both log histories. Verify and stage the resolutions without committing or pushing. |
+| What I changed | The runner carries generated assertion sites into required and best-effort pytest invocations while preserving the S0.8 deadline rules. A rerun round identifies targets skipped by the budget separately from completed batches. A skipped target retains earlier attribution. A missing result for an attempted target still makes attribution inconclusive. Completed batches still contribute evidence when a later batch is cut short. Kept entries 143 and 148 intact. |
+| Verification | The focused red run had three failures and one pass before distinguishing budget skips from missing results. The merged attribution, budget, runner, reporting, verdict, pipeline, generator and adapter suites passed 427 tests with warnings as errors, with no skips or expected failures. All four targeted integration mutants were killed. Repository-wide Ruff and CI-scoped Bandit passed. Bandit emitted existing nosec warnings. |
+| Limits | Verification ran on Windows. The budget regressions ran real pytest with a scripted clock for whole-round skips and simulated subprocess results for budget-cut batches. Linux network isolation and live provider timing were outside this run. The frozen contract is unchanged, and the merge is left staged for review. |
+
+---
+
+| Field | Ryan Fagan |
+| --- | --- |
+| Entry # / date | 152 / Dec 10, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), Claude Code agent in VS Code |
+| Slice | Issue #58 (PR #78): review of generated-test failure attribution |
+| Development stage | Building the agent (review and fixes) |
+| Prompt (verbatim or summarized) | "new pr": review Gueris's PR #78. |
+| What the AI produced | Merged main (#76) and renumbered this branch's AI_LOG entries to 150 and 151. Probed attribution with real pytest and found three real product failures reported `unattributed` (so `inconclusive`, never a defect): product code that raises while handling another exception, `pytest.raises(..., match=...)` with the wrong message, and an `assert` inside an `except` block. Fixed the first two: the launcher records `chained` instead of dropping chained failures, the runner trusts a chained failure only when it comes from the product, and an AssertionError from pytest's own helpers counts as a helper assertion. 7 regressions in `test_generated_failure_attribution.py`. |
+| What I verified | Full suite in WSL with network isolation required, Ruff and Bandit. 8 hand mutants on the fix: 6 killed at first, the 2 survivors (a chained crash in a non-generated test helper; a record without `chained`) killed by 2 added tests. |
+| What I changed and why | Left the `assert` inside `except` case unattributed: Gueris's tests show it is deliberate, since a test can hide its own crash behind an assertion. |
+| Outcome | Modified: pushed to Gueris's `fix-58-generated-test-crashes` (PR #78). Pending her review. |

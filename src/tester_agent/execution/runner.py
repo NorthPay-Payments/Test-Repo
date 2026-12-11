@@ -19,6 +19,7 @@ refused, and a report that does not parse counts as no results, which is never a
 
 from __future__ import annotations
 
+import ast
 import importlib.util
 import json
 import re
@@ -35,13 +36,30 @@ from tester_agent.reporting import CheckRecord
 from tester_agent.security.secret_scan import mask_card_numbers
 from tester_agent.tools import Sandbox
 
-from .results import ERROR, FAILED, FLAKY, PASSED, SKIPPED, PytestRun, TestCase, rerun_failures
+from .diffparse import _is_test
+from .results import (
+    BEHAVIOR_ASSERTION,
+    ERROR,
+    FAILED,
+    FLAKY,
+    PASSED,
+    PRODUCT_EXCEPTION,
+    SKIPPED,
+    TEST_CODE,
+    UNATTRIBUTED,
+    PytestRun,
+    RerunRound,
+    TestCase,
+    rerun_failures,
+)
 
 PYTEST = (sys.executable, "-m", "pytest")
-ALLOWED = (PYTEST,)  # the only command the runner starts
+_ATTRIBUTION_PYTEST = (sys.executable, "-P", str(Path(__file__).with_name("pytest_attribution.py").resolve()))
+ALLOWED = (PYTEST, _ATTRIBUTION_PYTEST)
 DEFAULT_TIMEOUT = 300.0  # seconds for one pytest run
 _MAX_REPORT_BYTES = 20_000_000
 _MAX_MESSAGE = 2000
+_AssertionSites = Mapping[str, set[tuple[int, int]]]
 _RERUN_BATCH = 50  # node ids per re-run command, well inside Windows' command-line limit
 _RANK = {PASSED: 0, SKIPPED: 1, ERROR: 2, FAILED: 3}  # a test reported twice keeps the worst
 _MARKUP = re.compile(r"<!(DOCTYPE|ENTITY)", re.IGNORECASE)
@@ -143,15 +161,18 @@ def changed_line_coverage(coverage: Mapping | None,
 # --------------------------------------------------------------------------- running pytest
 
 def run_pytest(sandbox: Sandbox, *, targets: Sequence[str] | None = None, coverage: bool = True,
-               timeout: float = DEFAULT_TIMEOUT) -> PytestRun:
+               timeout: float = DEFAULT_TIMEOUT,
+               generated_assertions: _AssertionSites | None = None) -> PytestRun:
     """Run pytest once in ``sandbox``: the whole suite, or only ``targets`` (node ids)."""
     reports = _report_dir(sandbox)
     junit = reports / "junit.xml"
+    evidence = reports / "failure-attribution.json"
     # junit_logging and log_level: keep every test's output and log records, from DEBUG up, in
     # the report for S4.3 (a card number logged at INFO must not slip under the default WARNING).
     # The project's own settings cannot turn that off: passing tests' output is kept
     # (junit_log_passing_tests) and output is captured even under an "addopts = -s".
-    argv = [*PYTEST, "-q", "-p", "no:cacheprovider", "--rootdir", str(sandbox.root),
+    launcher = [*_ATTRIBUTION_PYTEST, str(evidence)] if generated_assertions else list(PYTEST)
+    argv = [*launcher, "-q", "-p", "no:cacheprovider", "--rootdir", str(sandbox.root),
             "-o", "junit_family=xunit1", "-o", "junit_logging=all", "-o", "junit_log_passing_tests=true",
             "-o", "log_level=DEBUG", "--capture=fd", f"--junitxml={junit}"]
     coverage_json = reports / "coverage.json"
@@ -164,6 +185,8 @@ def run_pytest(sandbox: Sandbox, *, targets: Sequence[str] | None = None, covera
         argv += ["--", *_checked_targets(targets)]
     result = sandbox.run(argv, timeout=timeout, allowed=ALLOWED)
     cases, captured = _read_junit(junit)
+    if generated_assertions:
+        cases = _attribute_failures(cases, _read_json(evidence), generated_assertions, sandbox.root)
     if captured is not None and logging_switched_off(sandbox.root):
         captured = None  # log records were never captured, so S4.3's scan cannot clear them
     return PytestRun(argv, result, cases, _read_coverage(coverage_json) if measure else None, captured=captured)
@@ -192,41 +215,46 @@ def logging_switched_off(root: Path) -> bool:
 
 
 def run_tests(sandbox: Sandbox, *, flaky_reruns: int, timeout: float = DEFAULT_TIMEOUT,
-              budget: Budget | None = None) -> PytestRun:
+              budget: Budget | None = None, generated: Mapping[str, str] | None = None) -> PytestRun:
     """The whole suite with coverage, then each failing test re-run up to ``flaky_reruns`` times
-    and settled (flaky only if a re-run ended differently). Coverage is from the first run.
+    and settled by outcome and failure attribution. Coverage is from the first run.
 
     With a ``budget`` (S0.8, ADR-0007), each run's timeout is cut to the time left. The first
     run and the first re-run of each failure are required: if either cannot run, or is cut
     short by the budget, ``BudgetExceeded`` is raised. Later re-runs are best-effort: a round
     starts only if the slowest round so far still fits, and the skipped rounds are counted in
     ``extra_reruns_skipped``."""
-    first = _required_run(sandbox, budget, timeout, "the test run", coverage=True)
+    options = {"generated_assertions": {
+        path: {(node.lineno, node.col_offset) for node in ast.walk(ast.parse(source))
+               if isinstance(node, ast.Assert)}
+        for path, source in generated.items()
+    }} if generated else {}
+    first = _required_run(sandbox, budget, timeout, "the test run", coverage=True, **options)
     rounds, slowest, skipped = 0, 0.0, 0
     # What the re-runs printed and logged is scanned too: a test can log a card number only on
     # its second try. A re-run whose output could not be read leaves the output incomplete.
     rerun_output: list[tuple[str, str]] = []
     output_complete = True
 
-    def rerun(nodeids: list[str]) -> list[TestCase]:
+    def rerun(nodeids: list[str]) -> RerunRound:
         nonlocal rounds, slowest, skipped, output_complete
         rounds += 1
         if rounds > 1 and budget is not None and not budget.has_time(slowest):
             skipped += 1
-            return []
+            return RerunRound(budget_skipped=nodeids)
         began = budget.elapsed() if budget is not None else 0.0
         usable = [n for n in nodeids if _inside(sandbox.root, n)]
         cases: list[TestCase] = []
         for start in range(0, len(usable), _RERUN_BATCH):
             batch = usable[start:start + _RERUN_BATCH]
             if rounds == 1:
-                run = _required_run(sandbox, budget, timeout, "re-running the failed tests", targets=batch)
+                run = _required_run(sandbox, budget, timeout, "re-running the failed tests", targets=batch, **options)
             else:
                 limit = timeout if budget is None else min(timeout, budget.seconds_left())
-                run = run_pytest(sandbox, targets=batch, coverage=False, timeout=limit)
+                run = run_pytest(sandbox, targets=batch, coverage=False, timeout=limit, **options)
                 if run.result.timed_out and limit < timeout:
                     skipped += 1  # cut short by the budget: this round gives no evidence
-                    return cases
+                    return RerunRound(cases, budget_skipped=usable[start:])
             cases += run.cases
             if run.captured is None:
                 output_complete = False
@@ -234,7 +262,7 @@ def run_tests(sandbox: Sandbox, *, flaky_reruns: int, timeout: float = DEFAULT_T
                 rerun_output.extend(run.captured)
         if budget is not None:
             slowest = max(slowest, budget.elapsed() - began)  # measured on the budget's clock
-        return cases
+        return RerunRound(cases)
 
     settled = rerun_failures(first, rerun, flaky_reruns)
     captured = [*first.captured, *rerun_output] if first.captured is not None and output_complete else None
@@ -242,11 +270,13 @@ def run_tests(sandbox: Sandbox, *, flaky_reruns: int, timeout: float = DEFAULT_T
 
 
 def _required_run(sandbox: Sandbox, budget: Budget | None, timeout: float, what: str, *,
-                  targets: Sequence[str] | None = None, coverage: bool = False) -> PytestRun:
+                  targets: Sequence[str] | None = None, coverage: bool = False,
+                  generated_assertions: _AssertionSites | None = None) -> PytestRun:
     """A pytest run the verdict needs. Raises ``BudgetExceeded`` when there is no time left for
     it, or when it timed out because the budget cut its timeout."""
     limit = timeout if budget is None else budget.timeout(timeout, what)
-    run = run_pytest(sandbox, targets=targets, coverage=coverage, timeout=limit)
+    options = {"generated_assertions": generated_assertions} if generated_assertions else {}
+    run = run_pytest(sandbox, targets=targets, coverage=coverage, timeout=limit, **options)
     if run.result.timed_out and limit < timeout:
         raise BudgetExceeded(f"{what} did not finish within the {budget.max_seconds:g} s budget")
     return run
@@ -319,14 +349,60 @@ def _read_junit(junit: Path) -> tuple[list[TestCase], list[tuple[str, str]] | No
         return [], None
 
 
-def _read_coverage(path: Path) -> dict | None:
+def _attribute_failures(cases: list[TestCase], evidence: dict | None, generated: _AssertionSites,
+                        root: Path) -> list[TestCase]:
+    return [
+        replace(case, attribution=_failure_attribution((evidence or {}).get(case.nodeid), generated, root))
+        if case.outcome == FAILED and case.file in generated else case
+        for case in cases
+    ]
+
+
+def _failure_attribution(record: object, generated: _AssertionSites, root: Path) -> str:
+    if not isinstance(record, dict):
+        return UNATTRIBUTED
+    origin, line = record.get("file"), record.get("line")
+    assertion, helper = record.get("assertion"), record.get("helper_assertion")
+    chained = record.get("chained")
+    if (not isinstance(origin, str) or type(line) is not int or line < 1
+            or type(assertion) is not bool or type(helper) is not bool or type(chained) is not bool):
+        return UNATTRIBUTED
+    path = PurePosixPath(origin)
+    if (path.as_posix() != origin or ".." in path.parts or path.suffix != ".py"
+            or "\\" in origin or ":" in origin):
+        return UNATTRIBUTED
+    try:
+        if not _inside(root, origin):
+            return UNATTRIBUTED
+    except (OSError, RuntimeError, ValueError):
+        return UNATTRIBUTED
+    if origin in generated:
+        if chained:
+            return UNATTRIBUTED
+        column = record.get("column")
+        if helper or (assertion and type(column) is int and (line, column) in generated[origin]):
+            return BEHAVIOR_ASSERTION
+        if assertion and column is None:
+            return UNATTRIBUTED
+        return TEST_CODE
+    if _is_test(path):
+        return UNATTRIBUTED if assertion or helper or chained else TEST_CODE
+    return PRODUCT_EXCEPTION
+
+
+def _read_json(path: Path) -> dict | None:
     text = _read_report(path)
     if text is None:
         return None
     try:
         data = json.loads(text)
-    except ValueError:
+    except (ValueError, RecursionError):
         return None
+    return data if isinstance(data, dict) else None
+
+
+def _read_coverage(path: Path) -> dict | None:
+    data = _read_json(path)
     return data if isinstance(data, dict) and isinstance(data.get("files"), dict) else None
 
 

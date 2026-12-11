@@ -176,9 +176,9 @@ def collect_defects(run, mapping: Mapping[str, Sequence[str]], static: Mapping |
     ``captured_logs`` are S4.3's (card fields passed to a log call, and card numbers in what
     the tests printed and logged).
 
-    - A test that failed on every run is a high ``functional`` defect, traced to its criterion.
-    - A flaky test, or one that errored (setup or collection broke, which may be the Tester's
-      fault), is listed apart and never sent to the Builder as a defect.
+    - A stable product failure is a high ``functional`` defect, traced to its criterion.
+    - Flaky tests, execution errors, and generated failures without product attribution
+      are listed apart and never sent to the Builder as defects.
     - Bandit: Low is never a defect. When S4.2 classified the findings against added lines,
       only those marked ``blocking`` are, so code the change did not touch is not blamed on it.
     - Every secret finding is a defect, carrying only the masked value.
@@ -200,7 +200,7 @@ def collect_defects(run, mapping: Mapping[str, Sequence[str]], static: Mapping |
     for case in (run.cases if run is not None else []):
         if case.outcome == "flaky":
             flaky.append(case.nodeid)
-        elif case.outcome == "error":
+        elif case.test_error:
             errored.append(case.nodeid)
         elif case.outcome == "failed":
             add("high", "functional", f"Test fails: {case.nodeid}",
@@ -264,7 +264,9 @@ def build_summary(verdict: str, reasons: Sequence[str], *, run, found: DefectLis
     if found.flaky:
         parts.append(f"Flaky, not defects (re-runs ended differently): {_names(found.flaky)}.")
     if found.errored:
-        parts.append(f"Errored, not defects (setup or collection broke): {_names(found.errored)}.")
+        obscured = any(case.outcome == "failed" and case.test_error for case in cases)
+        reason = "test code, unverified origin, or setup/collection" if obscured else "setup or collection broke"
+        parts.append(f"Errored, not defects ({reason}): {_names(found.errored)}.")
     measured = coverage is not None and not math.isnan(coverage)
     parts.append(f"Changed-line coverage {_percent(coverage) if measured else 'not measured'}.")
     by_category: dict[str, int] = {}
