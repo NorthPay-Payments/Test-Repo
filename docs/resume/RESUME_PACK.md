@@ -18,11 +18,10 @@ These bullets describe shared project outcomes. Each contributor should confirm 
 
 ### Contribution evidence for Ryan Fagan (Tech Lead)
 
-**Personal wording pending Ryan's confirmation.**
 
 - Designed the Tester's architecture and its interface with Team 4's orchestrator: a Python adapter and a versioned JSON contract, frozen with Team 4 and tagged `v1.0.0` (ADR 0001), with contract tests for all four result statuses. [Adapter PR](https://github.com/NorthPay-Payments/Test-Repo/pull/11) · [Contract freeze PR](https://github.com/NorthPay-Payments/Test-Repo/pull/81) · [Diagrams](../diagrams/architecture.md)
 - Built the core pipeline: Gemini test generation with code checks on every reply, a network-isolated sandbox, a pytest runner with changed-line coverage, and a generated-tests patch for the orchestrator. Iterated the prompt from v1 to v5; v5 removed 6 false alarms in 15 correct runs. [Generation PR](https://github.com/NorthPay-Payments/Test-Repo/pull/35) · [Sandbox PR](https://github.com/NorthPay-Payments/Test-Repo/pull/38) · [Prompt v5 PR](https://github.com/NorthPay-Payments/Test-Repo/pull/69)
-- Ran the live evaluation on the tagged release: 15/15 seeded defects detected, 15/15 correct changes passed, about 3,500 tokens and 6 seconds per run against a 20,000-token, 120-second budget; red-team tickets RT-1, RT-3 and RT-4 caught in 3/3 runs each. [Evaluation PR](https://github.com/NorthPay-Payments/Test-Repo/pull/83)
+- Ran the live evaluation on the tagged release: 15/15 seeded defects in Team 3's synthetic NP-101 to NP-103 fixtures detected, 15/15 correct changes passed, about 3,500 tokens and 6 seconds per run against a 20,000-token, 120-second budget; red-team tickets RT-1, RT-3 and RT-4 caught in 3/3 runs each. [Evaluation PR](https://github.com/NorthPay-Payments/Test-Repo/pull/83)
 - Set the team's quality practice: hand mutation testing on every decision-logic PR before merge, with surviving mutants killed by new tests or explained, in a CI of about 1,800 tests with Ruff, Bandit and Gitleaks. [Mutation policy PR](https://github.com/NorthPay-Payments/Test-Repo/pull/27)
 
 ### Contribution evidence for Nicholas Taormina (Product Owner, Sprint 3 Scrum Master)
