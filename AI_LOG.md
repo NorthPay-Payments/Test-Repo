@@ -2440,4 +2440,36 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What the AI produced | Ubuntu 24.04 on WSL2 set up for the demo: Gitleaks 8.24.2 (checksum-verified), the Tester at `v1.0.0` in `~/demo-venv`, a `main` clone with its own venv, Target_Repo at `5ab3bdd`, the Gemini key in `~/.bashrc`. A full rehearsal of `LIVE_DEMO.md`. The script's setup rewritten for this laptop, with the rehearsal timings. |
 | Verification | Rehearsal on the laptop: NP-101 correct `succeeded` and seeded `failed` / `defects_found` (17 s); RT-1 `failed`, RT-3 and RT-4 `blocked_by_guardrail` at 0 tokens, OK-3 `succeeded` (20 s); backup scenarios 1, 2 and 5 offline (12 s). Network isolation checked with the sandbox's network tests. The key was checked by length only. |
 | What changed and why | The rehearsal found that the script ran the backup demo with the `v1.0.0` venv still active, which fails (`tests/fixtures/sandbox_base` not found): the backup needs the repository's own install. The script now activates `~/l5eval/venv` for it. During setup the old Gemini key was printed once in the session; it was deleted and replaced. |
-| Outcome | PR into main. |
+| Outcome | PR into main. | 
+
+
+
+---
+
+| Field | Nicholas Taormina |
+|---|---|
+| Entry # / date | 176 / Dec 11, 2026 |
+| Tool / model | Claude (Claude Opus 5.5) |
+| Task / story | Week 14 final presentation: draft deck, then a review of Ryan's deck |
+| Development stage | Documentation and demo preparation |
+| Prompt (verbatim or summarized) | "Based on the project deliverables and the current state on GitHub, create a draft presentation for our team", then "Update with the current GitHub". On Dec 11, shared Ryan's deck and asked Claude to "Review it". |
+| What the AI produced | A 19-slide draft deck (a Claude Slides artifact, outside the repo), with at least one slide per grading area in the brief, speaker notes and `[Speaker: __]` placeholders. Claude refreshed its numbers twice as PRs #74 to #79 merged. Then a review of Ryan's 20-slide deck: every number checked against `main`, and 8 changes ranked by what a grader would notice (the green "verified" label on the integration slide, presenter names in the tag lines, `LIVE_DEMO.md` slide numbers, the missing L1 note on #24, "a single model call", "frozen at v1.0.0", Sprint 3 shown as "17 of 17", and the switches between slides, editor and terminal). |
+| What I verified | Claude ran the full suite on `main` at `ba9bee8` (1,816 passed, 3 skipped, 1 xfailed) and the offline backup demo (all five scenarios as documented), and checked the results and red-team tables against `evaluation/results/` and Team 4's logs at Govern-Repo `c5cdb65`. read each review item against the slide it names. |
+| What I changed and why | Did not use the draft deck: the team presents Ryan's deck, so the draft served as a cross-check. Claude's own final check caught a stale claim before delivery (RT-1 still "in review" after #77 merged). Limit: the same model family that helped write Ryan's deck reviewed it. |
+| Outcome | Modified. Review delivered as a Claude Doc (outside the repo). | 
+
+
+
+---
+
+| Field | Nicholas Taormina |
+|---|---|
+| Entry # / date | 177 / Dec 11, 2026 |
+| Tool / model | Claude (Claude Opus 5.5) |
+| Task / story | Week 14 final presentation: team script and my own speaking script |
+| Development stage | Documentation and demo preparation |
+| Prompt (verbatim or summarized) | "make a script for us to be able to present. The presentation is supposed to run for 45 minutes" (with Speakers 1 to 3 at first). Then, with Ryan's updated deck and roles: "One for my personal slides and one for the whole team". |
+| What the AI produced | Two Claude Docs (outside the repo). A team script: a run of show for all 21 slides that fits 45 minutes (Ryan 17:00, me 13:25, Gueris 12:05, 2:30 for questions), each presenter's words with hand-off lines, the demo fallback from `docs/demo/LIVE_DEMO.md`, and time checkpoints with what to cut if late. My own script: my parts on slides 2 to 4, 8, 14 to 16 and 21, each with the cue before it, "If asked" notes, and a table of questions I'm likely to get. Then a simpler version of my spoken lines: short sentences, one idea each, details moved into the notes, hand-off lines unchanged so the team's cues still work. |
+| What I verified | Claude checked the code-walkthrough cues against the source (`TesterAgent.run` line 99, `repair_gate` line 84, `decide_verdict` line 76, `find_injection` line 32, `unapproved_packages` line 57) and each spoken number against the slides and the repo. That check found that `find_injection` only matches the known RT-4 wordings, so the script says it would miss a paraphrase instead of overclaiming. Read my parts aloud with a timer: 14 minutes. |
+| What I changed and why | Simplified this version because the first one read like written prose, not speech. Reworded my agenda lines in my own voice |
+| Outcome | Modified. Shared the team script with Ryan and Gueris. |
