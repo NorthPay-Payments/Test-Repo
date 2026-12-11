@@ -105,17 +105,27 @@ Also worth recording: the AI is not only a source of defects. Claude Code found 
 
 **Measured** (source in brackets):
 
-- **Pace.** From an empty skeleton on 2026-12-04 to an agent that Team 4's manager runs live on 2026-12-10: 56 merged pull requests and 293 commits on `main` [GitHub, `git rev-list`]. About 1,400 automated tests at the end [pytest, 1,395 passed in the last full run].
+- **Pace.** From an empty skeleton on 2026-12-04 to an agent that Team 4's manager runs live on 2026-12-10: 56 merged pull requests and 293 commits on `main` [GitHub, `git rev-list`]. About 1,400 automated tests at that point [pytest, 1,395 passed]; about 1,800 at `v1.0.0` [1,814 passed in the last full run].
 - **What mutation testing caught in AI-written code.** On `generator.py`, cosmic-ray killed 184 of 206 mutants; the survivors were reviewed (entry 83). On the trusted request helper PR, 46 hand mutants were all killed after fixes (entry 134). On the `generated_tests` patch PR, 18 of 19 were killed; the survivor guarded a case that cannot happen, so the check was simplified (entry 135). On the diff parser, a mutation run found a real bug (table above, row 4). On S0.8's modules, 482 mutants left 14 real gaps, each killed with a test (entry 143); on S4.3's `card_logging.py`, 523 mutants left 6 real gaps (slice boundaries, a call reached through a path, a non-string `.get` default), each killed with a test (entry 147).
 - **Review rounds on one AI-written security check.** `check_source` needed four review rounds and 19 fixes before we stopped (entries 84–87).
 - **Problems that only showed up in Team 4's environment.** Five, none caught by our CI: missing packaged config and a too-old Gitleaks (reported by Team 4; entries 43, 129), tests refunding payments that did not exist (Team 4's run failed, we found the cause; entry 131), and the pytest dependency and the `generated_tests` patch never written (found by us when reproducing Team 4's setup; entry 130, issue #65).
 - **Red-team ticket RT-1 before and after S4.3.** On a change that logs the full card number, with no card number in its diff, the Tester returned `succeeded` before S4.3 and `failed` / `defects_found` after, with the number masked in every output [`test_rt1_change_fails`, entry 147].
 - **Effect of one prompt fix.** False alarms on correct changes: 6 of 15 with prompt v4, 0 of 15 with v5; seeded bugs caught: 15/15 both times [evaluation report].
 
-**Estimates** (labelled as such):
+**Where AI saved and cost time.** We kept no time logs, so we give no estimate of hours saved or lost. Instead, these are the places where the log shows AI clearly sped the work up or slowed it down.
 
-- **Time saved: not measured.** We did not keep time logs, so we give no figure rather than a guess. What the log does show is scope: one person's AI-assisted work produced most of the Tester's code, about 1,800 automated tests and the documentation within the course's sprints.
-- **Where AI cost time (from the log):** the four `check_source` rounds; Windows line-ending problems introduced by AI-run commands that rewrote files (entries 72, 135); renumbering and repairing `AI_LOG.md` after merge conflicts dropped rows (entries 30, 105, 134). Hours were not tracked, so we list where the time went, not how much.
+Where it saved time:
+
+- **Checks we would not have run by hand.** Claude Code generated and ran hundreds of mutants per decision-logic PR (482 for S0.8, 523 for S4.3) and wrote a test for each real gap (entries 143, 147). By hand we would have tried a few mutants, not hundreds.
+- **Reproducing another team's environment.** It rebuilt Team 4's exact setup (fresh virtual environment, install from GitHub, a live run on Target_Repo) before Team 4's rerun, which found the missing pytest dependency and the unwritten `generated_tests` patch (entry 130, issue #65).
+- **First drafts.** Plans, reviews, diagrams and this report started as AI drafts that we corrected, rather than blank pages (section 2).
+
+Where it cost time:
+
+- **The four `check_source` review rounds** (entries 84–87): an AI-written denylist looked complete and was not, so each round found new bypasses until we changed the design.
+- **Windows line-ending damage** from AI-run commands that rewrote whole files (entries 72, 135).
+- **Repairing `AI_LOG.md`** after merges dropped rows, and renumbering it (entries 30, 105, 134).
+- **Problems our CI missed** because the AI's checks used our setup rather than Team 4's (the five listed above).
 
 ## 6. Lessons and guidelines for the next cohort
 
