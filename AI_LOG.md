@@ -1400,10 +1400,11 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 ---
 
-| Field | NP-101 integration |
+| Field | Gueris Arriaza |
 |---|---|
 | Entry # / date | 106 / Dec 9, 2026 |
 | Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Task / story | NP-101 integration |
 | Slice | S2.4 seeded NP-101 review workspace |
 | Development stage | Test-driven fixture preparation |
 | Prompt (verbatim or summarized) | Capture the base before the seeded change, verify the committed and working-tree versions, and make the smallest compatible helper change. |
@@ -1428,10 +1429,11 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 ---
 
-| Field | NP-101 target repository gate |
+| Field | Gueris Arriaza |
 |---|---|
 | Entry # / date | 108 / Dec 9, 2026 |
 | Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Task / story | NP-101 target repository gate |
 | Slice | T2.4.4 optional local Target_Repo fixture |
 | Development stage | Test-driven fixture preparation |
 | Prompt (verbatim or summarized) | Specify and implement the local path gate, with a clear skip when unset and an error for invalid configuration. Verify using only synthetic paths. |
@@ -1456,10 +1458,11 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 ---
 
-| Field | Tester ADD maintenance |
+| Field | Gueris Arriaza |
 |---|---|
 | Entry # / date | 110 / Dec 9, 2026 |
 | Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Task / story | Tester ADD maintenance |
 | Slice | S6.2 Tester ADD prose refresh for main commit `40cd9d1` |
 | Development stage | Architecture documentation and verification |
 | Prompt (verbatim or summarized) | Refresh the ADD prose against current code, preserve the existing status and process table, keep open issues visible, and record verification. |
@@ -1470,10 +1473,11 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 ---
 
-| Field | Tester DFD maintenance |
+| Field | Gueris Arriaza |
 |---|---|
 | Entry # / date | 111 / Dec 9, 2026 |
 | Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Task / story | Tester DFD maintenance |
 | Slice | S6.2 Level 0 DFD refresh for main commit `40cd9d1` |
 | Development stage | Architecture documentation and verification |
 | Prompt (verbatim or summarized) | Refresh Level 0 statuses and Mermaid arrows against current implementation. Preserve F1–F9 and open issues, and identify the Level 1 follow-up without editing it. |
@@ -1484,10 +1488,11 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 ---
 
-| Field | Tester DFD maintenance |
+| Field | Gueris Arriaza |
 |---|---|
 | Entry # / date | 112 / Dec 9, 2026 |
 | Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Task / story | Tester DFD maintenance |
 | Slice | S6.2 Level 1 DFD refresh for main commit `40cd9d1` |
 | Development stage | Architecture documentation and verification |
 | Prompt (verbatim or summarized) | Update Level 1 and balance F1–F9 with Level 0. Verify each solid internal flow, including early adapter rejection and generation result inputs. |
@@ -1498,10 +1503,11 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 ---
 
-| Field | Tester architecture maintenance |
+| Field | Gueris Arriaza |
 |---|---|
 | Entry # / date | 113 / Dec 9, 2026 |
 | Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Task / story | Tester architecture maintenance |
 | Slice | S6.2 capability and technology architecture refresh for `40cd9d1` |
 | Development stage | Architecture documentation and verification |
 | Prompt (verbatim or summarized) | Align both architecture views with the revised DFDs and current code. Keep the shared identifiers, mapping, integration issues and separate development CI. |
@@ -1512,10 +1518,11 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 ---
 
-| Field | Tester sequence maintenance |
+| Field | Gueris Arriaza |
 |---|---|
 | Entry # / date | 114 / Dec 9, 2026 |
 | Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Task / story | Tester sequence maintenance |
 | Slice | S6.2 Tester sequence refresh for `40cd9d1` and manual diagram preview record |
 | Development stage | Architecture documentation and verification |
 | Prompt (verbatim or summarized) | Update the current Tester sequence, preserve the intended workflow and continuation conditions, and record the user's manual preview of the other views. |
@@ -1526,10 +1533,11 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 ---
 
-| Field | NP-101 integration |
+| Field | Gueris Arriaza |
 |---|---|
 | Entry # / date | 115 / Dec 9, 2026 |
 | Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Task / story | NP-101 integration |
 | Slice | S2.4 uncommitted NP-101 cases and fail-closed verdict wiring |
 | Development stage | Test-driven integration |
 | Prompt (verbatim or summarized) | Test the correct and seeded synthetic NP-101 changes, including the adapter, and integrate available interfaces while keeping unavailable checks fail-closed. |
@@ -1602,10 +1610,11 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 ---
 
-| Field | S4.1 history scan integration |
+| Field | Gueris Arriaza |
 |---|---|
 | Entry # / date | 120 / Dec 10, 2026 |
 | Tool, model, mode | OpenAI Codex (GPT-6), workspace agent |
+| Task / story | S4.1 history scan integration |
 | Slice | S4.1 Gitleaks history gate before model prompt construction |
 | Development stage | Test-driven pipeline integration |
 | Prompt (verbatim or summarized) | Run the required history scan after trusted approval and repository guardrails, stop before prompt construction without clean evidence, preserve the uncommitted workspace and prevent disclosure in results and logs. |
