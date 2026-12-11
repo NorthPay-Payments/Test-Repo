@@ -2272,10 +2272,10 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 |---|---|
 | Entry # / date | 167 / Dec 11, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code agent |
-| Task / story | L9, DFD Level 0 and 1 and the Tester sequence diagram updated to `v1.0.0` |
+| Task / story | L9, DFD Level 0 and 1, the Tester sequence diagram and our ADD section updated to `v1.0.0` |
 | Development stage | Documentation |
-| Prompt (verbatim or summarized) | Update `dfd-level0.md`, `dfd-level1.md` and `sequence-tester.md` to match the `v1.0.0` code, with every flow labelled. |
-| What the AI produced | Level 0: F3 adds manifests; trust boundaries now cover injection screening, the dependency check, card data and the enforced budget. Level 1: injection in process 2, the dependency check and card logging in process 5, failure attribution and time limits in process 4, new flows I13 (captured output) and I14 (unapproved package), and the step order. Sequence: the new stops (injection, dependency, budget) and the scans moved before the test run. |
+| Prompt (verbatim or summarized) | Update `dfd-level0.md`, `dfd-level1.md`, `sequence-tester.md` and then `TESTER_ADD.md` to match the `v1.0.0` code, with every flow labelled. |
+| What the AI produced | Level 0: F3 adds manifests; trust boundaries now cover injection screening, the dependency check, card data and the enforced budget. Level 1: injection in process 2, the dependency check and card logging in process 5, failure attribution and time limits in process 4, new flows I13 (captured output) and I14 (unapproved package), and the step order. Sequence: the new stops (injection, dependency, budget) and the scans moved before the test run. ADD: status, guardrail order (7 steps, adding injection and dependency checks), card logging, measured `v1.0.0` and red-team numbers, implementation status. |
 | Verification | Read `pipeline.py` at `b360e5e` for the real step order, which differed from the old diagrams: the Bandit, secret and card-logging scans run before the test run, not after. Script checks: every flowchart arrow is labelled, no Mermaid block has a semicolon, and no diagram still cites `a153704`. Level 0 and Level 1 still balance: F3's new data appears at Level 1 on the flow into process 5. |
 | What changed and why | The brief says diagrams must agree with the code, and these described `a153704`, before Sprint 3. Kept existing flow numbers and added I13 and I14 rather than renumbering. |
-| Outcome | Added to the L9 diagrams PR. `docs/design/TESTER_ADD.md` still describes `a153704`. |
+| Outcome | Added to the L9 diagrams PR. The ADD's test count (about 1,800) is from the last full suite run, 1,814 passed. |
