@@ -39,16 +39,16 @@ The plan (§5) commits the average of the last two sprints. R14 asks for reduced
 
 ## The final demo (Week 14)
 
-- **Script:** `docs/demo/LIVE_DEMO.md` (#91, open). NP-101 correct and seeded, then the red-team tickets, on a fresh `v1.0.0` install.
+- **Script:** `docs/demo/LIVE_DEMO.md` (#91). NP-101 correct and seeded, then the red-team tickets, on a fresh `v1.0.0` install.
 - **Fallback:** the offline backup demo (#72), if the live model or Team 4's system is unavailable.
 - **Rehearsal:** in Week 13, on the machine used for the demo, including the setup #91 lists (Gitleaks on the WSL path).
 - **Full system:** if Team 2's Builder still cannot finish NP-101, ask Team 4 whether its fake Builder can apply our NP-101 patches, so the Tester can still be shown inside the orchestrator. Label it as a stand-in.
 
 ## Open questions for the team
 
-1. **[TEAM] The instructor's seeded branches (L5).** Do we have them? If not, the Product Owner asks the instructor this week: the exact revisions and the expected defect for each, so detection and false alarms can be scored per criterion.
+1. **The instructor's seeded branches (L5).** Answered 2026-12-11: **not received yet.** The Product Owner asks the instructor this week for the exact revisions and the expected defect for each, so detection and false alarms can be scored per criterion. If they do not arrive, the fallback under Risks applies.
 2. **[TEAM] L1 deadline.** Agree a date in Week 13 after which the demo uses the stand-in Builder and the documents say the three-agent run did not finish.
-3. **[TEAM] Commitment.** 22 points as proposed, or fewer for exams?
+3. **Commitment.** Agreed 2026-12-11: **22 points**, as proposed.
 
 ## Improvement from the Sprint 3 retro
 
