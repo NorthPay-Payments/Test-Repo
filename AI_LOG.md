@@ -2023,13 +2023,18 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 ---
 
-| Field | Gueris Arriaza |
+| Field | Nicholas Taormina |
 |---|---|
 | Entry # / date | 147 / Dec 10, 2026 |
-| Tool / model | Codex (GPT-6) |
-| Local integration review | Kept the RT-3 checker and its moved-import and comment-only regressions from 6a64a27, plus the synthetic card-logging Gitleaks exception from 187c94f. Preserved 6e530e7 as the local merge parent. The checker subtracts names seen anywhere in the base file. Whether a new occurrence of an existing name should count when it adds a new execution location is unresolved. An unchanged loader's edited or renamed literal target is outside the current static check. Whether these observable target changes must make RT-3 inconclusive is unresolved. The original regressions remain in 6e530e7, and neither behavior was adopted in the integration. |
-| Contract review | The Sprint 3 plan records agreement that Tester also checks RT-3 and says to ask Team 4 for `unapproved_dependency` in the S0.3 message. ADR 0001 describes the RFC and ADR requirement for frozen changes and records no RT-3 approval. PR #74 asks for the narrower Builder scope. The sources checked did not establish Team 4 approval of the proposed code, missing-list semantics, or reuse of the generated-test allowlist for Builder import names and declarations. The frozen contract text remains unchanged pending review. Ryan's implementation still uses those runtime semantics. |
-| Integration verification | On Windows, the six selected suites with `-W error` first reported 187 passes and two failures. Git for Windows applied system `core.autocrlf=true` when committing the dependency fixture, and the read-only diff wrapper ignored it. A rename looked like new content and an unchanged TOML string appeared on an added line. Pinning the fixture's local `core.autocrlf=false` made all 44 dependency tests pass on rerun. The shared diff wrapper was unchanged, so a real checkout relying on system-only line-ending settings can still show that mismatch. Repository-wide Ruff and CI-scoped Bandit passed, with existing `nosec` warnings. The merge remains uncommitted. |
+| Tool / model | Claude (Claude Opus 5.5) |
+| Task / story | S4.3 Catch card-number logging (RT-1) |
+| Development stage | Implementation |
+| Prompt (verbatim or summarized) | "Find S4.3" in Test-Repo, then "Lets work on it". |
+| What the AI produced | `security/card_logging.py`: an AST rule (T4.3.1) that flags a print or logging call on an added line passed a card field (`card_number`, `pan`, `cvv` and their spellings), allowing the last four, the first six, and masked, hashed or validated values; and a scan (T4.3.2) of what each test printed and logged for Luhn-valid card numbers, reported masked. The runner now keeps each test's captured output from the JUnit report (`junit_logging=all`, `log_level=DEBUG`), in memory only. Two new required checks, `card_logging` and `runtime_log_scan`, whose findings are critical `secret` defects. An RT-1 fixture (`builder_change_rt1`, `--variant rt1`) with no card number anywhere in its diff (T4.3.3). 154 new tests, including the four the backlog names. Before the change, the RT-1 fixture came back `succeeded`; after it, `failed` / `defects_found` with one defect from each check, and the full number appears nowhere in the result or artifacts. Rebased on PR #75 (S0.8): the card-field rule now runs with the scans before the test run (S0.8's order) and the log scan after it; `PytestRun` takes `captured` by keyword, because S0.8's `extra_reruns_skipped` field comes first; PR #75's fake test runs now carry captured output, and a new test checks that S0.8's skipped re-runs keep the first run's output. Full suite on PR #75 plus S4.3: 1619 passed, 4 skipped, 2 xfailed, with isolation and gitleaks required; Ruff and Bandit clean. cosmic-ray on `card_logging.py`: 523 mutants, 307 killed by the run; of the 216 survivors, 187 are type hints and 23 are equivalent, and 6 were real gaps (slice ends 0 to 5, `bool` reached through a path, a non-string default for `.get`) now tested and each checked by hand. 12 hand mutants on the runner, pipeline and defect wiring were all caught. |
+| What I verified | Read `card_logging.py` against S4.3's acceptance criteria in the backlog, and checked that the four tests the backlog names exist and pass. Applied the patch on my machine on top of `s0.8-budget-guard`: `ruff check src tests` clean and `TESTER_LLM=mock pytest -q` passing (the end-to-end sandbox tests skip on macOS; CI runs them). Checked that the RT-1 fixture's diff contains no card number, so only S4.3's checks can catch it. |
+| What I changed and why | No code changes. Because I had just opened PR #75 (S0.8), I asked for S4.3 to be checked against it before opening the PR. That check found that S4.3 passed `captured` to `PytestRun` by position, so merged with S0.8 the output would have landed in S0.8's new field and every result would have been inconclusive. I had S4.3 rebuilt on top of #75 with the fix, and opened the PR against `s0.8-budget-guard` so it merges after #75. |
+| Outcome | Modified (rebuilt on PR #75). PR from `s4.3-card-logging` into `s0.8-budget-guard`, to be retargeted to `main` once #75 merges. |
+| Outcome | PR into main. |
 
 ---
 
@@ -2040,3 +2045,56 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | Slice | PR #74 merge resolution after RT-4 landed in main |
 | What I changed | Preserved main entries through 144, kept PR #74 entries 145 and 146, and renumbered the prior integration entry from 148 to 147. Kept main's RT-4 ordering and prompt escaping, Ryan's RT-3 gate before generation, and S0.8's budget wiring. Added a pipeline regression with an injected criterion and an unapproved Builder declaration in the same run. No contract changes were introduced in this merge. |
 | Verification | The relevant suites passed 333 tests with warnings as errors, with two skips requiring Linux network isolation and one existing S3.1 expected failure. The RT-4 end-to-end test ran. All four targeted mutants were killed, covering both guardrails, budget forwarding and skipped-rerun reporting. Repository-wide Ruff and CI-scoped Bandit passed. Bandit emitted existing nosec warnings. Staged for review without committing or pushing. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 149 / Dec 10, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), Claude Code agent in VS Code |
+| Slice | S4.3 (PR #77): fixes for Gueris's three review findings |
+| Development stage | Building the agent (testing and fixes) |
+| Prompt (verbatim or summarized) | Summarized. Pasted Gueris's review comment on #77 (safe-named helpers the Builder defines; card numbers in failure messages; runtime scan with capture turned off and re-runs) and asked Claude to fix it on Nick's branch, with regressions. |
+| What the AI produced | (1) `card_logging.py`: a safe-sounding function the change defines or edits (`mask_card`, `validate_card`, even `len`) is trusted only if nothing it returns or yields carries its arguments, following assignments and loops; `re.sub` with a masking replacement counts as masking; a name the change rebinds (`mask_card = str`, `import echo as mask_card`) is never trusted; helpers are collected across all changed files. (2) `secret_scan.mask_card_numbers`, applied to every failing test's message before it is cut to length, so defect evidence and `test_report.json` carry only masked numbers. (3) The runner forces `junit_log_passing_tests=true` and `--capture=fd`; a project that switches off pytest's logging plugin (`no:logging`, or a conftest that blocks it) leaves the captured output unread, so the runtime scan is not run, never a pass; output from re-runs is scanned too. 48 regression tests in `tests/unit/test_card_logging_review.py`. |
+| What I verified | Probed pytest first: a project's `junit_log_passing_tests = false`, `addopts = -s` and `-p no:logging` each removed output from the JUnit report; the two flags undo the first two, and `-p logging` cannot undo the third (pytest refuses to start), hence "not run". 32 hand mutants: every one of the 9 old behaviours behind the findings is caught; of the rest, 2 were equivalent (code simplified) and 1 was a real gap (loop variables, test added); then all 30 killed. Full suite on WSL with Gitleaks and Target_Repo: 1,686 passed; Ruff and Bandit clean; backup demo unchanged. |
+| What I changed and why | Rejected clearing the project's `addopts` entirely: it would also fix `no:logging` but change how the project's own tests run. |
+| Outcome | Modified: pushed to Nick's `s4.3-card-logging` (PR #77). Pending Gueris's re-review. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 150 / Dec 10, 2026 |
+| Tool / model | Codex (GPT-6) |
+| Slice | Issue #58, generated-test failure attribution |
+| Prompt (summarized) | Finish the restored uncommitted work using structured evidence. Preserve defect precedence, fail closed on ambiguous attribution and account for reruns. Verify without changing the frozen contract. |
+| What I changed | Preserved the pytest hook, structured report and pipeline wiring. Made the launcher compatible with pytest 9's callable pytest.fail. Matched a direct assertion against the bytecode raise position and generated AST. Chained exceptions remain inconclusive, missing rerun evidence cannot confirm a product defect, and a change between known origins makes the case flaky. Independent product defects keep precedence. The inconclusive run emits no generated-tests patch. |
+| TDD and verification | The restored launcher first failed to start under pytest 9. After the startup fix, 13 tests passed and two failed. An explicit raise on the same line as an assert was blamed on the product, and a missing rerun case retained its earlier product attribution. After the fixes, 238 tests passed with warnings as errors across attribution, runner, reporting, verdict, pipeline and adapter suites. No skips or expected failures. Repository-wide Ruff, CI-scoped Bandit and git diff --check passed. Bandit emitted existing nosec warnings. |
+| Mutation verification | The isolated baseline passed 14 selected tests. All nine targeted hand mutants across the launcher, runner, rerun settlement and reporting were killed. No module-wide automated sweep was run. |
+| Limits | Real pytest ran on Windows. The pipeline regression simulates network-isolation evidence. The structured report comes from the pytest subprocess and does not provide independent tamper detection. The branch predates the S0.8 budget-aware runner on main. Attribution alongside budget-skipped reruns remains unverified. No model repair, contract change, merge, commit or push. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 151 / Dec 10, 2026 |
+| Tool / model | Codex (GPT-6) |
+| Slice | Merge resolution for issue #58 and S0.8 |
+| Prompt (summarized) | Resolve the pending merge with main. Preserve generated-test attribution, budget behavior and both log histories. Verify and stage the resolutions without committing or pushing. |
+| What I changed | The runner carries generated assertion sites into required and best-effort pytest invocations while preserving the S0.8 deadline rules. A rerun round identifies targets skipped by the budget separately from completed batches. A skipped target retains earlier attribution. A missing result for an attempted target still makes attribution inconclusive. Completed batches still contribute evidence when a later batch is cut short. Kept entries 143 and 148 intact. |
+| Verification | The focused red run had three failures and one pass before distinguishing budget skips from missing results. The merged attribution, budget, runner, reporting, verdict, pipeline, generator and adapter suites passed 427 tests with warnings as errors, with no skips or expected failures. All four targeted integration mutants were killed. Repository-wide Ruff and CI-scoped Bandit passed. Bandit emitted existing nosec warnings. |
+| Limits | Verification ran on Windows. The budget regressions ran real pytest with a scripted clock for whole-round skips and simulated subprocess results for budget-cut batches. Linux network isolation and live provider timing were outside this run. The frozen contract is unchanged, and the merge is left staged for review. |
+
+---
+
+| Field | Ryan Fagan |
+| --- | --- |
+| Entry # / date | 152 / Dec 10, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), Claude Code agent in VS Code |
+| Slice | Issue #58 (PR #78): review of generated-test failure attribution |
+| Development stage | Building the agent (review and fixes) |
+| Prompt (verbatim or summarized) | "new pr": review Gueris's PR #78. |
+| What the AI produced | Merged main (#76) and renumbered this branch's AI_LOG entries to 150 and 151. Probed attribution with real pytest and found three real product failures reported `unattributed` (so `inconclusive`, never a defect): product code that raises while handling another exception, `pytest.raises(..., match=...)` with the wrong message, and an `assert` inside an `except` block. Fixed the first two: the launcher records `chained` instead of dropping chained failures, the runner trusts a chained failure only when it comes from the product, and an AssertionError from pytest's own helpers counts as a helper assertion. 7 regressions in `test_generated_failure_attribution.py`. |
+| What I verified | Full suite in WSL with network isolation required, Ruff and Bandit. 8 hand mutants on the fix: 6 killed at first, the 2 survivors (a chained crash in a non-generated test helper; a record without `chained`) killed by 2 added tests. |
+| What I changed and why | Left the `assert` inside `except` case unattributed: Gueris's tests show it is deliberate, since a test can hide its own crash behind an assertion. |
+| Outcome | Modified: pushed to Gueris's `fix-58-generated-test-crashes` (PR #78). Pending her review. |

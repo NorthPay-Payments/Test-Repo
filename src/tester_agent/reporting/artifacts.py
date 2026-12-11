@@ -89,6 +89,9 @@ def write_reports(artifacts_dir: str | Path, run_id: str, task_id: str, *, run, 
         if case.outcome in {"failed", "error", "flaky"}:
             entry["message"] = case.message
             entry["reproduce"] = reproduction_command(case.nodeid)
+        if case.attribution is not None:
+            entry["failure_attribution"] = case.attribution
+            entry["rerun_attributions"] = case.rerun_attributions
         tests.append(entry)
     counts: dict[str, int] = {}
     for case in cases:

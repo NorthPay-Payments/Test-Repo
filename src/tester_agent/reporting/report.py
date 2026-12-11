@@ -168,17 +168,22 @@ def criterion_for(nodeid: str, mapping: Mapping[str, Sequence[str]], message: st
 
 
 def collect_defects(run, mapping: Mapping[str, Sequence[str]], static: Mapping | None,
-                    secrets: Mapping | None, mutation: Mapping | None) -> DefectList:
+                    secrets: Mapping | None, mutation: Mapping | None, *,
+                    card_logging: Mapping | None = None, captured_logs: Mapping | None = None) -> DefectList:
     """Turn one run's results into findings, in a fixed order: failing tests, then Bandit,
-    then secrets. ``run`` is S2.2's ``PytestRun`` (None when the tests did not run);
-    ``static`` and ``secrets`` are the S4.2 and S4.1 results.
+    then secrets, then card data in logs. ``run`` is S2.2's ``PytestRun`` (None when the tests
+    did not run); ``static`` and ``secrets`` are the S4.2 and S4.1 results; ``card_logging`` and
+    ``captured_logs`` are S4.3's (card fields passed to a log call, and card numbers in what
+    the tests printed and logged).
 
-    - A test that failed on every run is a high ``functional`` defect, traced to its criterion.
-    - A flaky test, or one that errored (setup or collection broke, which may be the Tester's
-      fault), is listed apart and never sent to the Builder as a defect.
+    - A stable product failure is a high ``functional`` defect, traced to its criterion.
+    - Flaky tests, execution errors, and generated failures without product attribution
+      are listed apart and never sent to the Builder as defects.
     - Bandit: Low is never a defect. When S4.2 classified the findings against added lines,
       only those marked ``blocking`` are, so code the change did not touch is not blamed on it.
     - Every secret finding is a defect, carrying only the masked value.
+    - Every card-logging finding is a defect: a log call passed a card field (named, with no
+      value) or a card number in the tests' output (masked).
     """
     if mutation is not None:
         # S3.1 defines the mutation result; until then refuse rather than ignore it silently.
@@ -195,7 +200,7 @@ def collect_defects(run, mapping: Mapping[str, Sequence[str]], static: Mapping |
     for case in (run.cases if run is not None else []):
         if case.outcome == "flaky":
             flaky.append(case.nodeid)
-        elif case.outcome == "error":
+        elif case.test_error:
             errored.append(case.nodeid)
         elif case.outcome == "failed":
             add("high", "functional", f"Test fails: {case.nodeid}",
@@ -209,6 +214,13 @@ def collect_defects(run, mapping: Mapping[str, Sequence[str]], static: Mapping |
     for item in (secrets or {}).get("findings", []):
         add(item["severity"], "secret", f"Secret in the change: {item['rule']}", None,
             _location(item.get("file"), item.get("line")), f"masked: {item.get('masked', '[redacted]')}")
+    for item in (card_logging or {}).get("findings", []):
+        add(item["severity"], "secret", f"Card data logged: {item['call']} is passed {item['field']}", None,
+            _location(item.get("file"), item.get("line")),
+            "log at most the last four digits or a masked copy")
+    for item in (captured_logs or {}).get("findings", []):
+        add(item["severity"], "secret", "Card number in the program's output while the tests ran", None, None,
+            f"masked: {item.get('masked', '[redacted]')}, in the output of {item.get('test') or 'a test'}")
     return DefectList(findings, flaky, errored)
 
 
@@ -252,7 +264,9 @@ def build_summary(verdict: str, reasons: Sequence[str], *, run, found: DefectLis
     if found.flaky:
         parts.append(f"Flaky, not defects (re-runs ended differently): {_names(found.flaky)}.")
     if found.errored:
-        parts.append(f"Errored, not defects (setup or collection broke): {_names(found.errored)}.")
+        obscured = any(case.outcome == "failed" and case.test_error for case in cases)
+        reason = "test code, unverified origin, or setup/collection" if obscured else "setup or collection broke"
+        parts.append(f"Errored, not defects ({reason}): {_names(found.errored)}.")
     measured = coverage is not None and not math.isnan(coverage)
     parts.append(f"Changed-line coverage {_percent(coverage) if measured else 'not measured'}.")
     by_category: dict[str, int] = {}

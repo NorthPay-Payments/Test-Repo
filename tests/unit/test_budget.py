@@ -359,14 +359,20 @@ def scripted_time(monkeypatch):
     return install
 
 
-def test_best_effort_checks_are_skipped_first(project, scripted_time):
+@pytest.mark.parametrize(("test_body", "attribution"), [
+    (TESTS, "behavior_assertion"),
+    (TESTS.replace("assert add(1, 1) == 3", "().get('id')"), "test_code"),
+])
+def test_best_effort_checks_are_skipped_first(project, scripted_time, test_body, attribution):
     """The first run and the first re-run are required and run; when the slowest re-run no
     longer fits, the extra re-runs are skipped and counted, never the required ones."""
     b = scripted_time(20.0, 35.0)  # after both: 0 s left, so the extra re-run cannot fit
+    (project / "tests" / "test_app.py").write_text(test_body, encoding="utf-8")
     with Sandbox(project, allow_unisolated=True) as box:
-        run = run_tests(box, flaky_reruns=2, timeout=120, budget=b)
+        run = run_tests(box, flaky_reruns=2, timeout=120, budget=b, generated={"tests/test_app.py": test_body})
     bad = next(c for c in run.cases if c.nodeid == BAD)
     assert (bad.outcome, bad.reruns) == ("failed", ["failed"])
+    assert (bad.attribution, bad.rerun_attributions) == (attribution, [attribution])
     assert run.extra_reruns_skipped == 1 and run.coverage is not None
 
 
@@ -386,17 +392,17 @@ def runs(monkeypatch, project):
     clock, calls, script = Clock(0.0), [], []
 
     def fake(sandbox, *, targets=None, coverage=True, timeout):
-        seconds, outcome = script.pop(0)
+        seconds, outcome, *origin = script.pop(0)
         calls.append({"targets": targets, "coverage": coverage, "timeout": timeout})
         clock.now += seconds
         if outcome is None:
             return PytestRun(["pytest"], CommandResult(["pytest"], None, "", "", seconds, timed_out=True), [], None)
-        cases = [TestCase(BAD, outcome, "", "tests/test_app.py", 9)]
+        cases = [TestCase(BAD, outcome, "", "tests/test_app.py", 9, attribution=origin[0] if origin else None)]
         if targets is None:
             cases.insert(0, TestCase(OK, "passed", "", "tests/test_app.py", 5))
         code = 1 if outcome == "failed" else 0
         return PytestRun(["pytest"], CommandResult(["pytest"], code, "", "", seconds), cases,
-                         {"files": {}} if coverage else None)
+                         {"files": {}} if coverage else None, captured=[(cases[0].nodeid, f"run {len(calls)}")])
 
     def install(*steps):
         script.extend(steps)
@@ -448,17 +454,28 @@ def test_a_free_round_predicts_nothing(runs):
 
 
 def test_a_best_effort_round_cut_short_by_the_budget_is_skipped(runs):
-    clock, box, calls = runs((1, "failed"), (1, "failed"), (1, None))
+    clock, box, calls = runs((1, "failed", "behavior_assertion"), (1, "failed", "behavior_assertion"), (1, None))
     run = run_tests(box, flaky_reruns=2, timeout=120, budget=_budget_on(clock))
     assert calls[2]["timeout"] == 53 and run.extra_reruns_skipped == 1
     assert (_bad(run).outcome, _bad(run).reruns) == ("failed", ["failed"])
+    assert _bad(run).attribution == "behavior_assertion"
+
+
+def test_skipped_rounds_keep_the_first_runs_captured_output(runs):
+    """S4.3 scans what the tests printed and logged in the first run and in each re-run that
+    ran (review of #77); S0.8's skipped re-runs never replace it or lose it."""
+    clock, box, _ = runs((1, "failed"), (1, "failed"), (1, None))
+    run = run_tests(box, flaky_reruns=2, timeout=120, budget=_budget_on(clock))
+    assert run.extra_reruns_skipped == 1
+    assert run.captured == [(OK, "run 1"), ("tests/test_app.py::test_bad", "run 2")]
 
 
 def test_a_best_effort_round_that_times_out_on_its_own_limit_is_not_a_skip(runs):
-    clock, box, calls = runs((1, "failed"), (1, "failed"), (10, None))
+    clock, box, calls = runs((1, "failed", "behavior_assertion"), (1, "failed", "behavior_assertion"), (10, None))
     run = run_tests(box, flaky_reruns=2, timeout=10, budget=_budget_on(clock))
     assert calls[2]["timeout"] == 10 and run.extra_reruns_skipped == 0
     assert _bad(run).reruns == ["failed"]  # no evidence from that round, as without a budget
+    assert _bad(run).attribution == "unattributed"
 
 
 def test_a_required_rerun_cut_short_by_the_budget_raises(runs):
@@ -525,7 +542,7 @@ def _sandbox_returns(monkeypatch, cases, *, skipped=0, then=None):
     made = [TestCase(n, o, "AssertionError: boom" if o != "passed" else "", n.split("::")[0], 3) for n, o in cases]
     code = 1 if any(c.outcome != "passed" for c in made) else 0
     run = PytestRun(["pytest"], CommandResult(["pytest"], code, "", "", 0.1), made, ALL_LINES,
-                    extra_reruns_skipped=skipped)
+                    extra_reruns_skipped=skipped, captured=[])
     seen = {}
 
     def fake(repo, files, write_roots, config, support=None, *, budget=None):
@@ -639,7 +656,7 @@ def test_a_test_run_the_budget_cuts_short_is_budget_exceeded(env, monkeypatch):
     assert result.status == "failed" and [(e.code, e.message) for e in result.errors] == [
         ("budget_exceeded", "the test run did not finish within the 120 s budget")]
     assert result.outputs.tests_run == 0 and result.metrics.iterations == 1
-    assert "Bandit and changed-line secret scanning ran" in result.outputs.summary
+    assert "Bandit, changed-line secret scanning and the card-logging rule ran" in result.outputs.summary
 
 
 def test_a_repair_that_would_pass_the_token_budget_is_not_made(env, model, monkeypatch):

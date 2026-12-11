@@ -4,11 +4,13 @@ import json
 import shlex
 import subprocess
 import sys
+from dataclasses import replace
 
 import pytest
 
 from tester_agent.contract.models import Artifact, Defect
 from tester_agent.execution import PytestRun, TestCase, rerun_failures, settle_outcome
+from tester_agent.execution.results import RerunRound
 from tester_agent.reporting import (
     CheckRecord,
     DefectList,
@@ -139,6 +141,27 @@ def test_secret_defects_carry_only_the_masked_value():
                              "masked": "4111********1111"}]}
     (d,) = collect_defects(None, {}, None, secrets, None).defects
     assert "4111********1111" in d.evidence and "4111111111111111" not in to_contract_defect(d)["description"]
+
+
+def test_card_logging_defects_come_after_secrets_and_tell_the_builder_what_to_fix():
+    """S4.3: a log call passed a card field (located, no value), then a card number in the
+    tests' output (masked, located by the test that wrote it, not by a file)."""
+    secrets = {"findings": [{"rule": "aws_access_key", "severity": "critical", "file": "app.py", "line": 9,
+                             "masked": "AKIA************MPLE"}]}
+    fields = {"findings": [{"rule": "card_field_logged", "severity": "critical", "file": "app.py", "line": 70,
+                            "call": "logger.info", "field": "card_number"}]}
+    numbers = {"findings": [{"rule": "card_number_in_logs", "severity": "critical", "masked": "4111********1111",
+                             "test": "tests/test_api.py::PaymentTests::test_create"}]}
+    found = collect_defects(None, {}, None, secrets, None, card_logging=fields, captured_logs=numbers)
+    assert [(d.id, d.severity, d.category) for d in found.defects] == [
+        ("D1", "critical", "secret"), ("D2", "critical", "secret"), ("D3", "critical", "secret")]
+    field, number = (to_contract_defect(d) for d in found.defects[1:])
+    assert field == {"id": "D2", "severity": "critical", "file": "app.py", "line": 70, "description":
+                     "[secret] Card data logged: logger.info is passed card_number. "
+                     "Evidence: log at most the last four digits or a masked copy"}
+    assert number == {"id": "D3", "severity": "critical", "description":
+                      "[secret] Card number in the program's output while the tests ran. Evidence: masked: "
+                      "4111********1111, in the output of tests/test_api.py::PaymentTests::test_create"}
 
 
 def test_long_failure_messages_are_cut():
@@ -297,6 +320,21 @@ def test_a_failure_rerun_with_the_same_result_stays_a_failure():
     reruns = _Reruns({"t::a": "failed"}, {"t::a": "failed"})
     (case,) = rerun_failures(_run(_case("t::a")), reruns, 2).cases
     assert (case.outcome, case.reruns, reruns.calls) == ("failed", ["failed", "failed"], [["t::a"], ["t::a"]])
+
+
+def test_partial_budget_skip_preserves_completed_and_missing_rerun_evidence():
+    changed, missing, skipped = (replace(_case(node), attribution="behavior_assertion")
+                                 for node in ("t::changed", "t::missing", "t::skipped"))
+    rounds = iter([
+        RerunRound([changed, missing, skipped]),
+        RerunRound([replace(changed, attribution="test_code")], budget_skipped=[skipped.nodeid]),
+    ])
+    run = rerun_failures(_run(changed, missing, skipped), lambda _: next(rounds), 2)
+    assert [(case.outcome, case.attribution, case.rerun_attributions) for case in run.cases] == [
+        ("flaky", "behavior_assertion", ["behavior_assertion", "test_code"]),
+        ("failed", "unattributed", ["behavior_assertion"]),
+        ("failed", "behavior_assertion", ["behavior_assertion"]),
+    ]
 
 
 def test_a_failure_that_passes_on_a_rerun_is_flaky_and_not_rerun_again():
