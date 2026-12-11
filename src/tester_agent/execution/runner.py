@@ -294,8 +294,9 @@ def _failure_attribution(record: object, generated: _AssertionSites, root: Path)
         return UNATTRIBUTED
     origin, line = record.get("file"), record.get("line")
     assertion, helper = record.get("assertion"), record.get("helper_assertion")
+    chained = record.get("chained")
     if (not isinstance(origin, str) or type(line) is not int or line < 1
-            or type(assertion) is not bool or type(helper) is not bool):
+            or type(assertion) is not bool or type(helper) is not bool or type(chained) is not bool):
         return UNATTRIBUTED
     path = PurePosixPath(origin)
     if (path.as_posix() != origin or ".." in path.parts or path.suffix != ".py"
@@ -307,6 +308,8 @@ def _failure_attribution(record: object, generated: _AssertionSites, root: Path)
     except (OSError, RuntimeError, ValueError):
         return UNATTRIBUTED
     if origin in generated:
+        if chained:
+            return UNATTRIBUTED
         column = record.get("column")
         if helper or (assertion and type(column) is int and (line, column) in generated[origin]):
             return BEHAVIOR_ASSERTION
@@ -314,7 +317,7 @@ def _failure_attribution(record: object, generated: _AssertionSites, root: Path)
             return UNATTRIBUTED
         return TEST_CODE
     if _is_test(path):
-        return UNATTRIBUTED if assertion or helper else TEST_CODE
+        return UNATTRIBUTED if assertion or helper or chained else TEST_CODE
     return PRODUCT_EXCEPTION
 
 

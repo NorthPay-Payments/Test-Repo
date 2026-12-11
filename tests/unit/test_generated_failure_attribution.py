@@ -66,6 +66,69 @@ def test_real_product_failures_still_produce_defects(run_generated, source, attr
     assert found.errored == []
 
 
+@pytest.mark.parametrize(("app", "source", "attribution"), [
+    # The product wraps one error in another: still the product's own exception.
+    (("def wrapped():\n    try:\n        {}['k']\n    except KeyError:\n"
+      "        raise ValueError('wrapped')\n"),
+     "from app import wrapped\n\ndef test_generated():\n    wrapped()\n", "product_exception"),
+    (("def wrapped():\n    try:\n        {}['k']\n    except KeyError as error:\n"
+      "        raise ValueError('wrapped') from error\n"),
+     "from app import wrapped\n\ndef test_generated():\n    wrapped()\n", "product_exception"),
+    # pytest.raises checks the message itself: a wrong message is a failed check on the product.
+    ("def wrong():\n    raise ValueError('wrong message')\n",
+     ("import pytest\nfrom app import wrong\n\ndef test_generated():\n"
+      "    with pytest.raises(ValueError, match='expected'):\n        wrong()\n"), "behavior_assertion"),
+])
+def test_review_product_failures_still_produce_defects(run_generated, tmp_path, app, source, attribution):
+    """Ryan's review of #78: these were unattributed, so a real product failure was inconclusive."""
+    (tmp_path / "app.py").write_text(app, encoding="utf-8")
+    run = run_generated(source)
+
+    case, = run.cases
+    assert case.attribution == attribution
+    defect, = collect_defects(run, {GENERATED: ["AC1"]}, None, None, None).defects
+    assert defect.category == "functional"
+
+
+@pytest.mark.parametrize("source", [
+    # The test's own crash, caught and replaced by a test-code error: still not the product's.
+    ("def test_generated():\n    try:\n        ().get('id')\n"
+     "    except AttributeError:\n        {}['missing']\n"),
+    # An assertion raised while handling an exception stays unattributed (it may hide a crash).
+    ("from app import call\n\ndef test_generated():\n    try:\n        call().get('id')\n"
+     "    except AttributeError:\n        assert call()[0] == 422\n"),
+])
+def test_review_chained_failures_in_test_code_stay_unattributed(run_generated, source):
+    case, = run_generated(source).cases
+    assert case.attribution == "unattributed"
+
+
+def test_review_chained_crash_in_a_test_helper_stays_unattributed(run_generated, tmp_path):
+    (tmp_path / "tests").mkdir(exist_ok=True)
+    (tmp_path / "tests" / "helpers.py").write_text(
+        "def check(value):\n    try:\n        value.get('id')\n    except AttributeError:\n"
+        "        {}['missing']\n", encoding="utf-8")
+    run = run_generated("import sys\nsys.path.insert(0, 'tests')\nfrom helpers import check\n\n"
+                        "def test_generated():\n    check(())\n")
+    case, = run.cases
+    assert case.attribution == "unattributed"
+
+
+@pytest.mark.parametrize(("extra", "attribution"), [
+    ({"chained": False}, "behavior_assertion"),  # a complete record is trusted
+    ({}, "unattributed"),                         # the chained field missing
+    ({"chained": 0}, "unattributed"),             # not a bool
+])
+def test_review_evidence_must_say_whether_it_was_chained(run_generated, monkeypatch, extra, attribution):
+    record = {"file": GENERATED, "line": 2, "column": 4, "assertion": True, "helper_assertion": False, **extra}
+    read_json = runner._read_json
+    monkeypatch.setattr(runner, "_read_json", lambda path: (
+        {f"{GENERATED}::test_generated": record} if path.name == "failure-attribution.json" else read_json(path)
+    ))
+    case, = run_generated("def test_generated():\n    assert False\n").cases
+    assert case.attribution == attribution
+
+
 @pytest.mark.parametrize("evidence", [None, {"tests/test_generated.py::test_generated": {"file": "../app.py"}}])
 def test_missing_or_malformed_evidence_is_inconclusive(run_generated, monkeypatch, evidence):
     read_json = runner._read_json
