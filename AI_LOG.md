@@ -2376,6 +2376,20 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
+| Entry # / date | 171 / Dec 11, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code agent |
+| Task / story | Sprint 4 planning draft; project plan and backlog status after Sprint 3 |
+| Development stage | Project planning |
+| Prompt (verbatim or summarized) | Summarized. Asked what was left for the team, then: draft the Sprint 4 plan (L2, L5 and what is left of L1 and L9), update the project plan's Sprint 3 and Sprint 4 rows to match the review, and mark the L-items done or waiting in the backlog. |
+| What the AI produced | `docs/sprints/sprint-4/planning.md` (22 points proposed, 8 already done; what is left of each item; demo plan; open questions); the Sprint 3 and Sprint 4 rows in `PROJECT_PLAN.md` §4 and a change-log line; a status column for L1 to L9 in `BACKLOG.md`. |
+| Verification | Points and states checked against `sprint-3/review.md`, `docs/sprints/README.md` and the merged pull requests (#64 to #89); searched the code for the NP-102 duplicate-payment rule and found nothing, so L2 is not marked done; Team 4's latest real run read from Govern-Repo `c5cdb65`. |
+| What changed and why | The first draft marked L2 done; corrected after the search above. Owners, the commitment and the L5 question are left for the team, marked [TEAM]. |
+| Outcome | Draft for Sprint 4 planning. Entry 170 is reserved by #91. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
 | Entry # / date | 172 / Dec 11, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code agent |
 | Task / story | L2: NP-102's intermittent duplicate payment goes to human review |

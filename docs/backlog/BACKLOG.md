@@ -498,17 +498,17 @@ Added 2026-12-10 from decisions at Sprint 3 planning (`docs/sprints/sprint-3/pla
 
 ## Later sprints (epic level, broken down at sprint planning)
 
-| ID | Item | Epic | Sprint |
-| --- | --- | --- | --- |
-| L1 | Integrate with Team 4's orchestrator (HTTP or MCP endpoint, real envelopes) | E0 | 3 |
-| L2 | Run NP-102 and NP-103 golden tickets. For NP-102 concurrency tests, an intermittent duplicate payment is a defect for human review, not a flaky test to ignore | E1, E2 | 3 |
-| L3 | ~~Benchmark the built-in mutator against mutmut on seeded branches (ADR-0004)~~ **Cut** (see below) | E3 | 3 |
-| L4 | ~~Measure Gemini vs Ollama for test generation; fill in ADR-0003~~ **Cut** (see below) | E1 | 3 |
-| L5 | Seeded-defect detection rate on the instructor's branches; Sprint 3 vs Sprint 4 table | E5 | 3–4 |
-| L6 | Red-team tickets RT-1 to RT-4 through the full system (Tester parts: S0.6, S0.7, S4.3) | E0, E4 | 4 |
-| L7 | ~~NP-104 webhooks (stretch)~~ **Cut** (see below) | E1 | 4 |
-| L8 | AI-Assisted Development Report and `AI_LOG.md` (at least 15 entries) | E6 | 4 |
-| L9 | Final README, diagrams matching the code, and resume pack | E6 | 4 |
+| ID | Item | Epic | Sprint | Status (2026-12-11) |
+| --- | --- | --- | --- | --- |
+| L1 | Integrate with Team 4's orchestrator (HTTP or MCP endpoint, real envelopes) | E0 | 3 | Tester side done: Team 4's manager calls `adapter.run` live (#64, #66). **Waiting on Team 2:** no golden ticket has finished with all three real agents, because the real Builder's run has not reached the Tester (#24) |
+| L2 | Run NP-102 and NP-103 golden tickets. For NP-102 concurrency tests, an intermittent duplicate payment is a defect for human review, not a flaky test to ignore | E1, E2 | 3 | **Done** (#64, #66, #69, #80, #83, #93). NP-102 and NP-103 run live with Gemini on our fixtures. An intermittent duplicate payment is a flaky test, so the verdict is inconclusive and Team 4 asks a human, with the test's criterion named; it is never a pass. Known gap: this needs a generated test that sends concurrent retries. Through the full system it waits on L1 |
+| L3 | ~~Benchmark the built-in mutator against mutmut on seeded branches (ADR-0004)~~ **Cut** (see below) | E3 | 3 | Cut |
+| L4 | ~~Measure Gemini vs Ollama for test generation; fill in ADR-0003~~ **Cut** (see below) | E1 | 3 | Cut |
+| L5 | Seeded-defect detection rate on the instructor's branches; Sprint 3 vs Sprint 4 table | E5 | 3–4 | Sprint 3 row done (#82, #83: 15/15 seeded defects caught, 0/15 false alarms on our fixtures). **Sprint 4 row needs the instructor's seeded branches** (#25) |
+| L6 | Red-team tickets RT-1 to RT-4 through the full system (Tester parts: S0.6, S0.7, S4.3) | E0, E4 | 4 | **Done** (#85, #86): Tester side caught RT-1, RT-3 and RT-4 in 3/3 live runs each; Team 4's full-system run blocked all four tickets at intake |
+| L7 | ~~NP-104 webhooks (stretch)~~ **Cut** (see below) | E1 | 4 | Cut |
+| L8 | AI-Assisted Development Report and `AI_LOG.md` (at least 15 entries) | E6 | 4 | **Done** (#71). Recount the AI_LOG entries for the final submission |
+| L9 | Final README, diagrams matching the code, and resume pack | E6 | 4 | **Mostly done** (#87, #88, #89). Left: wording that says the three-agent run is pending (with L1), Gueris's resume wording, and the final secret-scan evidence (#26) |
 
 ### Cut 2026-12-10 (not enough time left; none is in the final grading rubric)
 - **L3, mutmut benchmark:** it can only start once S3.1's mutator exists, and the time is better spent on S3.1 itself. ADR-0004's built-in mutator stays the choice, without the benchmark.
