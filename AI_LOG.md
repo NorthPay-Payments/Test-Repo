@@ -2237,3 +2237,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | Verification | Codex ran the existing summarizer on both JSONL files and independently checked all 60 run keys, verdicts, error codes and criterion matches. v5 had 15/15 detections and 0/15 false alarms. v4 had 15/15 detections and 6/15 false alarms. |
 | What changed and why | Used v5 as the Sprint 3 baseline and kept v4 as historical prompt evidence. Recorded the limits of the run-time commit provenance and the separate instructor cohort. |
 | Outcome | Documentation updated in the working tree. No model calls were made. Instructor-branch evaluation and Sprint 4 measurements are pending. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 164 / Dec 10, 2026 |
+| Tool, model, mode | Codex (GPT-6), workspace agent |
+| Task / story | L6 Tester-side red-team verification |
+| Development stage | Verification and documentation |
+| Prompt (verbatim or summarized) | Review prior L6 evidence, run existing RT-1, RT-3 and RT-4 tests with warnings as errors, fix Tester failures if present, and record the remaining Team 4 checks. |
+| What the AI produced | Offline verification notes in the evaluation report and updated coverage descriptions in the golden-ticket README. |
+| Verification | Checked all 12 historical result rows. The mock-model suite with warnings treated as errors passed 321 tests, with two POSIX-only filename cases and the isolated RT-1 contract case skipped on Windows. |
+| What changed and why | Documented the existing static and captured-output evidence for RT-1 and the pre-model guardrails for RT-3 and RT-4. No Tester code or tests changed because the executed checks passed. |
+| Outcome | Local evidence recorded; the Linux-only checks were then confirmed on WSL2 (324 passed, see the report). Team 4's full workflow remains pending. No paid model calls were made. |
