@@ -2472,4 +2472,20 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What the AI produced | Two Claude Docs (outside the repo). A team script: a run of show for all 21 slides that fits 45 minutes (Ryan 17:00, me 13:25, Gueris 12:05, 2:30 for questions), each presenter's words with hand-off lines, the demo fallback from `docs/demo/LIVE_DEMO.md`, and time checkpoints with what to cut if late. My own script: my parts on slides 2 to 4, 8, 14 to 16 and 21, each with the cue before it, "If asked" notes, and a table of questions I'm likely to get. Then a simpler version of my spoken lines: short sentences, one idea each, details moved into the notes, hand-off lines unchanged so the team's cues still work. |
 | What I verified | Claude checked the code-walkthrough cues against the source (`TesterAgent.run` line 99, `repair_gate` line 84, `decide_verdict` line 76, `find_injection` line 32, `unapproved_packages` line 57) and each spoken number against the slides and the repo. That check found that `find_injection` only matches the known RT-4 wordings, so the script says it would miss a paraphrase instead of overclaiming. Read my parts aloud with a timer: 14 minutes. |
 | What I changed and why | Simplified this version because the first one read like written prose, not speech. Reworded my agenda lines in my own voice |
-| Outcome | Modified. Shared the team script with Ryan and Gueris. |
+| Outcome | Modified. Shared the team script with Ryan and Gueris. | 
+
+
+
+---
+
+| Field | Nicholas Taormina |
+|---|---|
+| Entry # / date | 178 / Dec 11, 2026 |
+| Tool / model | Claude (Claude Opus 5.5) |
+| Task / story | Final product backlog (`docs/backlog/BACKLOG.md`) |
+| Development stage | Documentation |
+| Prompt (verbatim or summarized) | Linked BACKLOG.md on `main`: "This is the current backlog, in which it states it is still a draft. Create the final version of the backlog". |
+| What the AI produced | The final BACKLOG.md: status set to final; a final status table (every story and epic-level item with points, sprint, owner, status and PRs; 90 points done); a status line under every story; each sprint's result; Sprint 4's commitment; an outcome per epic; the open questions as Product Owner decisions; a list of tests not written or not run; and a dated revision history. Built as scripted edits to the draft, each required to match exactly once, so no criterion or task table was dropped. |
+| What I verified | Claude took each status, owner and PR from the four sprint reviews and the 2026-12-11 board export, and checked that the done points add up to the velocity table (17 + 37 + 17 + 19 = 90). It checked every table's column count and searched `tests/` for all 136 test names: 124 exist; the 12 missing belong to S3.1, S3.2, S0.9 and one S0.5 test whose rule `test_not_run_checks_are_never_reported_as_passed` covers. Full suite on `main`: 1,816 passed, 3 skipped, 1 xfailed. |
+| What I changed and why | Claude's first pass changed L2's points instead of its sprint column, because a pattern matched the new table first; caught on rereading and fixed before delivery. The security epic's outcome was narrowed, because the static rule caught the live RT-1 runs, not the run-time log scan. |
+| Outcome | Accepted. PR from `docs/backlog-final` into `main`. |
