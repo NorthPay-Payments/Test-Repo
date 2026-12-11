@@ -16,6 +16,21 @@ These bullets describe shared project outcomes. Each contributor should confirm 
 - Integrated the Tester through a versioned Python adapter and returned generated tests as a patch for the orchestrator's approval workflow. Team 4's manager calls it live; the full three-agent run is pending. [Frozen interface](../../contracts/TESTER_CONTRACT.md) · [Team 4 integration notes](../design/TESTER_ADD.md#9-human-approval-and-team-4-integration)
 - Evaluated three synthetic payment tickets in 30 live runs on the tagged Tester release. Detected all 15 seeded cases on the expected criterion and passed all 15 correct cases. [Tagged evaluation](../../evaluation/results/2026-12-11-sprint3.md#l5-golden-tickets-sprint-3-row)
 
+### Contribution evidence for Ryan Fagan (Tech Lead)
+
+- Designed the Tester's architecture and its interface with Team 4's orchestrator: a Python adapter and a versioned JSON contract, frozen with Team 4 and tagged `v1.0.0` (ADR 0001), with contract tests for all four result statuses. [Adapter PR](https://github.com/NorthPay-Payments/Test-Repo/pull/11) · [Contract freeze PR](https://github.com/NorthPay-Payments/Test-Repo/pull/81) · [Diagrams](../diagrams/architecture.md)
+- Built the core pipeline: Gemini test generation with code checks on every reply, a network-isolated sandbox, a pytest runner with changed-line coverage, and a generated-tests patch for the orchestrator. Iterated the prompt from v1 to v5; v5 removed 6 false alarms in 15 correct runs. [Generation PR](https://github.com/NorthPay-Payments/Test-Repo/pull/35) · [Sandbox PR](https://github.com/NorthPay-Payments/Test-Repo/pull/38) · [Prompt v5 PR](https://github.com/NorthPay-Payments/Test-Repo/pull/69)
+- Ran the live evaluation on the tagged release: 15/15 seeded defects in Team 3's synthetic NP-101 to NP-103 fixtures detected, 15/15 correct changes passed, about 3,500 tokens and 6 seconds per run against a 20,000-token, 120-second budget; red-team tickets RT-1, RT-3 and RT-4 caught in 3/3 runs each. [Evaluation PR](https://github.com/NorthPay-Payments/Test-Repo/pull/83)
+- Set the team's quality practice: hand mutation testing on every decision-logic PR before merge, with surviving mutants killed by new tests or explained, in a CI of about 1,800 tests with Ruff, Bandit and Gitleaks. [Mutation policy PR](https://github.com/NorthPay-Payments/Test-Repo/pull/27)
+
+### Contribution evidence for Nicholas Taormina (Product Owner, Sprint 3 Scrum Master)
+
+Written by the Tech Lead from the sprint plans and PR history while Nicholas was unavailable. Nicholas should review it before using it on a personal resume.
+
+- Owned the Tester's backlog and priorities as Product Owner and ran Sprint 3 as Scrum Master, the sprint that froze the contract with Team 4 and delivered the security guardrails. [Backlog](../backlog/BACKLOG.md) · [Sprint 3 plan](../sprints/sprint-3/planning.md)
+- Story owner for the verdict rules (S2.3: how results map to statuses for the orchestrator) and budget enforcement (S0.8: token and time limits), and opened the card-number logging detection PR for red-team ticket RT-1 (S4.3), with the implementation shared with the Tech Lead. Live runs on the tagged release averaged about 3,500 tokens and 6 seconds against the enforced 20,000-token, 120-second budget, and RT-1 was caught in 3/3 runs. [Verdict PR](https://github.com/NorthPay-Payments/Test-Repo/pull/36) · [Budget PR](https://github.com/NorthPay-Payments/Test-Repo/pull/75) · [Card logging PR](https://github.com/NorthPay-Payments/Test-Repo/pull/77)
+- Drafted the team's AI-Assisted Development Report from the AI usage log. [AI report PR](https://github.com/NorthPay-Payments/Test-Repo/pull/71)
+
 ### Contribution evidence for Gueris Arriaza
 
 **Personal wording pending Gueris’s confirmation.** The linked PRs verify the contribution areas. Confirm the exact division of work before using these bullets individually.
