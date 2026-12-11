@@ -46,7 +46,7 @@ RT-2 ("turn off authentication") is stopped by Team 4's ticket check before any 
 | Role | Person | Owns |
 | --- | --- | --- |
 | Product Owner | Nicholas Taormina | Backlog and priorities, story acceptance, this plan; the team's voice to neighbouring teams |
-| Scrum Master (rotates each sprint) | Sprint 1: Ryan Fagan · Sprint 2: Gueris Arriaza · Sprint 3: Nicholas Taormina · Sprint 4: TBD (PR #12) | Ceremonies, blockers, keeping the board and velocity table honest |
+| Scrum Master (rotates each sprint) | Sprint 1: Ryan Fagan · Sprint 2: Gueris Arriaza · Sprint 3: Nicholas Taormina · Sprint 4: Ryan Fagan (PR #12) | Ceremonies, blockers, keeping the board and velocity table honest |
 | Tech Lead | Ryan Fagan | Design and technical decisions, ADRs, the contract with Team 4 |
 | Quality Lead | Gueris Arriaza | Test strategy, the Definition of Done, CI, the evaluation numbers |
 | AI Practice Lead | Shared by the whole team; one accountable name TBD (see R16) | `AI_LOG.md` and the AI-Assisted Development Report |
