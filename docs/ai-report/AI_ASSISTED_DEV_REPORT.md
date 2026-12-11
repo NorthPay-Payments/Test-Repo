@@ -2,7 +2,7 @@
 
 **CSCI-665 capstone, Section 9.** Team 3: Ryan Fagan (Tech Lead), Nicholas Taormina (Product Owner; Scrum Master, Sprint 3), Gueris Arriaza (Quality Lead; Scrum Master, Sprint 2).
 
-**Status: draft for team review.** Drafted on 2026-12-10 with Claude Code from [`AI_LOG.md`](../../AI_LOG.md) (161 entries, numbered 1–168 at the last update, 2026-12-11). Every number below comes from the log, the repository or GitHub, and says where it comes from. Lines marked **[TEAM]** need a teammate's own words or numbers before submission.
+**Status: draft for team review.** Drafted on 2026-12-10 with Claude Code from [`AI_LOG.md`](../../AI_LOG.md) (161 entries, numbered 1–168 at the last update, 2026-12-11). Every number below comes from the log, the repository or GitHub, and says where it comes from.
 
 This report is about AI as our **tool**: how we used assistants to plan, design, build, test and document. The model inside the Tester at run time (Gemini) is part of the architecture and is covered in [the Tester's ADD section](../design/TESTER_ADD.md#runtime-ai-design); it appears here only where it taught us something about using AI.
 
@@ -10,7 +10,7 @@ This report is about AI as our **tool**: how we used assistants to plan, design,
 
 | Tool and model | Mode | Who | Used for | Why we chose it |
 | --- | --- | --- | --- | --- |
-| Claude Code (Claude Opus 5.5) | VS Code extension, agent mode: reads the repo, runs commands, edits files, uses `gh` | Ryan | Most implementation, reviews of teammates' PRs, mutation runs, integration with Team 4, planning drafts, these documents | Works inside the repository, so it can run the tests and tools it writes against, not just suggest code. Plan: Claude **[RYAN: Pro / Max / Team]**. |
+| Claude Code (Claude Opus 5.5) | VS Code extension, agent mode: reads the repo, runs commands, edits files, uses `gh` | Ryan | Most implementation, reviews of teammates' PRs, mutation runs, integration with Team 4, planning drafts, these documents | Works inside the repository, so it can run the tests and tools it writes against, not just suggest code. Plan: Claude Pro. |
 | Claude (Opus 5.5) | Chat assistant with a code workspace | Nicholas | Repository skeleton, project plan, S2.3 verdict rules (walked through step by step), S0.8 budget guard, S4.3 card-number logging, PR descriptions | Pro plan. It is the model I currently use, and I personally believe it is the best model on the market. As Product Owner, I worked mostly in chat: I could attach the brief and teammates' drafts, get Markdown ready to paste into GitHub, and have a story walked through step by step. Its workspace clones our public repository and runs the suite, Ruff, Bandit and cosmic-ray itself, then hands back a patch that I apply, check and push. |
 | ChatGPT (GPT-6.2) | Chat assistant | Gueris | Step-by-step TDD guidance (S0.5), Scrum planning, independent reviews of finished code and diagrams | ChatGPT Plus. Useful for step-by-step guidance, planning and reviewing code and diagrams. |
 | Codex (GPT-6) | Coding assistant and workspace agent | Gueris | Secret scanner (S4.1), Bandit wrapper (S4.2), S1.1 criteria parsing, diagram refreshes, NP-101 fixtures | Works in the repository to inspect files, make changes and run checks. |
