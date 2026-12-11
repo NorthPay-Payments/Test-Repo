@@ -2343,3 +2343,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | Verification | Compared the pipeline and budget code with the diagrams, checked the open L6 and L8 PRs, validated the NP-101 envelope offline, parsed all five Mermaid diagrams, checked DFD flows F1 through F8 and verified 60 repository-relative links. |
 | What changed and why | Documented the implemented criteria and dependency screens, budget enforcement and static and runtime card-logging checks. Used the tagged synthetic evaluation as the Sprint 3 reference and kept instructor, Sprint 4 and whole-workflow evidence pending. |
 | Outcome | Tester-side documentation prepared for review. The original brief was unavailable, so the final resume-pack format and personal attribution still need confirmation. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 169 / Dec 11, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code agent |
+| Task / story | Sprint 3 review, retrospective template and velocity chart |
+| Development stage | Project planning |
+| Prompt (verbatim or summarized) | After listing what the brief still needs for Week 14, asked for a recommendation, then had Claude Code draft the Sprint 3 review and a velocity chart, and a retrospective the team fills in. |
+| What the AI produced | `docs/sprints/sprint-3/review.md` (stories, points, work outside the plan, exit criteria, measurements, carry-forward), `retro.md` (blank start / stop / continue with suggested topics) and a Mermaid bar chart of completed points in `docs/sprints/README.md`. |
+| Verification | Points and owners checked against `sprint-3/planning.md`; pull requests and merge times from `gh pr list`; measurements from the Sprint 3 evaluation report; links checked by script. |
+| What changed and why | Left the demo, feedback and retrospective answers blank for the team instead of inventing them. Charted only completed points, because Sprint 2's commitment was never recorded. |
+| Outcome | Draft for the Scrum Master to edit. |
