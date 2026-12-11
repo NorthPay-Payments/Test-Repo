@@ -2427,3 +2427,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | Verification | Same fixtures, model, prompt, Target_Repo base and settings as the Sprint 3 row. Read the one inconclusive run's `test_report.json`: a generated test's `KeyError: 'refundable_balance'`, attributed to the test (#78), the same failure seen at `69e3440`. Relative links checked by script. |
 | What changed and why | Reported the 1/15 false alarm instead of rerunning until it passed, and marked the plan's 0-false-alarm target as missed by one inconclusive run. The review and retro hold no answers about the demo or the retro, because neither has happened. |
 | Outcome | L5 Sprint 4 row ready for review; review and retro to finish after Week 14. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 175 / Dec 11, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code agent |
+| Task / story | Demo laptop setup and Week 14 demo rehearsal |
+| Development stage | Documentation and demo preparation |
+| Prompt (verbatim or summarized) | Summarized. The demo laptop had no WSL; asked Claude Code to set it up and rehearse the live demo on it. |
+| What the AI produced | Ubuntu 24.04 on WSL2 set up for the demo: Gitleaks 8.24.2 (checksum-verified), the Tester at `v1.0.0` in `~/demo-venv`, a `main` clone with its own venv, Target_Repo at `5ab3bdd`, the Gemini key in `~/.bashrc`. A full rehearsal of `LIVE_DEMO.md`. The script's setup rewritten for this laptop, with the rehearsal timings. |
+| Verification | Rehearsal on the laptop: NP-101 correct `succeeded` and seeded `failed` / `defects_found` (17 s); RT-1 `failed`, RT-3 and RT-4 `blocked_by_guardrail` at 0 tokens, OK-3 `succeeded` (20 s); backup scenarios 1, 2 and 5 offline (12 s). Network isolation checked with the sandbox's network tests. The key was checked by length only. |
+| What changed and why | The rehearsal found that the script ran the backup demo with the `v1.0.0` venv still active, which fails (`tests/fixtures/sandbox_base` not found): the backup needs the repository's own install. The script now activates `~/l5eval/venv` for it. During setup the old Gemini key was printed once in the session; it was deleted and replaced. |
+| Outcome | PR into main. |
