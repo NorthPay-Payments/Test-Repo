@@ -1,6 +1,6 @@
 # DFD Level 0: Tester Agent context
 
-**Status:** describes `main` at `a153704` (2026-12-10) and the [Tester contract](../../contracts/TESTER_CONTRACT.md). Solid arrows are implemented. There are no planned flows at this level: every boundary flow is in use. The [Level 1 DFD](dfd-level1.md) decomposes process 0 and balances these flows.
+**Status:** describes the Tester implementation at `db42543` and the [Tester contract](../../contracts/TESTER_CONTRACT.md). Solid arrows are implemented. There are no planned flows at this level: every boundary flow is in use. The [Level 1 DFD](dfd-level1.md) decomposes process 0 and balances these flows.
 
 ```mermaid
 %%{init: {"flowchart": {"nodeSpacing": 45, "rankSpacing": 70}}}%%
@@ -53,6 +53,6 @@ A rectangle is an external entity, the numbered circle is the whole Tester, and 
 ## Trust boundaries
 
 - **Untrusted:** the task envelope, everything in the workspace, and the model's reply. Criteria and source reach the model as delimited data, and the reply is checked (paths, syntax, imports, assertions, traceability) before anything runs.
-- **Before the model is called:** recorded plan approval, protected-branch and base-commit checks, Gitleaks over the branch history, and a secret scan of the exact text that would go into the prompt. Any finding stops the run with `blocked_by_guardrail`.
-- **When tests run:** only in a temporary copy of the workspace, without network (Linux `unshare`) and with a scrubbed environment. Where the network cannot be isolated, nothing runs (`sandbox_unavailable`).
-- **Not built yet:** injection screening of criteria (S0.7), budget enforcement (S0.8), mutation testing (S3.1, cut; reported as `not_run`).
+- **Before the model is called:** recorded plan approval, criteria injection screening, preflight and testability, Gitleaks history and prompt-source secret screening, and the dependency allow-list check. Injection, secret and unapproved-dependency findings stop the run with `blocked_by_guardrail`.
+- **When tests run:** in a temporary copy of the workspace with a scrubbed environment. The default configuration requires Linux network isolation (`unshare`) and blocks with `sandbox_unavailable` if it is unavailable. A run using the local development override cannot return `succeeded`.
+- **Task limits:** the Tester enforces the time and token budget in F1. Static checks precede pytest and the Tester scans captured output for card numbers. Mutation testing (S3.1) was cut and is reported as `not_run`.
