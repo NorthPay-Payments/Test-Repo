@@ -2362,6 +2362,20 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Ryan Fagan |
 |---|---|
+| Entry # / date | 170 / Dec 11, 2026 |
+| Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code agent |
+| Task / story | Week 14 presentation: slide deck and live demo script |
+| Development stage | Documentation |
+| Prompt (verbatim or summarized) | "lets start" on the final presentation; then asked whether the demo needs the other teams to finish, and had Claude Code write the live demo script. |
+| What the AI produced | A 10-slide deck (Claude artifact, outside the repo) and `docs/demo/LIVE_DEMO.md`: setup, the two commands (`run_golden.py` for NP-101, `run_redteam.py` for RT-1, RT-3, RT-4, OK-3), what to say per result, fallbacks and likely questions. |
+| Verification | Every slide number checked against `evaluation/results/` and the AI report; status names checked against `contract/models.py`; runner arguments read from the scripts; the Gitleaks path and Target-Repo clone checked in WSL. |
+| What changed and why | The draft deck called "inconclusive" a status and merged two mutation counts into one; both were wrong and fixed. The script notes Gitleaks is not on the WSL path and the backup demo has no RT-4 scenario. It says the full three-agent run (L1) is not shown. |
+| Outcome | Script not yet rehearsed; the team rehearses it before Week 14. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
 | Entry # / date | 171 / Dec 11, 2026 |
 | Tool, model, mode | Claude Code (Claude Opus 5.5), VS Code agent |
 | Task / story | Sprint 4 planning draft; project plan and backlog status after Sprint 3 |
