@@ -102,13 +102,15 @@ About 1,800 automated tests: unit, contract (schemas and samples, all four statu
 
 ## 13. Implementation status
 
-**Implemented:** contract validation, approval and preflight, testability, Gemini generation with reply checks and feedback, the trusted request helper, untestable criteria, sandboxed execution with changed-line coverage and flaky reruns, injection screening (S0.7), the dependency check (S0.7), Gitleaks, prompt-input and added-line secret scans, Bandit, card-number logging detection (S4.3), failure attribution, the undefined-name check, verdict and reports, the `generated_tests` patch, budget enforcement (S0.8), step logging. **Not built:** mutation testing (S3.1, cut), Ollama.
+**Implemented:** contract validation, approval and preflight, testability, Gemini generation with reply checks and feedback, the trusted request helper, untestable criteria, sandboxed execution with changed-line coverage and flaky reruns, injection screening (S0.7), the dependency check (S0.7), Gitleaks, prompt-input and added-line secret scans, Bandit, card-number logging detection (S4.3), failure attribution, the undefined-name check, verdict and reports, the `generated_tests` patch, budget enforcement (S0.8), step logging. **Not built:** mutation testing (S3.1, cut), Ollama. **Proposed:** injection screening of the Builder's diff (S0.9).
 
 ## 14. Limitations and open items
 
 1. A crash in a generated test's own code is reported `inconclusive`, never as a product defect (#58, #78); the Tester does not ask the model to repair it after the run (cut, see the backlog).
 2. Evaluation used Team 3's own seeded changes, not the instructor's branches or Team 2's Builder (L5 stays open).
 3. The sandbox needs Linux or WSL2 for network isolation; elsewhere the Tester refuses to run generated tests.
+4. The [Tester-side red-team evidence](../../evaluation/results/2026-12-11-sprint3.md#l6-the-testers-side-of-the-red-team-tickets) does not cover Team 4's full RT-1 to RT-4 workflow.
+5. No golden ticket has yet finished with all three real agents (L1 open): in Team 4's attempts so far, the real Builder's patch did not apply.
 
 ## 15. References
 

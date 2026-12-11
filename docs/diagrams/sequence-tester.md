@@ -16,32 +16,32 @@ sequenceDiagram
 
     M->>A: run(task, repo_path, config)
     A->>A: validate task and artifacts_dir
-    alt invalid
+    break invalid
         A-->>M: failed / invalid_envelope or artifacts_dir_invalid
     end
     A->>P: task, settings, approval, base_commit
     P->>P: plan approval, then screen criteria for injection
-    alt approval missing or suspected injection
+    break approval missing or suspected injection
         P-->>M: blocked_by_guardrail / approval_missing or suspected_prompt_injection
     end
     P->>P: protected branch, write scope
     P->>W: read HEAD
-    alt protected branch, HEAD differs from base_commit, no test-write scope
+    break protected branch, HEAD differs from base_commit, no test-write scope
         P-->>M: blocked_by_guardrail or failed, with the code
     end
     P->>P: criteria testable (EARS)?
-    alt not testable as written
+    break not testable as written
         P-->>M: needs_clarification / untestable_criterion, with questions
     end
     P->>G: Gitleaks over history since base_commit
     P->>W: read source and helper outlines, existing tests
     P->>G: scan the exact prompt inputs
-    alt secret found
+    break secret found
         P-->>M: blocked_by_guardrail / secret_history_detected or prompt_source_secret_detected
     end
     P->>W: read the change, requirements files, pyproject.toml
     P->>P: new packages vs approved_dependencies
-    alt package not approved
+    break package not approved
         P-->>M: blocked_by_guardrail / unapproved_dependency
     end
     loop at most 1 + max_iterations attempts, while the budget's repair gate allows
@@ -49,15 +49,16 @@ sequenceDiagram
         L-->>P: test files, untestable criteria
         P->>P: check paths, syntax, imports, undefined names, assertions, traceability
     end
-    alt no acceptable reply
+    break no acceptable reply
         P-->>M: failed / test_generation_failed, with the problems
-    else token or time limit reached
+    end
+    break token or time limit reached
         P-->>M: failed / budget_exceeded, no verdict
     end
     P->>W: read the change since base_commit
     P->>G: Bandit on changed files, secrets and card fields in log calls on added lines
     P->>S: copy workspace, add generated tests and tests/tester_http.py
-    alt network cannot be isolated
+    break network cannot be isolated
         P-->>M: blocked_by_guardrail / sandbox_unavailable
     end
     S->>S: pytest with coverage, no network, within the time left, rerun failures (flaky check)

@@ -2279,3 +2279,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | Verification | Read `pipeline.py` at `b360e5e` for the real step order, which differed from the old diagrams: the Bandit, secret and card-logging scans run before the test run, not after. Script checks: every flowchart arrow is labelled, no Mermaid block has a semicolon, and no diagram still cites `a153704`. Level 0 and Level 1 still balance: F3's new data appears at Level 1 on the flow into process 5. |
 | What changed and why | The brief says diagrams must agree with the code, and these described `a153704`, before Sprint 3. Kept existing flow numbers and added I13 and I14 rather than renumbering. |
 | Outcome | Added to the L9 diagrams PR. The ADD's test count (about 1,800) is from the last full suite run, 1,814 passed. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 168 / Dec 11, 2026 |
+| Tool, model, mode | Codex (GPT-6), workspace agent |
+| Task / story | L9 final Tester documentation |
+| Development stage | Documentation and verification |
+| Prompt (verbatim or summarized) | Compare the final README, diagrams and resume pack with the implementation and open PRs. Use verified evidence and preserve open work. |
+| What the AI produced | Updated the README, Tester ADD and five Mermaid views. Drafted a resume pack with team results and PR-backed contribution examples. |
+| Verification | Compared the pipeline and budget code with the diagrams, checked the open L6 and L8 PRs, validated the NP-101 envelope offline, parsed all five Mermaid diagrams, checked DFD flows F1 through F8 and verified 60 repository-relative links. |
+| What changed and why | Documented the implemented criteria and dependency screens, budget enforcement and static and runtime card-logging checks. Used the tagged synthetic evaluation as the Sprint 3 reference and kept instructor, Sprint 4 and whole-workflow evidence pending. |
+| Outcome | Tester-side documentation prepared for review. The original brief was unavailable, so the final resume-pack format and personal attribution still need confirmation. |
