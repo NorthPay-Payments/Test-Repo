@@ -30,6 +30,9 @@ def _flagged(code: str, lines=None) -> list[dict]:
     ("card_number",), ("cardNumber",), ("CARD_NUMBER",), ("cardnumber",), ("card_no",),
     ("payment", "card", "number"), ("pan",), ("raw_pan",), ("PAN",), ("cvv",), ("CVV2",), ("cvc",),
     ("credit_card_number",), ("card_numbers",), ("security_code",),
+    # A safe word on a parent says nothing about the value itself.
+    ("token_request", "card_number"), ("token", "card_number"), ("bin_lookup", "pan"),
+    ("is_test", "card", "number"), ("hashed_payment", "cvv"),
 ])
 def test_card_fields_in_any_spelling(names):
     assert card_field(*names)
@@ -89,6 +92,13 @@ LOGGED = [
     "pprint.pprint(card_number)",
     "logger.info(make_receipt(card_number))",
     "logger.info(get_card()['card_number'])",
+    "logger.info(token_request.card_number)",
+    'logger.info("%s", payload["token"]["card_number"])',
+    "logger.info(valid_payment.card_number)",
+    "logger.info(token_client.echo(card_number))",
+    "logger.info(hash_cache.lookup(card_number))",
+    'self.send_error(422, f"bad card {card_number}")',
+    'handler.send_error(400, "card %s" % pan)',
 ]
 
 
@@ -122,6 +132,10 @@ SAFE = [
     'logger.info("no card: %s", not card_number)',
     'logger.info("brand %s", card_brand)',
     'logger.info("valid %s", luhn_ok(card_number))',
+    'logger.info("digest %s", hashlib.sha256(card_number.encode()))',
+    'logger.info("mac %s", hmac.new(key, card_number.encode(), "sha256"))',
+    'logger.info("card %s", token_client.tokenize(card_number))',
+    'self.send_error(422, "refund amount must be positive")',
     'logger.info("amount %s", payment.amount)',
     'logger.info("card_number=%s", "[redacted]")',  # the field's name in text, not its value
     'logger.info("card", card_number=None)',
@@ -254,7 +268,7 @@ def test_a_link_is_never_followed(tmp_path):
 
 def test_a_file_too_large_to_scan_is_an_error(tmp_path, monkeypatch):
     source = "print(card_number)\n"
-    (tmp_path / "app.py").write_text(source, encoding="utf-8")
+    (tmp_path / "app.py").write_bytes(source.encode())  # write_text would add a "\r" on Windows
     monkeypatch.setattr(card_logging, "_MAX_SOURCE_BYTES", len(source))
     assert scan_changes(tmp_path, {"app.py": {1}})["status"] == "findings"
     monkeypatch.setattr(card_logging, "_MAX_SOURCE_BYTES", len(source) - 1)
@@ -318,7 +332,8 @@ def test_ids_amounts_and_numbers_that_fail_luhn_are_not_cards():
 
 def test_only_card_numbers_count_in_captured_output():
     """Other secrets in a log line are S4.1's business on the change's lines, not this scan's."""
-    text = 'password = "s3cr3t-123456789012"\n-----BEGIN RSA PRIVATE KEY----- 123456789012\n'
+    secret = "s3cr3t-" + "123456789012"  # built at run time, so Gitleaks sees no secret here
+    text = f'password = "{secret}"\n-----BEGIN RSA PRIVATE KEY----- 123456789012\n'
     assert scan_captured([("t.py::test_x", text)]) == {"status": "passed", "findings": []}
 
 

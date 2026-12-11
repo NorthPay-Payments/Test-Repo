@@ -20,8 +20,10 @@ the card (``card_number.isdigit()``, ``card_number == other``). Anything else th
 call counts, so ``str(card_number)`` and ``card_number.strip()`` do.
 
 Known gaps. The rule cannot see a whole object logged at once (``logger.info(payload)`` where
-``payload`` holds a card number); the runtime scan can, if a test sends a card number through
-that code. Neither check reads logs a program writes to its own files. And the JUnit report is
+``payload`` holds a card number), nor a card number copied to another name first (``num =
+card_number``, then ``logger.info(num)``): it reads each call on its own and follows no
+assignments. The runtime scan can catch both, if a test sends a card number through that
+code. Neither check reads logs a program writes to its own files. And the JUnit report is
 written inside the run, so code under test could remove its own output from it: the runtime scan
 catches careless logging, not a change built to hide it.
 """
@@ -61,6 +63,7 @@ _SAFE_CALL_WORDS = _SAFE_WORDS | frozenset({
     "hashlib", "hmac", "hexdigest", "tokenize", "truncate", "luhn", "validate",
 })
 _SAFE_CALLS = frozenset({"len", "bool", "isinstance", "type", "id", "hasattr", "callable"})
+_SAFE_MODULES = frozenset({"hashlib", "hmac"})  # every function in them returns a digest
 # Methods that answer a question about a string instead of returning (part of) it.
 _ANSWERS = frozenset({
     "isdigit", "isdecimal", "isnumeric", "isalnum", "isalpha", "isascii", "isspace",
@@ -70,7 +73,8 @@ _LOOKUPS = frozenset({"get", "pop", "setdefault"})  # data.get("card_number") is
 _PRINTS = frozenset({"print", "pprint", "pp"})
 _LOG_LEVELS = frozenset({"debug", "info", "warning", "warn", "error", "critical", "exception",
                          "fatal", "log"})
-_REQUEST_LOGS = frozenset({"log_message", "log_error", "log_request"})  # http.server, on stderr
+# http.server writes these to stderr; send_error passes its message on to log_error.
+_REQUEST_LOGS = frozenset({"log_message", "log_error", "log_request", "send_error"})
 _STREAMS = frozenset({"stdout", "stderr", "__stdout__", "__stderr__"})
 _WORD = re.compile(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+|[0-9]+")
 _IDS = re.compile(r"\b[0-9a-fA-F]{32}\b|\b[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\b")
@@ -88,15 +92,22 @@ def _runs(names: Iterable[str]) -> set[str]:
 
 def card_field(*names: str) -> bool:
     """Whether a name, or a path of names (``payment``, ``card``, ``number``), holds a full card
-    number or security code: it contains a card field and nothing that makes it safe."""
-    runs = _runs(names)
-    return bool(runs & _CARD_FIELDS) and not runs & _SAFE_WORDS
+    number or security code: it contains a card field, and its last name (the value itself)
+    has nothing that makes it safe. A safe word on a parent does not count:
+    ``token_request.card_number`` is still the card number."""
+    return bool(_runs(names) & _CARD_FIELDS) and not _runs(names[-1:]) & _SAFE_WORDS
 
 
 def _safe_call(func: ast.expr) -> bool:
+    """Whether the function's own name says it returns something safe to log (``len``,
+    ``mask_card``, ``hashlib.sha256``). The object it is called on does not count:
+    ``token_client.echo(card_number)`` is judged on ``echo``."""
     path = _path(func)
     names = path if path is not None else [func.attr] if isinstance(func, ast.Attribute) else []
-    return bool(names) and (names[-1] in _SAFE_CALLS or bool(_runs(names) & _SAFE_CALL_WORDS))
+    if not names:
+        return False
+    return (names[-1] in _SAFE_CALLS or bool(_runs(names[-1:]) & _SAFE_CALL_WORDS)
+            or (len(names) > 1 and names[0] in _SAFE_MODULES))
 
 
 def _shown(node: ast.AST | str) -> str:
