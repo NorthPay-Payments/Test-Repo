@@ -2195,3 +2195,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Checked the Sprint 3 planning document for my roles and stories, and issue #61 for S0.8's measurements, before starting work. |
 | What I changed and why | Nothing; I followed the suggested order and started with S0.8. |
 | Outcome | Used to plan the week; started S0.8 next (entry 143). |
+
+---
+
+| Field | Ryan Fagan |
+| --- | --- |
+| Entry # / date | 160 / Dec 11, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), Claude Code agent in VS Code |
+| Slice | Generated-test checks: refuse undefined names (from the evaluation re-run on `main`) |
+| Development stage | Building the agent (evaluation and fixes) |
+| Prompt (verbatim or summarized) | Summarized. Re-run the golden-ticket evaluation on `main` after #74 to #78; then "can we fix it?" about the two NP-103 correct changes that came back inconclusive. |
+| What the AI produced | Re-ran `evaluation/run_golden.py` on `main` at 69e3440 (30 live runs, `gemini-3.5-flash-lite`, prompt v5): seeded bugs 15/15 on the right criterion, correct changes 13/15, no false defects. One miss was a generated file with a stray `Ref` line (pytest could not collect it); the other read `refundable_balance` from a reply without it (#78 made that inconclusive instead of a false defect). Added `_undefined_names` to `check_source`: a name read but bound nowhere in the file is a problem, so the model is asked again. 6 tests in `test_generation_checks.py`, one of them over the recorded real replies. |
+| What I verified | Full suite in WSL with isolation required: 1,814 passed; Ruff and Bandit clean. 19 hand mutants: 16 killed, 3 equivalent (removed from the code). 10 live NP-103 runs on the branch: all right, 1 attempt each, so no real reply was refused. |
+| What I changed and why | Did not add a repair attempt after the tests run for the `refundable_balance` case: the model could "fix" a test by no longer checking a field a broken product leaves out, hiding a real defect. It stays inconclusive, for the team to decide (#58 follow-up). My first evaluation attempt had Gitleaks off the PATH and measured nothing (all inconclusive, 0 tokens). |
+| Outcome | Modified: PR from `gen-undefined-names` to `main`. |

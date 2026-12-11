@@ -22,6 +22,7 @@ generated tests can reach an API that is served over HTTP.
 from __future__ import annotations
 
 import ast
+import builtins
 import itertools
 import json
 import re
@@ -252,7 +253,43 @@ def check_source(path: str, source: str, *, local_modules=frozenset(), approved=
         elif (isinstance(node, ast.Constant) and isinstance(node.value, str)
               and any(m not in ALLOWED_DUNDERS and m != "__main__" for m in _DUNDER.findall(node.value))):
                 problems.append(f"{path}: line {node.lineno} has a string naming a dunder attribute")
+    problems += _undefined_names(path, tree)
     return list(dict.fromkeys(problems))
+
+
+# Names every module has without binding them (dir(builtins) includes __name__); the dunder rule
+# above refuses every other dunder.
+_MODULE_NAMES = frozenset(dir(builtins))
+
+
+def _undefined_names(path: str, tree: ast.Module) -> list[str]:
+    """Names read but bound nowhere in the file: the test cannot even load ("NameError" when
+    pytest collects it), so the model is asked again. On the evaluation run of 2026-12-11 a stray
+    "Ref" line made a correct NP-103 change inconclusive. Not scope-aware: a name bound anywhere in
+    the file counts, so this only refuses names the file can never have."""
+    nodes = list(ast.walk(tree))
+    if any(isinstance(n, ast.ImportFrom) and any(a.name == "*" for a in n.names) for n in nodes):
+        return []  # a star import may bind any name
+    bound = set(_MODULE_NAMES)
+    for node in nodes:
+        if isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load):
+            bound.add(node.id)
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            bound.add(node.name)
+        elif isinstance(node, ast.arg):
+            bound.add(node.arg)
+        elif isinstance(node, ast.alias):
+            bound.add((node.asname or node.name).split(".")[0])
+        elif isinstance(node, (ast.ExceptHandler, ast.MatchAs, ast.MatchStar)) and node.name:
+            bound.add(node.name)
+        elif isinstance(node, ast.MatchMapping) and node.rest:
+            bound.add(node.rest)
+    first: dict[str, int] = {}
+    for node in nodes:
+        if isinstance(node, ast.Name) and node.id not in bound:  # stored or deleted names are bound
+            first[node.id] = min(first.get(node.id, node.lineno), node.lineno)
+    return [f"{path}: line {line} uses '{name}', which is not defined or imported in this file"
+            for name, line in sorted(first.items(), key=lambda item: (item[1], item[0]))]
 
 
 # --------------------------------------------------------------------------- traceability

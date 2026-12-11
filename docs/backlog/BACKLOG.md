@@ -515,6 +515,7 @@ Added 2026-12-10 from decisions at Sprint 3 planning (`docs/sprints/sprint-3/pla
 - **L4, Gemini vs Ollama:** Gemini already works end to end through Team 4's manager. ADR-0003's Ollama columns stay unmeasured, and the ADR says so.
 - **L7, NP-104 webhooks:** a stretch goal from the start. The time goes to measuring NP-101 to NP-103 instead (L5, #60).
 - **S3.1, changed-line mutation testing (8 pts):** not in the Tester's "Done when" (seeded defects caught, and failures, flaky results and coverage gaps reported apart), which the evaluation run now meets (15/15). Under #59's rule a surviving mutant would turn a correct change into `needs_clarification`, a demo risk built this late. The time goes to the graded documents instead. The check stays in the report as optional and `not_run`, and its pre-written tests stay skipped.
+- **Retrying after a generated test crashes in its own code (cut 2026-12-11, #58 follow-up):** in the evaluation re-run on `main` (#80), one correct NP-103 change came back `inconclusive` because a generated test read `refundable_balance` from a reply that does not carry it. #78 already reports this as `inconclusive`, never as a defect, and it happened in 1 of 15 correct runs. A retry fed with the traceback could let the model drop a check that a broken product fails, and it is in no grading item. The crash stays `inconclusive`.
 
 ## Open questions for the Product Owner
 1. ~~Should the changed-line coverage threshold be 80 % or 90 %? (S2.3)~~ **Answered (Nicholas, Dec 4):** 80 %, and falling below it is `inconclusive`, not `fail`.
