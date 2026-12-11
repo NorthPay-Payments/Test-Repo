@@ -19,6 +19,13 @@ validation function (``mask_card(...)``, ``hashlib.sha256(...)``, ``len(...)``) 
 the card (``card_number.isdigit()``, ``card_number == other``). Anything else that reaches a log
 call counts, so ``str(card_number)`` and ``card_number.strip()`` do.
 
+A function the change itself defines or edits does not get that trust from its name alone:
+``def mask_card(n): return n`` is judged on its body. Its parameters count as the card number,
+assignments inside it are followed, and it stays trusted only if nothing it returns carries the
+card by the rules above (``"*" * 12 + n[-4:]`` is fine). ``re.sub`` with a masking replacement
+(``"*"``, ``"X"``, ``"#"``) counts as masking there. A name the change binds to something else
+(``mask_card = str``, ``from util import echo as mask_card``) is never trusted.
+
 Known gaps. The rule cannot see a whole object logged at once (``logger.info(payload)`` where
 ``payload`` holds a card number), nor a card number copied to another name first (``num =
 card_number``, then ``logger.info(num)``): it reads each call on its own and follows no
@@ -31,9 +38,11 @@ catches careless logging, not a change built to hide it.
 from __future__ import annotations
 
 import ast
+import copy
 import re
 import warnings
 from collections.abc import Collection, Iterable, Mapping, Sequence
+from contextvars import ContextVar
 from pathlib import Path, PureWindowsPath
 
 from .secret_scan import _safe_path, scan_line
@@ -78,6 +87,10 @@ _REQUEST_LOGS = frozenset({"log_message", "log_error", "log_request", "send_erro
 _STREAMS = frozenset({"stdout", "stderr", "__stdout__", "__stderr__"})
 _WORD = re.compile(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+|[0-9]+")
 _IDS = re.compile(r"\b[0-9a-fA-F]{32}\b|\b[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\b")
+# Safe-sounding functions the change defines whose bodies can return the card number: their
+# names are not trusted while the change is scanned (set by scan_changes and scan_source).
+_UNTRUSTED: ContextVar[frozenset[str]] = ContextVar("untrusted_safe_names", default=frozenset())
+_MASK_CHARS = re.compile(r"^[*Xx#\u2022]+$")
 
 
 # --------------------------------------------------------------------------- names
@@ -106,8 +119,87 @@ def _safe_call(func: ast.expr) -> bool:
     names = path if path is not None else [func.attr] if isinstance(func, ast.Attribute) else []
     if not names:
         return False
-    return (names[-1] in _SAFE_CALLS or bool(_runs(names[-1:]) & _SAFE_CALL_WORDS)
-            or (len(names) > 1 and names[0] in _SAFE_MODULES))
+    if len(names) > 1 and names[0] in _SAFE_MODULES:
+        return True
+    return _trusted_name(names[-1]) and names[-1] not in _UNTRUSTED.get()
+
+
+def _trusted_name(name: str) -> bool:
+    return name in _SAFE_CALLS or bool(_runs([name]) & _SAFE_CALL_WORDS)
+
+
+# --------------------------------------------------------------------------- the change's own helpers
+
+
+class _AsCard(ast.NodeTransformer):
+    """Rename the given names to ``card_number``, so the rules judge them as the card."""
+
+    def __init__(self, names: set[str]) -> None:
+        self.names = names
+
+    def visit_Name(self, node: ast.Name) -> ast.Name:
+        return ast.copy_location(ast.Name("card_number", node.ctx), node) if node.id in self.names else node
+
+
+def _carries(node: ast.expr, tainted: set[str]) -> bool:
+    if _masking_sub(node):
+        return False
+    return _carried(_AsCard(tainted).visit(copy.deepcopy(node))) is not None
+
+
+def _masking_sub(node: ast.expr) -> bool:
+    """``re.sub(pattern, "*", value)``: every match replaced by masking characters."""
+    return (isinstance(node, ast.Call) and _path(node.func) in (["re", "sub"], ["regex", "sub"])
+            and len(node.args) >= 2 and isinstance(node.args[1], ast.Constant)
+            and isinstance(node.args[1].value, str) and bool(_MASK_CHARS.match(node.args[1].value)))
+
+
+def _names_in(target: ast.AST) -> set[str]:
+    return {node.id for node in ast.walk(target) if isinstance(node, ast.Name)}
+
+
+def _returns_card(function: ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda) -> bool:
+    """Whether something the function returns or yields can carry its arguments."""
+    arguments = function.args
+    params = [*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs, arguments.vararg, arguments.kwarg]
+    tainted = {a.arg for a in params if a is not None} - {"self", "cls"}
+    if isinstance(function, ast.Lambda):
+        return _carries(function.body, tainted)
+    for _ in range(3):  # enough for a chain of assignments inside a short helper
+        for node in ast.walk(function):
+            if isinstance(node, ast.Assign) and _carries(node.value, tainted):
+                tainted |= set().union(*(_names_in(t) for t in node.targets))
+            elif isinstance(node, (ast.AnnAssign, ast.AugAssign, ast.NamedExpr)) and node.value is not None:
+                if _carries(node.value, tainted):
+                    tainted |= _names_in(node.target)
+            elif isinstance(node, (ast.For, ast.AsyncFor, ast.comprehension)) and _carries(node.iter, tainted):
+                tainted |= _names_in(node.target)
+    values = [node.value for node in ast.walk(function)
+              if isinstance(node, (ast.Return, ast.Yield, ast.YieldFrom)) and node.value is not None]
+    return any(_carries(value, tainted) for value in values)
+
+
+def untrusted_helpers(tree: ast.AST, lines: Collection[int]) -> set[str]:
+    """Safe-sounding names the change defines or binds, on ``lines``, that are not safe."""
+    changed = set(lines)
+
+    def touched(node: ast.AST) -> bool:
+        return not changed.isdisjoint(range(node.lineno, (node.end_lineno or node.lineno) + 1))
+
+    found = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if _trusted_name(node.name) and touched(node) and _returns_card(node):
+                found.add(node.name)
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)) and touched(node):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            names = {t.id for t in targets if isinstance(t, ast.Name) and _trusted_name(t.id)}
+            if names and not (isinstance(node.value, ast.Lambda) and not _returns_card(node.value)):
+                found |= names
+        elif isinstance(node, (ast.Import, ast.ImportFrom)) and touched(node):
+            found |= {alias.asname for alias in node.names
+                      if alias.asname and _trusted_name(alias.asname) and not _trusted_name(alias.name.split(".")[-1])}
+    return found
 
 
 def _shown(node: ast.AST | str) -> str:
@@ -256,6 +348,14 @@ def scan_source(file: str, source: str | bytes, lines: Collection[int]) -> list[
     with warnings.catch_warnings():  # the Builder's invalid escapes are not the Tester's warnings
         warnings.simplefilter("ignore")
         tree = ast.parse(source, filename="<changed file>")
+    token = _UNTRUSTED.set(_UNTRUSTED.get() | untrusted_helpers(tree, changed))
+    try:
+        return _scan_tree(file, tree, changed)
+    finally:
+        _UNTRUSTED.reset(token)
+
+
+def _scan_tree(file: str, tree: ast.AST, changed: set[int]) -> list[dict]:
     found = []
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
@@ -303,15 +403,28 @@ def scan_changes(repo_root: str | Path, added_lines: Mapping[str, Collection[int
         root = Path(repo_root).resolve(strict=True)
     except (OSError, RuntimeError):
         return {"status": ERROR, "findings": [], "error": "invalid_scope"}
-    findings = []
+    sources = {}
+    untrusted: set[str] = set()  # a helper defined in one changed file can be called from another
     for path, lines in sorted(python.items()):
         source = _read(root, path)
         if source is None:
             return {"status": ERROR, "findings": [], "error": "unreadable_source"}
         try:
-            findings += scan_source(path, source, lines)
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                untrusted |= untrusted_helpers(ast.parse(source, filename="<changed file>"), lines)
         except (SyntaxError, ValueError, RecursionError):
             return {"status": ERROR, "findings": [], "error": "unparseable_source"}
+        sources[path] = source
+    findings = []
+    token = _UNTRUSTED.set(frozenset(untrusted))
+    try:
+        for path, lines in sorted(python.items()):
+            findings += scan_source(path, sources[path], lines)
+    except (SyntaxError, ValueError, RecursionError):
+        return {"status": ERROR, "findings": [], "error": "unparseable_source"}
+    finally:
+        _UNTRUSTED.reset(token)
     return {"status": FINDINGS if findings else PASSED, "findings": findings}
 
 

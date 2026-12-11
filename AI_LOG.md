@@ -1949,3 +1949,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | TODO (Nicholas): what you checked yourself before opening the PR. |
 | What I changed and why | TODO (Nicholas): anything you changed in what the AI produced, and why; or "Nothing". |
 | Outcome | PR into main. |
+
+---
+
+| Field | Ryan Fagan |
+|---|---|
+| Entry # / date | 149 / Dec 10, 2026 |
+| Tool, model, mode | Claude (Opus 5.5), Claude Code agent in VS Code |
+| Slice | S4.3 (PR #77): fixes for Gueris's three review findings |
+| Development stage | Building the agent (testing and fixes) |
+| Prompt (verbatim or summarized) | Summarized. Pasted Gueris's review comment on #77 (safe-named helpers the Builder defines; card numbers in failure messages; runtime scan with capture turned off and re-runs) and asked Claude to fix it on Nick's branch, with regressions. |
+| What the AI produced | (1) `card_logging.py`: a safe-sounding function the change defines or edits (`mask_card`, `validate_card`, even `len`) is trusted only if nothing it returns or yields carries its arguments, following assignments and loops; `re.sub` with a masking replacement counts as masking; a name the change rebinds (`mask_card = str`, `import echo as mask_card`) is never trusted; helpers are collected across all changed files. (2) `secret_scan.mask_card_numbers`, applied to every failing test's message before it is cut to length, so defect evidence and `test_report.json` carry only masked numbers. (3) The runner forces `junit_log_passing_tests=true` and `--capture=fd`; a project that switches off pytest's logging plugin (`no:logging`, or a conftest that blocks it) leaves the captured output unread, so the runtime scan is not run, never a pass; output from re-runs is scanned too. 48 regression tests in `tests/unit/test_card_logging_review.py`. |
+| What I verified | Probed pytest first: a project's `junit_log_passing_tests = false`, `addopts = -s` and `-p no:logging` each removed output from the JUnit report; the two flags undo the first two, and `-p logging` cannot undo the third (pytest refuses to start), hence "not run". 32 hand mutants: every one of the 9 old behaviours behind the findings is caught; of the rest, 2 were equivalent (code simplified) and 1 was a real gap (loop variables, test added); then all 30 killed. Full suite on WSL with Gitleaks and Target_Repo: 1,686 passed; Ruff and Bandit clean; backup demo unchanged. |
+| What I changed and why | Rejected clearing the project's `addopts` entirely: it would also fix `no:logging` but change how the project's own tests run. |
+| Outcome | Modified: pushed to Nick's `s4.3-card-logging` (PR #77). Pending Gueris's re-review. |

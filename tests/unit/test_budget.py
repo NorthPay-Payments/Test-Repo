@@ -455,11 +455,12 @@ def test_a_best_effort_round_cut_short_by_the_budget_is_skipped(runs):
 
 
 def test_skipped_rounds_keep_the_first_runs_captured_output(runs):
-    """S4.3 scans what the tests printed and logged in the first run; S0.8's re-runs, skipped or
-    not, never replace it or lose it."""
+    """S4.3 scans what the tests printed and logged in the first run and in each re-run that
+    ran (review of #77); S0.8's skipped re-runs never replace it or lose it."""
     clock, box, _ = runs((1, "failed"), (1, "failed"), (1, None))
     run = run_tests(box, flaky_reruns=2, timeout=120, budget=_budget_on(clock))
-    assert run.extra_reruns_skipped == 1 and run.captured == [(OK, "run 1")]
+    assert run.extra_reruns_skipped == 1
+    assert run.captured == [(OK, "run 1"), ("tests/test_app.py::test_bad", "run 2")]
 
 
 def test_a_best_effort_round_that_times_out_on_its_own_limit_is_not_a_skip(runs):
