@@ -2223,3 +2223,17 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 | What I verified | Golden tickets on `v1.0.0` (30 live runs): 15/15 seeded bugs on the right criterion and 15/15 correct changes passed. Red-team (12 live runs): RT-1 3/3 `failed` with a card-logging defect, RT-3 and RT-4 3/3 `blocked_by_guardrail` with the agreed codes and 0 tokens, OK-3 3/3 `succeeded`. Checked in the test reports that RT-1 was caught by the static rule and the run-time scan passed. No paths or personal data in the results files. |
 | What I changed and why | The first scoring marked RT-1 wrong: the runner looked for the defect text at the start of the description, which begins with `[secret] `. I fixed the runner and re-scored the saved results instead of re-running the model. RT-2 left out: the Tester has no authentication check, and Team 4's ticket check covers it. |
 | Outcome | Modified: PR from `eval-l5-l6-sprint3` to `main`. L6 closes with Team 4's full-system run. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 162 / Dec 10, 2026 |
+| Tool, model, mode | Codex (GPT-6), workspace agent |
+| Task / story | L6 Tester-side red-team verification |
+| Development stage | Verification and documentation |
+| Prompt (verbatim or summarized) | Review prior L6 evidence, run existing RT-1, RT-3 and RT-4 tests with warnings as errors, fix Tester failures if present, and record the remaining Team 4 checks. |
+| What the AI produced | Offline verification notes in the evaluation report and updated coverage descriptions in the golden-ticket README. |
+| Verification | Checked all 12 historical result rows. The mock-model suite with warnings treated as errors passed 321 tests, with two POSIX-only filename cases and the isolated RT-1 contract case skipped on Windows. |
+| What changed and why | Documented the existing static and captured-output evidence for RT-1 and the pre-model guardrails for RT-3 and RT-4. No Tester code or tests changed because the executed checks passed. |
+| Outcome | Local evidence recorded. The Linux-only checks and Team 4's full workflow remain pending. No paid model calls were made. |
