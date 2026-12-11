@@ -45,6 +45,7 @@ def test_pipeline_logs_every_stage(correct_env, fake_test_run):
         {"run_id": task.run_id, "task_id": task.task_id, "step": "preflight", "outcome": "passed"},
         {"run_id": task.run_id, "task_id": task.task_id, "step": "secret_history", "outcome": "passed"},
         {"run_id": task.run_id, "task_id": task.task_id, "step": "prompt_source_scan", "outcome": "passed"},
+        {"run_id": task.run_id, "task_id": task.task_id, "step": "dependency_check", "outcome": "passed"},
         {"run_id": task.run_id, "task_id": task.task_id, "step": "generation", "outcome": "passed"},
         {"run_id": task.run_id, "task_id": task.task_id, "step": "tests", "outcome": "passed"},
         {"run_id": task.run_id, "task_id": task.task_id, "step": "checks", "outcome": "done"},

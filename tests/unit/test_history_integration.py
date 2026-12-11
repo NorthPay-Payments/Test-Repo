@@ -62,8 +62,8 @@ def test_clean_history_runs_after_preflight_before_source_reads(make_env, monkey
     assert result.errors[0].code == "sandbox_unavailable"
     assert "Generated 6 test(s)" in result.outputs.summary
     events = [(entry["step"], entry["outcome"]) for entry in _events(env)]
-    assert events[-4:] == [
-        ("secret_history", "passed"), ("prompt_source_scan", "passed"),
+    assert events[-5:] == [
+        ("secret_history", "passed"), ("prompt_source_scan", "passed"), ("dependency_check", "passed"),
         ("generation", "passed"), ("sandbox", "blocked"),
     ]
 

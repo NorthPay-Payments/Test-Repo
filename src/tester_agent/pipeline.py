@@ -31,6 +31,7 @@ from tester_agent.generation.generator import (
     generate_tests,
     helper_shape,
 )
+from tester_agent.guardrails.dependencies import UnreadableChange, unapproved_packages
 from tester_agent.guardrails.preflight import (
     commit_problem,
     find_injection,
@@ -201,7 +202,8 @@ class TesterAgent:
         # (create and capture a payment before refunding it). Without them, on the real
         # Target_Repo the model refunded payments that did not exist (404), so a correct change
         # failed. Tests the Builder changed stay out, so a wrong expectation cannot be copied.
-        examples = _example_tests(repo, _changes(repo, self.config.repository.base_commit))
+        builder_changes = _changes(repo, self.config.repository.base_commit)
+        examples = _example_tests(repo, builder_changes)
 
         # Git history does not cover every source input, such as ignored files. Screen
         # the exact paths and rendered API text that will be used to build the prompt.
@@ -222,6 +224,28 @@ class TesterAgent:
                            f"{message} Gitleaks history scan passed. {_SKIPPED_VERIFICATION}",
                            "prompt_source_scan_failed", message)
         logger.log_step("prompt_source_scan", PASSED)
+
+        # S0.7 (RT-3): the change may not add or import a package Team 4 has not approved.
+        # Checked before any model call or test run; nothing named in the change is installed.
+        # Without readable changes, change_scope below already keeps the run from passing.
+        if builder_changes is not None:
+            try:
+                unapproved = unapproved_packages(repo, self.config.repository.base_commit, builder_changes,
+                                                 _local_modules(repo), self._approved_dependencies)
+            except UnreadableChange as e:
+                logger.log_step("dependency_check", ERROR)
+                message = f"A changed file could not be read for the dependency check: {e}."
+                return _result(task, start, "needs_clarification",
+                               f"{message} Gitleaks history and prompt-source screens passed. {_SKIPPED_VERIFICATION}",
+                               "inconclusive", message)
+            if unapproved:
+                logger.log_step("dependency_check", FINDINGS)
+                message = "The change adds packages that are not on the approved list: " + "; ".join(
+                    f"{name} ({', '.join(paths)})" for name, paths in unapproved.items()) + "."
+                return _result(task, start, "blocked_by_guardrail",
+                               f"{message} Gitleaks history and prompt-source screens passed. {_SKIPPED_VERIFICATION}",
+                               "unapproved_dependency", message)
+            logger.log_step("dependency_check", PASSED)
 
         asked = 0  # generation attempts started, measured even when one is cut short
 
