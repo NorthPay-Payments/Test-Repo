@@ -1,6 +1,6 @@
 # Sequence: one Tester call from Team 4's manager
 
-**Status:** describes `v1.0.0` (`b360e5e`, 2026-12-11), the code on `main` since, the same baseline as the [Level 0](dfd-level0.md) and [Level 1](dfd-level1.md) DFDs and the [architecture views](architecture.md). Team 4 owns the whole-ticket sequence, the human gates, the workspace and commits; this diagram shows the Tester's part of one task, and what Team 4 does with the result.
+**Status:** describes `v1.0.0` (`b360e5e`, 2026-12-11), the same baseline as the [Level 0](dfd-level0.md) and [Level 1](dfd-level1.md) DFDs and the [architecture views](architecture.md). `main` differs from the tag only by #93, which names the criterion of each flaky test in the report; it changes no flow shown here. Team 4 owns the whole-ticket sequence, the human gates, the workspace and commits; this diagram shows the Tester's part of one task, and what Team 4 does with the result.
 
 ```mermaid
 sequenceDiagram

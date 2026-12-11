@@ -1,6 +1,6 @@
 # DFD Level 0: Tester Agent context
 
-**Status:** describes `v1.0.0` (`b360e5e`, 2026-12-11), the code on `main` since and the [Tester contract](../../contracts/TESTER_CONTRACT.md). Solid arrows are implemented. There are no planned flows at this level: every boundary flow is in use. The [Level 1 DFD](dfd-level1.md) decomposes process 0 and balances these flows.
+**Status:** describes `v1.0.0` (`b360e5e`, 2026-12-11) and the [Tester contract](../../contracts/TESTER_CONTRACT.md). `main` differs from the tag only by #93, which names the criterion of each flaky test in the report; it changes no flow shown here. Solid arrows are implemented. There are no planned flows at this level: every boundary flow is in use. The [Level 1 DFD](dfd-level1.md) decomposes process 0 and balances these flows.
 
 ```mermaid
 %%{init: {"flowchart": {"nodeSpacing": 45, "rankSpacing": 70}}}%%

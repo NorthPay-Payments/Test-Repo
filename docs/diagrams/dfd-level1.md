@@ -1,6 +1,6 @@
 # DFD Level 1: inside the Tester Agent
 
-**Status:** decomposes process 0 of [Level 0](dfd-level0.md) at `v1.0.0` (`b360e5e`, 2026-12-11), the code on `main` since. Solid arrows are implemented; dashed arrows are not built (mutation testing, S3.1, cut on 2026-12-10). Some flows happen inside one Python function; the diagram groups them by responsibility.
+**Status:** decomposes process 0 of [Level 0](dfd-level0.md) at `v1.0.0` (`b360e5e`, 2026-12-11). `main` differs from the tag only by #93, which names the criterion of each flaky test in the report; it changes no flow shown here. Solid arrows are implemented; dashed arrows are not built (mutation testing, S3.1, cut on 2026-12-10). Some flows happen inside one Python function; the diagram groups them by responsibility.
 
 ```mermaid
 %%{init: {"flowchart": {"nodeSpacing": 40, "rankSpacing": 75}}}%%
