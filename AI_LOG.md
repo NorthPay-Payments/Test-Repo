@@ -1940,6 +1940,20 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
+| Entry # / date | 144 / Dec 10, 2026 |
+| Tool / model | Codex (GPT-6) |
+| Task / story | T0.7.1 / RT-4 split from draft PR #74 |
+| Development stage | Implementation and verification |
+| Prompt (summarized) | Port only acceptance-criteria injection and prompt-delimiter protection from PR #74 onto the current branch. Preserve main and the frozen contract. Run pytest, Ruff, Bandit, and mutation testing before review. |
+| What changed | Compared PR #74 head `94dd6e5` with GitHub main `856bb46`. Ported the three Sprint 3 phrase checks, with case and whitespace normalization. The pipeline checks immediately after plan approval and before testability, logs the result, and returns the existing `blocked_by_guardrail` / `suspected_prompt_injection` result with a one-based criterion number. The result and log omit criterion text. Prompt rendering escapes criterion delimiters and substitutes original template fields once. Main keeps its v5 template. Re-enabled the pending RT-4 unit and end-to-end tests. Builder dependency enforcement and Builder-diff injection remain outside this split. |
+| Verification | Relevant pytest with `-W error` reported 307 passed, two skipped for unavailable Linux network isolation, and one expected S3.1 failure. A final focused rerun after strengthening the quote regression passed all 13 selected cases. Repository-wide Ruff, CI-scoped Bandit, and `git diff --check` passed. Bandit emitted its existing `nosec` warnings. No contract or pinned validator files changed. |
+| Mutation verification | Cosmic Ray exercised 23 mutations on changed lines in the matcher, prompt renderer, and pipeline. The final result was 12 killed and 11 runtime-equivalent survivors. All 11 alter only a postponed return type annotation that this path does not inspect. Two quote-handling survivors were killed after the prompt test began checking that literal quotes remain visible. Separately, all 27 targeted hand mutants were killed in an isolated snapshot, including phrase and boundary changes, approval ordering, routing, redaction, and prompt substitution. The Cosmic Ray run was limited to changed lines. |
+| Remaining limits | Literal phrase matching can flag quoted examples and misses paraphrases and obfuscation. Sprint 3 records the agreed cases. Nicholas's separate sign-off on the exact list was not verified. The RT-4 guardrail does not require Linux isolation to stop before execution. The working tree remains available for review. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
 | Entry # / date | 145 / Dec 10, 2026 |
 | Tool / model | Codex (GPT-6) |
 | Task / story | S0.7 / T0.7.1 acceptance-criteria injection on c73a78b |
@@ -2011,8 +2025,18 @@ This log records every use of an AI tool on the project, as the CSCI-665 capston
 
 | Field | Gueris Arriaza |
 |---|---|
-| Entry # / date | 148 / Dec 10, 2026 |
+| Entry # / date | 147 / Dec 10, 2026 |
 | Tool / model | Codex (GPT-6) |
 | Local integration review | Kept the RT-3 checker and its moved-import and comment-only regressions from 6a64a27, plus the synthetic card-logging Gitleaks exception from 187c94f. Preserved 6e530e7 as the local merge parent. The checker subtracts names seen anywhere in the base file. Whether a new occurrence of an existing name should count when it adds a new execution location is unresolved. An unchanged loader's edited or renamed literal target is outside the current static check. Whether these observable target changes must make RT-3 inconclusive is unresolved. The original regressions remain in 6e530e7, and neither behavior was adopted in the integration. |
 | Contract review | The Sprint 3 plan records agreement that Tester also checks RT-3 and says to ask Team 4 for `unapproved_dependency` in the S0.3 message. ADR 0001 describes the RFC and ADR requirement for frozen changes and records no RT-3 approval. PR #74 asks for the narrower Builder scope. The sources checked did not establish Team 4 approval of the proposed code, missing-list semantics, or reuse of the generated-test allowlist for Builder import names and declarations. The frozen contract text remains unchanged pending review. Ryan's implementation still uses those runtime semantics. |
 | Integration verification | On Windows, the six selected suites with `-W error` first reported 187 passes and two failures. Git for Windows applied system `core.autocrlf=true` when committing the dependency fixture, and the read-only diff wrapper ignored it. A rename looked like new content and an unchanged TOML string appeared on an added line. Pinning the fixture's local `core.autocrlf=false` made all 44 dependency tests pass on rerun. The shared diff wrapper was unchanged, so a real checkout relying on system-only line-ending settings can still show that mismatch. Repository-wide Ruff and CI-scoped Bandit passed, with existing `nosec` warnings. The merge remains uncommitted. |
+
+---
+
+| Field | Gueris Arriaza |
+|---|---|
+| Entry # / date | 148 / Dec 10, 2026 |
+| Tool / model | Codex (GPT-6) |
+| Slice | PR #74 merge resolution after RT-4 landed in main |
+| What I changed | Preserved main entries through 144, kept PR #74 entries 145 and 146, and renumbered the prior integration entry from 148 to 147. Kept main's RT-4 ordering and prompt escaping, Ryan's RT-3 gate before generation, and S0.8's budget wiring. Added a pipeline regression with an injected criterion and an unapproved Builder declaration in the same run. No contract changes were introduced in this merge. |
+| Verification | The relevant suites passed 333 tests with warnings as errors, with two skips requiring Linux network isolation and one existing S3.1 expected failure. The RT-4 end-to-end test ran. All four targeted mutants were killed, covering both guardrails, budget forwarding and skipped-rerun reporting. Repository-wide Ruff and CI-scoped Bandit passed. Bandit emitted existing nosec warnings. Staged for review without committing or pushing. |
